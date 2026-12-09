@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '93e2a93099';
+    var SELLO = '7953b00498';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1304,7 +1304,14 @@
 
            Los botones de -100 y +100 est&aacute;n antes que el campo a
            prop&oacute;sito: ajustar es casi siempre mover cien arriba o cien
-           abajo, no teclear un n&uacute;mero nuevo. -->
+           abajo, no teclear un n&uacute;mero nuevo.
+
+           PERO EL N&Uacute;MERO SE TECLEA. El campo siempre lo permiti&oacute; y no lo
+           parec&iacute;a: pintado como las tarjetas de arriba, se lee como una
+           cifra y no como algo que se toca. Y aunque se tocara, dentro ya
+           hay cuatro d&iacute;gitos que hay que borrar uno a uno antes de poner
+           otro. Ahora se dice que se puede, y al tocarlo se selecciona
+           entero para que el primer n&uacute;mero que se escriba lo sustituya. -->
       <div class="app-view" data-view="calorias">
         <div class="back-header stacked">
           <div class="back-header-inner">
@@ -1321,10 +1328,16 @@
 
           <div class="cal-mando">
             <button id="acMenos" aria-label="Cien calor&iacute;as menos">&minus;100</button>
+            <!-- step="1": con 10 el propio navegador daba por inv&aacute;lido
+                 cualquier n&uacute;mero que no acabara en cero, y 2,445 es
+                 justo uno de esos. Los botones mueven de cien igual. -->
             <input id="acCal" type="number" inputmode="numeric"
-                   min="800" max="6000" step="10" aria-label="Calor&iacute;as">
+                   min="800" max="6000" step="1" aria-label="Calor&iacute;as">
             <button id="acMas" aria-label="Cien calor&iacute;as m&aacute;s">+100</button>
           </div>
+          <p class="calc-note cal-teclea" style="padding:6px 20px 0;">
+            T&oacute;calo para escribir el n&uacute;mero que quieras.
+          </p>
           <p class="calc-note" style="padding:2px 20px 0;" id="acAviso">
             La prote&iacute;na no se mueve: se calcula por su peso, no por lo que
             come. La diferencia sale de carbohidratos y grasas.
@@ -2728,7 +2741,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '93e2a93099';
+    var SELLO = '7953b00498';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

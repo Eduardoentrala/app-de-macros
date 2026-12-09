@@ -13855,6 +13855,29 @@
 
   document.getElementById('fcCalorias').addEventListener('click', abrirCalorias);
   document.getElementById('acCal').addEventListener('input', pintarCaloriasNuevas);
+
+  // AL TOCARLO, SELECCIONADO ENTERO. Dentro ya hay cuatro dígitos —lo que
+  // come ahora—, así que teclear un número nuevo obligaba a borrarlos uno a
+  // uno con el pulgar encima del teclado. Seleccionado, el primer número que
+  // se escriba sustituye los cuatro.
+  //
+  // `focus` Y `click` los dos: en iPhone el toque enfoca y DESPUÉS coloca el
+  // cursor, que deshace la selección hecha en `focus`. El `click` llega
+  // luego y la rehace. Y el `yaDentro` evita que seleccione otra vez mientras
+  // se está escribiendo, que borraría lo tecleado al tocar para corregir.
+  (function(){
+    var campo = document.getElementById('acCal');
+    var yaDentro = false;
+    campo.addEventListener('focus', function(){
+      yaDentro = false;
+      campo.select();
+      setTimeout(function(){ if(!yaDentro) campo.select(); }, 0);
+    });
+    campo.addEventListener('click', function(){
+      if(!yaDentro){ campo.select(); yaDentro = true; }
+    });
+    campo.addEventListener('blur', function(){ yaDentro = false; });
+  })();
   document.getElementById('acMenos').addEventListener('click', function(){ mover(-100); });
   document.getElementById('acMas').addEventListener('click', function(){ mover(100); });
 
