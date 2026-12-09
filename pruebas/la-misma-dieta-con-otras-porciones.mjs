@@ -177,7 +177,7 @@ console.log('\nY se mandan los macros de QUIEN RECIBE');
 // ejercitó la mitad de la función que coloca las comidas. Se copió un
 // plan de verdad, el editor cambió a la otra persona… y las comidas
 // llegaron vacías.
-async function copiaDeVerdad(respuesta, deOrigen) {
+async function copiaDeVerdad(respuesta, deOrigen, notaEnPantalla) {
   const copiar = fn('function copiarPlanA(');
   const correr = new Function(
     'planEditando', 'leerEditorPlan', 'sbMetricas', 'iaLlamar', 'toast',
@@ -191,12 +191,16 @@ async function copiaDeVerdad(respuesta, deOrigen) {
   const campos = {};
   const caja = (id) => (campos[id] = campos[id] || { value: '', innerHTML: '',
                                                      textContent: '', disabled: false });
+  // La nota del plan de ORIGEN, que es la que estaba en pantalla cuando
+  // se pulsó «copiar».
+  if (notaEnPantalla) caja('peNota').value = notaEnPantalla;
+  const pedido = {};
   const estado = correr(
     { userId: 'mama', nombre: 'Leticia', cargado: true },
     () => (deOrigen ||
            [{ dia: 'Lunes', momento: 'Desayuno', texto: 'avena y 2 huevos' }]),
     () => Promise.resolve({ meta_p: 156, meta_c: 250, meta_g: 68 }),
-    () => Promise.resolve(respuesta),
+    (cuerpo) => { Object.assign(pedido, cuerpo); return Promise.resolve(respuesta); },
     () => {}, (e) => String(e),
     // El doble hace lo que hace el de verdad: vaciar antes de llenar, y
     // dejar el día en blanco como lo deja `prepararEditorPlan`.
@@ -206,7 +210,7 @@ async function copiaDeVerdad(respuesta, deOrigen) {
     ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']);
   estado.copiar({ id: 'papa', nombre: 'Eduardo', correo: 'rarosan26@gmail.com' });
   await new Promise((r) => setTimeout(r, 40));
-  return { v: estado.ver(), campos };
+  return { v: estado.ver(), campos, pedido };
 }
 
 // ------------------------------------------------------------------
@@ -267,6 +271,38 @@ console.log('\nY el editor no se abre en un día vacío');
      'y el editor abre en el primer día que tiene comida',
      'abrió en ' + JSON.stringify(v.dia) + '. En lunes no hay nada escrito: ' +
      'la pantalla\n         sale vacía y parece que la copia se perdió');
+}
+
+// ------------------------------------------------------------------
+console.log('\nY la nota del plan viaja con la copia');
+{
+  // DONDE VIVE «ES QUE NO COCINA». La nota del plan es lo único que el
+  // entrenador escribe a mano sobre cómo tiene que ser la comida, y es
+  // lo que se le manda al modelo como `gustos`. Copiar se la dejaba
+  // atrás: el plan de origen salía sencillo y la copia salía elaborada,
+  // partiendo de las mismas comidas.
+  const { pedido } = await copiaDeVerdad(
+    { nombre: 'Plan de Eduardo',
+      comidas: [{ dia: 'Lunes', momento: 'Cena', texto: 'pescado', kcal: 500 }] },
+    null,
+    '  Comida sencilla, nada elaborado.  ');
+
+  ok(/Comida sencilla/.test(pedido.gustos || ''),
+     'lo que el entrenador escribió a mano llega a la copia',
+     'salió: ' + JSON.stringify(pedido.gustos));
+  ok((pedido.gustos || '').trim() === (pedido.gustos || ''),
+     'y sin los espacios de alrededor');
+
+  // Y SE LEE ANTES DE VACIAR EL CAMPO. `prepararEditorPlan` pone
+  // `peNota.value = ''` para la persona que recibe; leerla después de
+  // eso mandaría siempre la cadena vacía y nadie lo notaría, porque un
+  // plan sin nota también sale bien.
+  const f = fn('function copiarPlanA(');
+  const iNota = f.indexOf('peNota');
+  const iPreparar = f.indexOf('prepararEditorPlan(');
+  ok(iNota > 0 && iPreparar > 0 && iNota < iPreparar,
+     'leída antes de que se vacíe el editor para la otra persona',
+     'peNota en ' + iNota + ', prepararEditorPlan en ' + iPreparar);
 }
 
 // ------------------------------------------------------------------
@@ -344,31 +380,44 @@ console.log('\nY al modelo se le dice que NO cambie el menú');
   // EJECUTADO, no leído. Lo que importa es el mensaje que sale hacia el
   // modelo, y eso solo se ve corriéndolo: un `cuerpo.copiar` escrito en
   // una línea muerta pasaría cualquier comprobación de texto.
-  const pedido = (cuerpo) => {
+  // ASÍNCRONO, y no es un detalle del banco de pruebas: antes de hablar
+  // con el modelo, el bloque va a la base a leer lo que se sabe de esa
+  // persona. Leer `visto` sin esperar devolvía null siempre.
+  const pedido = async (cuerpo, memoria) => {
     let visto = null;
     const ia = { messages: { stream: (p) => { visto = p; return {
       finalMessage: () => Promise.resolve({}) }; } } };
+    // La base, de mentira: devuelve las notas que se le pidan y apunta a
+    // quién se las pidieron, que es lo que de verdad hay que comprobar.
+    const pedidoA = {};
+    const admin = { from: (t) => ({ select: () => ({
+      eq: (col, v) => { pedidoA[t] = v; return {
+        maybeSingle: () => Promise.resolve({ data: { memoria_ia: memoria || null } }),
+      }; },
+    }) }) };
     // Envuelto antes de quitarle los tipos: el bloque tiene `return` de
     // primer nivel y `await`, y suelto no es un módulo válido.
     const js = stripTypeScriptTypes(
       'async function corre(){\n' + bloque + '\n}', { mode: 'strip' });
-    new Function('ia', 'cuerpo', 'perfil', 'MODELO', 'SISTEMA_PLAN', 'comoHablarle',
+    await new Function('ia', 'cuerpo', 'perfil', 'MODELO', 'SISTEMA_PLAN', 'comoHablarle',
       'ESQUEMA_PLAN', 'ESQUEMA_PLAN_DIA', 'json', 'leerJson', 'quedan', 'unaLinea',
-      'accion',
-      js + '; corre();')(
+      'accion', 'admin', 'userId',
+      js + '; return corre();')(
       ia, cuerpo, null, 'm', 'SIS', () => '', {}, {},
       () => ({}), () => ({}), 5,
       (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n),
-      'plan');
-    return visto && visto.messages[0].content;
+      'plan', admin, 'el-entrenador');
+    return { texto: visto && visto.messages[0].content, leidasDe: pedidoA.profiles };
   };
 
   const COMIDAS = [
     { dia: 'Lunes', momento: 'Desayuno', texto: '2 huevos, 1 pan integral, café' },
     { dia: 'Lunes', momento: 'Cena', texto: '150 g de pescado, ensalada' },
   ];
-  const copia = pedido({ calorias: 2236, proteina: 156, carbos: 250, grasas: 68,
-                         nombre: 'Eduardo', copiar: COMIDAS });
+  const { texto: copia, leidasDe } = await pedido(
+    { calorias: 2236, proteina: 156, carbos: 250, grasas: 68,
+      nombre: 'Eduardo', cliente: 'el-papa', copiar: COMIDAS },
+    'No cocina. Le cuesta masticar la carne dura.');
 
   ok(copia && /2 huevos, 1 pan integral, caf/.test(copia),
      'el mensaje lleva las comidas tal cual',
@@ -387,15 +436,35 @@ console.log('\nY al modelo se le dice que NO cambie el menú');
      'es lo primero que un modelo quita para bajar calorías, y es lo último ' +
      'que\n         debería quitar');
 
+  // Y LO QUE SE SABE DE ÉL VIAJA CON LA COPIA. Esto es lo que hace que
+  // «hazle la comida sencilla» se diga UNA vez y valga siempre, en vez de
+  // tener que escribirlo a mano cada vez que se le arma o se le copia un
+  // plan. El plan era la única acción de toda la app que no lo leía.
+  ok(copia && /No cocina/.test(copia),
+     'y lo que el asistente sabe de esa persona también va en la copia',
+     'salió: ' + String(copia).slice(-400));
+  ok(leidasDe === 'el-papa',
+     'leído de la ficha de QUIEN RECIBE, no de la del entrenador',
+     'se leyó la de ' + JSON.stringify(leidasDe) + '. Con la del entrenador, su ' +
+     'cliente\n         comería según los gustos de otro');
+
   // Y SIN `copiar`, el plan de siempre no cambia ni una coma.
-  const normal = pedido({ calorias: 1900, proteina: 170, carbos: 179, grasas: 56,
-                          nombre: 'Leticia', semana: true });
+  const { texto: normal } = await pedido(
+    { calorias: 1900, proteina: 170, carbos: 179, grasas: 56,
+      nombre: 'Leticia', semana: true });
   ok(normal && /Arma un plan de UNA SEMANA COMPLETA/.test(normal),
      'y armar un plan desde cero sigue igual',
      'esto es un añadido, no un reemplazo: ' + String(normal).slice(0, 120));
   ok(normal && !/MISMOS ALIMENTOS/i.test(normal),
      'sin las reglas de la copia pegadas detrás');
+
+  // Y sin notas, el mensaje no lleva un encabezado vacío colgando.
+  const { texto: pelado } = await pedido(
+    { calorias: 1900, proteina: 170, carbos: 179, grasas: 56, nombre: 'Leticia' });
+  ok(pelado && !/Lo que ya se sabe/.test(pelado),
+     'y quien no tiene notas no paga tokens por un hueco',
+     String(pelado).slice(-200));
 }
 
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');
-process.exit(fallan ? 1 : 0);
+process.exitCode = fallan ? 1 : 0;

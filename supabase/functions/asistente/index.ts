@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '89bba54ba6';
+const SELLO = '1aac459664';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -3220,6 +3220,31 @@ Deno.serve(async (req) => {
       const nombre = String(cuerpo.nombre || '').trim().slice(0, 60);
       const gustos = String(cuerpo.gustos || '').trim().slice(0, 300);
 
+      // LO QUE SE SABE DE ESA PERSONA TAMBIÉN VALE PARA SU PLAN.
+      //
+      //  `memoria_ia` existe desde 0029 y la leen TODAS las demás
+      //  acciones: el chat, el cierre, la ficha. El plan no. Escribía a
+      //  ciegas con las calorías y punto, así que daba igual cuántas
+      //  veces se le contara algo al asistente —que no come pescado, que
+      //  no cocina, que le cae mal la leche—: el plan seguía poniendo lo
+      //  mismo. La única forma de que lo supiera era que el entrenador
+      //  lo escribiera a mano en la nota, cada vez y acordándose.
+      //
+      //  Es de quien RECIBE el plan, no de quien lo pide: lo arma el
+      //  entrenador sobre otra persona. Que pueda hacerlo ya lo
+      //  comprobó `mandaSobre` al mirar las llaves, arriba.
+      //
+      //  Y si la consulta falla se sigue sin ella: quedarse sin plan
+      //  porque no se pudo leer una nota es peor que un plan genérico.
+      const deQuien = String(cuerpo.cliente || '').trim() || userId;
+      const { data: fichaPlan } = await admin
+        .from('profiles').select('memoria_ia').eq('id', deQuien).maybeSingle();
+      const sabido = String(fichaPlan?.memoria_ia ?? '').trim().slice(0, 1200);
+      const loQueSeSabe = sabido
+        ? `\nLo que ya se sabe de ${nombre || 'esta persona'} (notas, NO ` +
+          `mediciones). Respétalo aunque no te lo repitan:\n${sabido}\n`
+        : '';
+
       // LA MISMA COMIDA, OTRAS CANTIDADES.
       //
       //  Dos personas que comen en la misma mesa no pueden tener dos
@@ -3283,6 +3308,7 @@ Deno.serve(async (req) => {
               `${Math.round(Number(cuerpo.carbos) || 0)} g de carbohidratos y ` +
               `${Math.round(Number(cuerpo.grasas) || 0)} g de grasa.\n` +
               (gustos ? `Ten en cuenta: ${gustos}\n` : '') +
+              loQueSeSabe +
               `\nCÓMO SE COPIA:\n` +
               `- LOS MISMOS ALIMENTOS, en los mismos días y los mismos ` +
               `momentos. No cambies el menú: lo único que cambia son las ` +
@@ -3308,6 +3334,7 @@ Deno.serve(async (req) => {
             `${Math.round(Number(cuerpo.carbos) || 0)} g de carbohidratos y ` +
             `${Math.round(Number(cuerpo.grasas) || 0)} g de grasa.\n` +
             (gustos ? `Ten en cuenta: ${gustos}\n` : '') +
+            loQueSeSabe +
             `Desayuno, comida y cena. Añade un snack solo si hace falta ` +
             `para llegar a las calorías.`,
         }],
