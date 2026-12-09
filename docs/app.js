@@ -7696,35 +7696,56 @@
              edad: est.edad, gasto: usar, medido: usar !== est.gasto };
   }
 
+  // ---- LA CUENTA, SIN PANTALLA DELANTE ----
+  //
+  //  Esto vivía dentro de `calcularMacros`, que lee los campos del
+  //  registro y escribe en los <span> del registro. O sea que la única
+  //  forma de calcularle las calorías a alguien era ser esa persona y
+  //  tener esa pantalla abierta.
+  //
+  //  Y hacía falta para otra cosa: su papá tiene puestos sexo, altura,
+  //  peso, edad, días de gimnasio y sus enfermedades, y sus metas seguían
+  //  siendo números tecleados a mano porque nadie podía correrle la
+  //  fórmula desde el panel.
+  //
+  //  NO SE COPIA NADA. `gastoEstimado` ya aceptaba datos de otra persona
+  //  —lo dice su propio comentario— y le faltaba esta mitad. Ahora las dos
+  //  mitades valen para cualquiera y siguen existiendo UNA vez: la
+  //  pantalla de registro llama aquí igual que el panel.
+  function macrosPara(base, objetivo, conds){
+    var cal = Math.max(
+      Math.round(base.gasto * AJUSTE[objetivo]),
+      Math.round(base.tmb),
+      1200
+    );
+    // Proteína 2 g/kg · grasas 25% de las calorías · el resto en carbos
+    var P = Math.round(base.peso * 2);
+    var G = Math.round(cal * 0.25 / 9);
+    var C = Math.max(0, Math.round((cal - P*4 - G*9) / 4));
+
+    // Y encima de eso, lo que pida la salud declarada.
+    var r = ajustarPorSalud(
+      {cal:cal, P:P, C:C, G:G, gasto:base.gasto, peso:base.peso}, conds || []);
+
+    // El ritmo se calcula del déficit REAL, no del que se pidió: si el
+    // suelo recortó el déficit —o si el embarazo lo borró entero— la cifra
+    // que se enseña tiene que reflejarlo. Por eso va después de la salud.
+    r.kgSemana = (r.cal - base.gasto) * 7 / KCAL_POR_KG;
+    return r;
+  }
+
   function calcularMacros(){
     var base = gastoParaDecidir();
     var edad = base.edad, alt = base.alt, peso = base.peso;
     var tmb = base.tmb, nivel = base.nivel, gasto = base.gasto;
 
-    // Suelo de seguridad: nunca por debajo del metabolismo basal ni de
-    // 1200 calorías. Por debajo de ahí ya no se pierde grasa, se pierde
-    // músculo. Se queda aunque el ajuste vuelva a ser porcentual: en una
-    // persona menuda y sedentaria, el −20% sí puede cruzar ese suelo.
-    var cal = Math.max(
-      Math.round(gasto * AJUSTE[reg.objetivo]),
-      Math.round(tmb),
-      1200
-    );
-    // Proteína 2 g/kg · grasas 25% de las calorías · el resto en carbos
-    var P = Math.round(peso * 2);
-    var G = Math.round(cal * 0.25 / 9);
-    var C = Math.max(0, Math.round((cal - P*4 - G*9) / 4));
-
-    // Y encima de eso, lo que pida la salud declarada.
-    var salud = ajustarPorSalud(
-      {cal:cal, P:P, C:C, G:G, gasto:gasto, peso:peso}, condicionesElegidas());
-    cal = salud.cal; P = salud.P; C = salud.C; G = salud.G;
+    // El suelo de seguridad, los tres macros y los topes de la salud
+    // viven en `macrosPara`, que es la misma cuenta que corre el panel
+    // para un cliente. Aquí solo se le dan los datos de esta pantalla.
+    var salud = macrosPara(base, reg.objetivo, condicionesElegidas());
+    var cal = salud.cal, P = salud.P, C = salud.C, G = salud.G;
+    var kgSemana = salud.kgSemana;
     pintarAvisoSalud(salud);
-
-    // El ritmo se calcula del déficit REAL, no del que se pidió: si el suelo
-    // recortó el déficit —o si el embarazo lo borró entero— la cifra que se
-    // enseña tiene que reflejarlo. Por eso va después de la salud y no antes.
-    var kgSemana = (cal - gasto) * 7 / KCAL_POR_KG;
 
     document.getElementById('regCal').textContent = mil(cal);
     document.getElementById('regP').textContent = P;
@@ -13907,6 +13928,111 @@
     goto('calorias', true);
   }
 
+  // ---- LO QUE LE SALDRÍA A ESTA PERSONA, CON SUS DATOS ----
+  //
+  //  «Ya puse sus enfermedades, altura, peso y sexo, así como los días de
+  //  gym, pero necesito que analice eso y me dé un aproximado».
+  //
+  //  NO LO DECIDE LA IA, Y ES A PROPÓSITO. Esto es Mifflin-St Jeor por su
+  //  factor de actividad, el objetivo que tiene puesto y los topes de sus
+  //  enfermedades: una cuenta, no una opinión. Un modelo no la hace mejor
+  //  —la haría distinta cada vez— y la función del asistente lleva escrito
+  //  desde hoy que sus calorías YA vienen calculadas y no las recalcule.
+  //  Pedirle esto sería estrenar la contradicción el mismo día.
+  //
+  //  Lo que faltaba no era inteligencia: era poder correr la fórmula para
+  //  OTRA persona. Sus padres tienen sexo, altura, peso, edad, días y
+  //  enfermedades en la base, y sus metas seguían tecleadas a mano.
+  //
+  //  Y SI YA SE LE MIDIÓ EL GASTO, manda lo medido. Es la misma regla que
+  //  `gastoParaDecidir` usa para uno mismo: la fórmula acierta de media y
+  //  falla en cada persona concreta. Por eso esto va mejorando solo según
+  //  apunten, sin tocar una línea.
+  function faltaParaProponer(m){
+    var c = (m && m.cuerpo) || {};
+    var falta = [];
+    if(!c.sexo)                       falta.push('sexo');
+    if(!(Number(c.altura) > 0))       falta.push('altura');
+    if(!(Number(c.peso) > 0))         falta.push('peso');
+    if(!(Number(c.edad) > 0))         falta.push('edad');
+    if(!(m && NIVEL[m.dias_entreno])) falta.push('días de gimnasio');
+    if(!(m && AJUSTE[m.objetivo]))    falta.push('objetivo');
+    return falta;
+  }
+
+  function loQueLeSaldria(m, conds){
+    if(faltaParaProponer(m).length) return null;
+    var est = gastoEstimado({ edad: m.cuerpo.edad, alt: m.cuerpo.altura,
+                              peso: m.cuerpo.peso, sexo: m.cuerpo.sexo,
+                              dias: m.dias_entreno });
+    if(!est) return null;
+
+    var med = null;
+    try{ med = gastoMedidoDe(m); }catch(e){}
+    var usar = (med && med.estado === 'ok' && med.gasto > 0) ? med.gasto : est.gasto;
+
+    var r = macrosPara({ tmb: est.tmb, gasto: usar, peso: est.peso },
+                       m.objetivo, conds || []);
+    r.gasto  = usar;
+    r.medido = usar !== est.gasto;
+    r.nivel  = est.nivel;
+    r.edad   = est.edad;
+    r.alt    = est.alt;
+    r.peso   = est.peso;
+    return r;
+  }
+
+  // El porqué, escrito para que lo lea ELLA. Esa casilla se guarda en su
+  // historial con el nombre de quien la movió y la ve la persona: «cálculo
+  // automático» no le dice nada, y los números sí.
+  //
+  // 200, que es lo que acepta la casilla de la pantalla.
+  function porQueEsaCuenta(m, r, conds){
+    var t = 'Calculado con sus datos: ' + r.edad + ' años, ' + r.alt +
+            ' cm, ' + r.peso + ' kg, ' + m.dias_entreno + ' días de gym. ' +
+            (r.medido ? 'Gasta ~' + mil(Math.round(r.gasto)) +
+                        ' medidos de lo que apuntó'
+                      : 'Gasta ~' + mil(Math.round(r.gasto)) + ' por fórmula') +
+            ', objetivo ' + (NOMBRE_OBJ[m.objetivo] || m.objetivo).toLowerCase() + '.';
+    if(conds && conds.length)
+      t += ' Con los topes de ' + conds.map(nombreCond).join(' y ') + '.';
+    return recortarTexto(t, 200);
+  }
+
+  // LO PONE EN LA PANTALLA, NO EN LA BASE. El botón grande sigue siendo
+  // suyo: esto rellena los tres gramos y el porqué, y quien decide pulsa.
+  //
+  // POR GRAMOS Y NO POR CALORÍAS, que no es un detalle. La cuenta ya trae
+  // los topes de su enfermedad dentro —el 40% de carbohidratos de una
+  // diabetes 2 está en estos tres números—, y guardar por calorías haría
+  // que la base los repartiera otra vez a su manera y lo borrara.
+  function proponerCalorias(){
+    if(!CAL_DE || !METRICAS) return;
+    var falta = faltaParaProponer(METRICAS);
+    if(falta.length){
+      toast('toastCal', 'Para calcularlo falta ' + enPalabras(falta) +
+            '. Se pone en su teléfono, en Perfil.');
+      return;
+    }
+    var r = loQueLeSaldria(METRICAS, CAL_CONDS);
+    if(!r){
+      toast('toastCal', 'No me salen las cuentas con sus datos.');
+      return;
+    }
+
+    document.getElementById('acP').value = r.P;
+    document.getElementById('acC').value = r.C;
+    document.getElementById('acG').value = r.G;
+    document.getElementById('acMotivo').value =
+      porQueEsaCuenta(METRICAS, r, CAL_CONDS);
+
+    // Abiertos, que es lo que se acaba de calcular: plegados parecería que
+    // el botón no hizo nada.
+    document.getElementById('acGramos').open = true;
+    MODO_GRAMOS = true;
+    pintarGramos();
+  }
+
   // LO QUE DICEN LOS TRES GRAMOS, mientras se teclean.
   //
   //  Dos cosas: a cuántas calorías salen, y si se pasan de un tope que esa
@@ -14112,6 +14238,7 @@
     });
     campo.addEventListener('blur', function(){ yaDentro = false; });
   })();
+  document.getElementById('acCuenta').addEventListener('click', proponerCalorias);
   document.getElementById('acMenos').addEventListener('click', function(){ mover(-100); });
   document.getElementById('acMas').addEventListener('click', function(){ mover(100); });
 
