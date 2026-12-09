@@ -11653,11 +11653,11 @@
 
     var comidas = MI_PLAN.comidas || [];
     var semanal = comidas.some(function(c){ return !!c.dia; });
+    var hoyN = diaDeHoy();
 
     // Con plan semanal se abre en el día de HOY, no en lunes: quien lo
     // consulta a media semana quiere ver lo de hoy, no buscarlo.
     if(semanal && !MI_PLAN.diaVisto){
-      var hoyN = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][new Date().getDay()];
       var conComida = function(d){ return comidas.some(function(c){ return c.dia === d; }); };
       // Y SI HOY NO TIENE NADA, EL PRIMER DÍA QUE SÍ. Caía siempre en lunes,
       // y un plan escrito de martes a jueves se abría en un lunes vacío: la
@@ -11687,12 +11687,19 @@
     // que se puede tocar un día que el entrenador no escribió: debajo no
     // había nada —ni una línea— y una pantalla en blanco se lee como que la
     // app se rompió, no como «para el sábado no te puso nada».
+    // SOLO EL DÍA DE HOY LLEVA BOTÓN. Apuntar el martes lo del jueves es
+    // apuntar algo que no se ha comido, y el diario se escribe sobre el
+    // día de hoy: quedaría en el sitio equivocado sin decirlo. Un plan sin
+    // días es el de hoy por definición.
+    var esHoy = !semanal || MI_PLAN.diaVisto === hoyN;
+
     var platos = delDia.length
       ? delDia.map(function(c){
           var m = MOMENTOS.filter(function(x){ return x.k === c.momento; })[0];
           return '<div class="plan-comida">' +
             '<div class="plan-momento">' + iconoMomento(m) + c.momento + '</div>' +
-            '<div class="plan-texto">' + escapar(c.texto) + '</div></div>';
+            '<div class="plan-texto">' + escapar(c.texto) + '</div>' +
+            (esHoy ? botonDeApuntar(c.momento) : '') + '</div>';
         }).join('')
       : '<div class="plan-comida"><div class="plan-texto">' +
         'Para el ' + escapar(String(MI_PLAN.diaVisto || '').toLowerCase()) +
@@ -11700,6 +11707,170 @@
 
     cont.innerHTML = tiraDeMetas(leerMetas()) + tabs + platos +
     (MI_PLAN.nota ? '<div class="plan-nota">' + escapar(MI_PLAN.nota) + '</div>' : '');
+  }
+
+  // ---- «ME COMÍ ESTO», DESDE EL PLAN ----
+  //
+  //  Hasta aquí el plan y el diario vivían en dos mundos que no se
+  //  tocaban. La pantalla del plan dice, palabra por palabra, lo que esa
+  //  persona va a comer; apuntarlo significaba teclearlo otra vez, comida
+  //  a comida, todos los días.
+  //
+  //  Y de eso depende TODO lo demás: el cierre del lunes solo ajusta con
+  //  cuatro días apuntados y dos pesajes, y el gasto medido —lo único que
+  //  no sale de una fórmula de población— necesita tres semanas de cinco
+  //  días. Quien no apunta se queda congelado en las calorías que le
+  //  calcularon el día que se registró, por muchos meses que pase.
+  //
+  //  NO SE INVENTA NADA: el texto del plan pasa por el mismo lector de
+  //  comida que el chat, y lo que vuelve son alimentos con sus macros,
+  //  iguales a los de teclearlo. Cuesta una consulta de IA, la misma que
+  //  costaría escribirlo.
+  //
+  //  Las calorías que el modelo calculó al armar el plan NO se usan aquí
+  //  aunque existan: no se guardan con el plan a propósito —el texto se
+  //  puede reescribir y el número sobreviviría al texto— así que fiarse
+  //  de ellas sería apuntar la cuenta de una comida que ya no es esa.
+  function diaDeHoy(){
+    return ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][new Date().getDay()];
+  }
+
+  // QUÉ MOMENTOS SE PUEDEN APUNTAR. Los del diario, que son tres: la base
+  // admite 'Snack' pero el Diario no lo enseña, y al cargar el día se
+  // descarta (`if(!COMIDAS[f.meal]) return;`). Apuntar ahí dejaría una
+  // comida invisible que suma hoy y desaparece al recargar, sin forma de
+  // borrarla. Mejor decirlo que escribir en un sitio que no se ve.
+  var PLANAP_KEY = 'macros.planapuntado';
+
+  function marcasDeApuntado(){
+    try{
+      var g = JSON.parse(localStorage.getItem(PLANAP_KEY) || 'null');
+      if(!g || !sesion || !sesion.user || g.dueno !== sesion.user.id) return {};
+      return g.hechas || {};
+    }catch(e){ return {}; }
+  }
+
+  // La marca lleva el día dentro, así que mañana no vale: no hay nada que
+  // limpiar ni un temporizador en el que confiar.
+  function claveApuntado(momento){ return isoDe(HOY) + '|' + momento; }
+
+  function yaApuntado(momento){
+    return !!marcasDeApuntado()[claveApuntado(momento)];
+  }
+
+  function marcarApuntado(momento){
+    if(!sesion || !sesion.user) return;
+    try{
+      var hechas = marcasDeApuntado();
+      hechas[claveApuntado(momento)] = 1;
+      // Solo lo de hoy: si no, esto crece para siempre en un teléfono.
+      var hoy = isoDe(HOY) + '|';
+      Object.keys(hechas).forEach(function(k){
+        if(k.indexOf(hoy) !== 0) delete hechas[k];
+      });
+      localStorage.setItem(PLANAP_KEY,
+        JSON.stringify({ dueno: sesion.user.id, hechas: hechas }));
+    }catch(e){}
+  }
+
+  function botonDeApuntar(momento){
+    if(!COMIDAS[momento])
+      return '<div class="plan-apunta-no">Este lo apuntas tú en el Diario: ' +
+             'ahí todavía no hay fila de snack.</div>';
+    if(yaApuntado(momento))
+      return '<div class="plan-apunta-ya">Apuntado hoy</div>';
+    return '<button class="plan-apunta" data-apunta="' + escapar(momento) +
+           '">Me comí esto</button>';
+  }
+
+  function apuntarComidaDelPlan(momento, btn){
+    if(!sesion || !sesion.user || !COMIDAS[momento]) return;
+    if(yaApuntado(momento)) return;
+
+    var c = (MI_PLAN && MI_PLAN.comidas || []).filter(function(x){
+      return x.momento === momento &&
+             (!x.dia || x.dia === (MI_PLAN.diaVisto || diaDeHoy()));
+    })[0];
+    if(!c || !c.texto){ toast('toastPlan', 'Esa comida no tiene nada escrito'); return; }
+
+    // SE MARCA ANTES DE EMPEZAR, no al terminar. Entre la pulsación y la
+    // respuesta hay treinta segundos de modelo, y en ese rato el botón
+    // seguía ahí: dos toques, dos consultas pagadas y la comida apuntada
+    // dos veces. `btn.disabled` no basta porque cambiar de día repinta la
+    // pantalla entera y devuelve un botón nuevo, habilitado.
+    marcarApuntado(momento);
+    if(btn){ btn.disabled = true; btn.textContent = 'Apuntando…'; }
+
+    iaLlamar({
+      accion: 'chat',
+      mensajes: [{ rol: 'yo', texto: 'Apunta esto que me acabo de comer: ' + c.texto }],
+      macros: macrosDeHoy(),
+      zona: zonaDelTelefono()
+    }).then(function(r){
+      if(typeof r.quedan === 'number') iaQuedanNum = r.quedan;
+      if(r.nivel) MI_NIVEL_IA = r.nivel;
+      pintarQuedanIA();
+
+      var lista = alimentosDeRespuesta(r);
+      if(!lista.length) throw new Error('No pude leer esa comida.');
+
+      // Uno detrás de otro y apuntando por dónde va, igual que el chat: si
+      // el tercero falla, los dos primeros YA ESTÁN en el servidor y
+      // volver a empezar los apuntaría otra vez.
+      var hechos = 0;
+      return lista.reduce(function(prev, a){
+        return prev.then(function(){
+          return sbAgregarAlimento(a, momento).then(function(fila){
+            if(fila) a.id = fila.id;
+            COMIDAS[momento].push(a);
+            sumarAlRegistro(a, 1);
+            hechos++;
+          });
+        });
+      }, Promise.resolve()).then(function(){
+        // El anillo y la racha los repinta `sumarAlRegistro`, que ya llama
+        // a `actualizarMetas()` y `pintarRacha()` en cada alimento.
+        //
+        // Y el día en que se escribe es `diaDeApunte()`, no HOY. Aquí son
+        // el mismo: llegar a esta pantalla por la barra de abajo pasa por
+        // `volverAHoyElApunte()`, que es justo la línea que existe porque
+        // al asistente le pasó lo contrario.
+        pintarFilasComidas();
+        pintarComida();
+        pintarMiPlan();
+        toast('toastPlan', hechos + (hechos === 1 ? ' alimento apuntado en '
+                                                  : ' alimentos apuntados en ') +
+                           momento.toLowerCase());
+      })['catch'](function(e){
+        // Lo que sí entró se queda y se dice. Y la marca también: si se
+        // quitara, el siguiente toque apuntaría otra vez los que ya están.
+        if(hechos){ pintarFilasComidas(); pintarComida(); }
+        throw e;
+      });
+    })['catch'](function(e){
+      // SI NO ENTRÓ NADA, SE PUEDE VOLVER A INTENTAR. Dejar la marca
+      // puesta después de un fallo de red cerraría la puerta hasta mañana
+      // por un tropiezo.
+      if(!COMIDAS[momento].length) olvidarApuntado(momento);
+      pintarMiPlan();
+      toast('toastPlan', 'No se pudo apuntar: ' + traducirError(e.message));
+    });
+  }
+
+  function olvidarApuntado(momento){
+    try{
+      var hechas = marcasDeApuntado();
+      delete hechas[claveApuntado(momento)];
+      localStorage.setItem(PLANAP_KEY,
+        JSON.stringify({ dueno: sesion.user.id, hechas: hechas }));
+    }catch(e){}
+  }
+
+  // El servidor corre en UTC. A las 8 de la noche en México allí ya es
+  // mañana, y «el viernes» saldría corrido un día.
+  function zonaDelTelefono(){
+    try{ return Intl.DateTimeFormat().resolvedOptions().timeZone; }
+    catch(e){ return 'America/Mexico_City'; }
   }
 
   // El texto lo escribe una persona y se pinta con innerHTML: hay que
@@ -11944,8 +12115,13 @@
   }
 
   document.getElementById('planMio').addEventListener('click', function(e){
+    if(!MI_PLAN) return;
+
+    var ap = e.target.closest('[data-apunta]');
+    if(ap){ apuntarComidaDelPlan(ap.dataset.apunta, ap); return; }
+
     var b = e.target.closest('[data-verdia]');
-    if(!b || !MI_PLAN) return;
+    if(!b) return;
     MI_PLAN.diaVisto = b.dataset.verdia;
     pintarMiPlan();
   });
@@ -15391,23 +15567,7 @@
       IA_MSGS.push({
         rol: 'el',
         texto: r.respuesta || '',
-        alimentos: (r.alimentos || []).map(function(x){
-          return prepararAlimento({
-            n: x.nombre, u: x.unidad || 'Gramos',
-            cant: Number(x.cantidad) || 1,
-            P: Number(x.proteina) || 0,
-            C: Number(x.carbos)   || 0,
-            G: Number(x.grasas)   || 0,
-            // EL CUARTO. El modelo no lo estima —no se le pide— pero el
-            // afinado con el catálogo sí lo pone cuando la fila lo
-            // tiene, y hasta aquí llegaba para morir a tres líneas del
-            // diario. Un caballito de tequila son 0 de proteína, 0 de
-            // carbohidrato, 0 de grasa y 14 g de alcohol: sin esta línea
-            // el apunte es un cero perfectamente calculado.
-            A: Number(x.alcohol)  || 0,
-            seguridad: x.seguridad || 'media'
-          });
-        })
+        alimentos: alimentosDeRespuesta(r)
       });
       // LO QUE VIENE DESPUÉS NO PUEDE COSTAR LA RESPUESTA. Guardar el
       // evento repinta la semana entera, y eso es mucho código para que un
@@ -18790,6 +18950,31 @@
       // asistente vería un dia mas flojo del que fue.
       hoy_cal: Math.round(r.P*4 + r.C*4 + r.G*9 + (r.A||0)*7)
     };
+  }
+
+  // LO QUE EL MODELO DICE QUE ES ESA COMIDA, EN FORMA DE ALIMENTOS.
+  //
+  //  Estaba escrito dentro del chat, y ahora lo lee también el botón de
+  //  «apuntar lo del plan». Copiarlo sería repetir exactamente el fallo
+  //  que ya pasó aquí: el alcohol llegaba de la función y se perdía en
+  //  este mapeo, así que un caballito de tequila se apuntaba como un cero
+  //  perfectamente calculado. Una sola copia, y las dos puertas apuntan
+  //  lo mismo.
+  //
+  //  `A` no lo estima el modelo —no se le pide— pero el afinado con el
+  //  catálogo sí lo pone cuando la fila lo tiene.
+  function alimentosDeRespuesta(r){
+    return ((r && r.alimentos) || []).map(function(x){
+      return prepararAlimento({
+        n: x.nombre, u: x.unidad || 'Gramos',
+        cant: Number(x.cantidad) || 1,
+        P: Number(x.proteina) || 0,
+        C: Number(x.carbos)   || 0,
+        G: Number(x.grasas)   || 0,
+        A: Number(x.alcohol)  || 0,
+        seguridad: x.seguridad || 'media'
+      });
+    });
   }
 
   function apuntarPropuesta(idx, comida){

@@ -77,6 +77,11 @@ function enviar({ revienta = null, fallaLlamada = false } = {}) {
     var iaQuedanNum = null;
     var MI_NIVEL_IA = null;
     var avisoEsperandoRespuesta = null;
+    ${/* El mapeo de los alimentos salió del chat a su propia función: lo
+          lee también el botón de «me comí esto» del plan, y copiarlo sería
+          repetir el fallo por el que el alcohol se perdía en una de las
+          dos copias. Va la de VERDAD, no un doble. */''}
+    ${sinC(fn('function alimentosDeRespuesta(r){'))}
     ${sinC(fn('function enviarIA(textoForzado){'))}
     return { enviar: enviarIA, ocupado: function(){ return iaOcupado; } };
   `)(

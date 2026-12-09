@@ -333,8 +333,28 @@ console.log('\nY la app manda los números que ya calcula');
   // dos. Antes esto recortaba una ventana alrededor del envío y fallaba
   // porque la función vive seiscientas líneas más arriba: la ventana no
   // probaba nada, solo dónde está escrito el código.
-  const i = APP.indexOf("accion: 'chat',");
-  const envio = APP.slice(Math.max(0, i - 600), i + 1800);
+  // LA FUNCIÓN ENTERA, CONTANDO LLAVES. Esto recortaba 600 caracteres
+  // antes y 1.800 después del primer `accion: 'chat',` del fichero, y se
+  // rompió el día en que apareció un SEGUNDO sitio que llama al chat —el
+  // botón de «me comí esto» del plan, que manda el texto de la comida al
+  // mismo lector—. Está escrito más arriba, así que la ventana se fue a
+  // medirlo a él y el envío de verdad quedó fuera.
+  //
+  // Lo que importa es `enviarIA`, no dónde esté escrita ni cuánto mida:
+  // es el mismo criterio que este fichero ya aplica a la función, dos
+  // pantallas más arriba.
+  const envio = (function(){
+    const i = APP.indexOf('function enviarIA(');
+    if (i < 0) throw new Error('no encuentro enviarIA');
+    let n = 0;
+    for (let j = APP.indexOf('{', i); j < APP.length; j++) {
+      if (APP[j] === '{') n++;
+      else if (APP[j] === '}') { n--; if (!n) return APP.slice(i, j + 1); }
+    }
+    throw new Error('llaves sin cerrar en enviarIA');
+  })();
+  ok(/accion: 'chat',/.test(envio), 'y es el envío del chat',
+     'si esto falla, se está midiendo otra función');
   // Las DOS cosas: que lo pida y que lo META en el pedido. Con un `||`,
   // borrar la asignación pasaba desapercibido porque la llamada seguía ahí:
   // se calculaba el progreso y se tiraba.

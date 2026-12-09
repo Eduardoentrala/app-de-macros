@@ -60,6 +60,10 @@ function correr({ fotos = [], falla = false, texto = 'esto qué es' } = {}) {
   };
   const fuente =
     'var IA_FOTOS = __fotos;\n' +
+    // La de VERDAD, no un doble: el mapeo de los alimentos salió del chat
+    // a su propia función y lo lee también el botón de «me comí esto» del
+    // plan. Un doble aquí taparía que las dos puertas se separen.
+    sacar('function alimentosDeRespuesta(r){') + '\n' +
     sacar('function enviarIA(textoForzado){') + '\n' +
     'enviarIA();\n' +
     'return function(){ return IA_FOTOS; };';
