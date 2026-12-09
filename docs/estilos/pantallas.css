@@ -1364,3 +1364,35 @@
   transform:translate(-50%,-50%);
   min-width:44px;min-height:44px;
 }
+
+/* LOS TRES GRAMOS A MANO, plegados.
+   Teclear los tres es lo raro -lo normal es cien arriba o cien abajo- y
+   abierto siempre empuja el boton de guardar fuera de la pantalla. */
+.cal-gramos{margin:10px 16px 0;}
+.cal-gramos summary{
+  list-style:none;cursor:pointer;padding:11px 14px;border-radius:12px;
+  background:var(--pill-bg);color:var(--ink-soft);
+  font:700 13px/1 sans-serif;text-align:center;
+}
+.cal-gramos summary::-webkit-details-marker{display:none;}
+.cal-gramos summary:active{opacity:.55;}
+.cal-gramos-fila{display:flex;gap:8px;margin-top:10px;}
+.cal-gramos-fila label{flex:1;min-width:0;display:block;text-align:center;}
+.cal-gramos-fila span{
+  display:block;margin-bottom:5px;color:var(--ink-faint);
+  font:700 10px/1 sans-serif;letter-spacing:.06em;
+}
+.cal-gramos-fila input{
+  width:100%;height:46px;border:1.5px solid var(--line);border-radius:12px;
+  background:var(--card-bg);color:var(--ink);text-align:center;
+  font:800 18px/43px sans-serif;-moz-appearance:textfield;
+}
+.cal-gramos-fila input:focus{outline:none;border-color:var(--green);}
+.cal-gramos-fila input::-webkit-outer-spin-button,
+.cal-gramos-fila input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+/* El aviso de los topes de salud. En ambar y no en rojo: no esta mal,
+   hay que saberlo. Rojo diria "no puedes", y si puede. */
+.cal-ojo{
+  margin-top:8px;padding:10px 13px;border-radius:12px;
+  background:var(--amber-soft);color:var(--amber);
+}

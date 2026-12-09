@@ -13738,6 +13738,10 @@
   //  vez de grasa. La diferencia sale de carbohidratos y grasas, con un
   //  suelo para la grasa que pone el servidor.
   var CAL_DE = null;   // { id, nombre, p, c, g, cal }
+  var CAL_CONDS = [];  // sus condiciones de salud, para poder avisar
+  // Cuál de los dos mandos se tocó al final: el de calorías, que reparte,
+  // o los tres gramos, que no reparten nada. El botón de guardar es uno.
+  var MODO_GRAMOS = false;
 
   // El mismo reparto que hace el servidor, para poder ensenar el resultado
   // ANTES de guardar. Es una copia, si: la alternativa es pedirle al
@@ -13795,9 +13799,105 @@
     document.getElementById('acCal').value = base.cal;
     document.getElementById('acMotivo').value = '';
     document.getElementById('acAhora').innerHTML = tiraDeMetas(base);
+
+    // Los tres gramos, con los suyos dentro y plegados: teclearlos es lo
+    // raro, y abierto siempre empuja el botón de guardar fuera de pantalla.
+    MODO_GRAMOS = false;
+    document.getElementById('acGramos').open = false;
+    document.getElementById('acP').value = base.P;
+    document.getElementById('acC').value = base.C;
+    document.getElementById('acG').value = base.G;
+
+    // SUS CONDICIONES, PARA PODER AVISAR. `plan_metricas` no las devuelve
+    // —es una función grande que se reemplaza entera cada vez, y añadirle
+    // una clave cuesta una migración— y aquí basta con leer su ficha: el
+    // entrenador ya puede verla, eso lo decide `puede_ver` en la base y no
+    // esta línea.
+    //
+    // Y si falla, se sigue sin ellas: quedarse sin poder moverle los
+    // gramos porque no se pudo leer una columna es peor que moverlos sin
+    // el aviso.
+    CAL_CONDS = [];
+    sbFetch('/rest/v1/profiles?select=condiciones&id=eq.' + fichaDe.id)
+      .then(function(f){
+        CAL_CONDS = (f && f[0] && f[0].condiciones) || [];
+        if(CAL_DE && CAL_DE.id === fichaDe.id) pintarGramos();
+      })
+      // CALLA A PROPÓSITO. Esto solo sirve para poder avisar de un tope;
+      // sin ello la pantalla funciona igual, solo que sin el aviso. Un
+      // «no se pudo leer sus condiciones» encima de una pantalla que va
+      // bien es ruido que no lleva a ninguna parte.
+      ['catch'](function(){});
+
     pintarCaloriasNuevas();
+    pintarGramos();
     pintarHistoriaCalorias();
     goto('calorias', true);
+  }
+
+  // LO QUE DICEN LOS TRES GRAMOS, mientras se teclean.
+  //
+  //  Dos cosas: a cuántas calorías salen, y si se pasan de un tope que esa
+  //  persona tiene por su salud.
+  //
+  //  AVISA Y DEJA GUARDAR. Los topes viven en `REGLAS_SALUD`, que es donde
+  //  se calculan los macros la primera vez; quien teclea aquí es el
+  //  entrenador, que a veces tiene un motivo para pasarse. Decirle «no
+  //  puedes» sería quitarle la última palabra sobre sus propios clientes.
+  //  Pero enterarse por accidente, tampoco.
+  function pintarGramos(){
+    if(!CAL_DE) return;
+    var P = Math.round(Number(document.getElementById('acP').value) || 0);
+    var C = Math.round(Number(document.getElementById('acC').value) || 0);
+    var G = Math.round(Number(document.getElementById('acG').value) || 0);
+    var cal = P * 4 + C * 4 + G * 9;
+
+    document.getElementById('acGramosCal').textContent =
+      cal > 0 ? 'Son ' + mil(cal) + ' calorías al día.' : '';
+
+    var ojo = document.getElementById('acGramosOjo');
+    var dichos = topesPasados(CAL_CONDS, {P:P, C:C, G:G, cal:cal});
+    ojo.hidden = !dichos.length;
+    ojo.textContent = dichos.join(' ');
+  }
+
+  // Qué topes de su salud se pasan estos gramos. Devuelve frases ya
+  // escritas, con el número delante: «esto deja X en N%» y no «ojo con los
+  // carbohidratos», que no dice de cuánto ni contra qué.
+  function topesPasados(conds, m){
+    var avisos = [];
+    if(!conds || !conds.length || !(m.cal > 0)) return avisos;
+
+    var pesoKg = (METRICAS && Number(METRICAS.peso)) || 0;
+    var carbPct  = m.C * 4 / m.cal;
+    var grasaPct = m.G * 9 / m.cal;
+
+    var topeCarb = null, topeGrasa = null, topeProt = null;
+    conds.forEach(function(c){
+      var r = REGLAS_SALUD[c];
+      if(!r) return;
+      if(r.topeCarbPct  != null) topeCarb  = topeCarb  === null ? r.topeCarbPct  : Math.min(topeCarb,  r.topeCarbPct);
+      if(r.topeGrasaPct != null) topeGrasa = topeGrasa === null ? r.topeGrasaPct : Math.min(topeGrasa, r.topeGrasaPct);
+      if(r.topeProtGkg  != null) topeProt  = topeProt  === null ? r.topeProtGkg  : Math.min(topeProt,  r.topeProtGkg);
+    });
+
+    // Un punto de margen: el redondeo a gramos enteros deja el 40,1% que
+    // la propia app calcula, y avisar de que su propio número se pasa es
+    // ruido que enseña a ignorar el aviso.
+    if(topeCarb !== null && carbPct > topeCarb + 0.01){
+      avisos.push('Esto deja los carbohidratos en ' + Math.round(carbPct * 100) +
+        '%, y su salud los acota al ' + Math.round(topeCarb * 100) + '%.');
+    }
+    if(topeGrasa !== null && grasaPct > topeGrasa + 0.01){
+      avisos.push('Esto deja la grasa en ' + Math.round(grasaPct * 100) +
+        '%, y su salud la acota al ' + Math.round(topeGrasa * 100) + '%.');
+    }
+    if(topeProt !== null && pesoKg > 0 && m.P > Math.round(pesoKg * topeProt) + 1){
+      avisos.push('Esto son ' + (m.P / pesoKg).toFixed(1).replace('.', ',') +
+        ' g de proteína por kilo, y su riñón la acota a ' +
+        String(topeProt).replace('.', ',') + '.');
+    }
+    return avisos;
   }
 
   function pintarCaloriasNuevas(){
@@ -13885,22 +13985,69 @@
     var campo = document.getElementById('acCal');
     var v = Math.round(Number(campo.value) || 0) + n;
     campo.value = Math.max(800, Math.min(6000, v));
+    MODO_GRAMOS = false;          // tocar las calorías manda sobre los gramos
     pintarCaloriasNuevas();
   }
 
+  // CUÁL DE LOS DOS MANDA AL GUARDAR. Hay dos formas de decir lo mismo en
+  // una sola pantalla, y el botón es uno. Manda la última que se tocó: es
+  // lo que cualquiera espera y no hay que explicarlo.
+  //
+  // Tocar las calorías vuelve a poner los tres gramos a lo que saldría del
+  // reparto, para que lo plegado no esconda unos números viejos que luego
+  // se guardarían al abrirlo.
+  ['acP', 'acC', 'acG'].forEach(function(id){
+    document.getElementById(id).addEventListener('input', function(){
+      MODO_GRAMOS = true;
+      pintarGramos();
+    });
+  });
+  document.getElementById('acCal').addEventListener('input', function(){
+    MODO_GRAMOS = false;
+    if(!CAL_DE) return;
+    var r = repartir(CAL_DE, Math.round(Number(this.value) || 0));
+    document.getElementById('acP').value = r.P;
+    document.getElementById('acC').value = r.C;
+    document.getElementById('acG').value = r.G;
+    pintarGramos();
+  });
+
   document.getElementById('acGuardar').addEventListener('click', function(){
     if(!CAL_DE) return;
-    var cal = Math.round(Number(document.getElementById('acCal').value) || 0);
-    if(cal < 800 || cal > 6000){ toast('toastCal', 'Entre 800 y 6000 calorías'); return; }
+
+    // POR GRAMOS O POR CALORÍAS, según cuál se tocó al final. Son dos
+    // formas de decir lo mismo y el botón es uno; la de abajo no reparte
+    // nada, escribe los tres números tal cual.
+    var P = Math.round(Number(document.getElementById('acP').value) || 0);
+    var C = Math.round(Number(document.getElementById('acC').value) || 0);
+    var G = Math.round(Number(document.getElementById('acG').value) || 0);
+    var cal = MODO_GRAMOS
+      ? P * 4 + C * 4 + G * 9
+      : Math.round(Number(document.getElementById('acCal').value) || 0);
+
+    if(cal < 800 || cal > 6000){
+      toast('toastCal', MODO_GRAMOS
+        ? 'Esos gramos dan ' + mil(cal) + ' calorías, y tienen que ir de 800 a 6000'
+        : 'Entre 800 y 6000 calorías');
+      return;
+    }
+    // Los mismos topes de columna que la base, dichos antes de pulsar: allí
+    // son un `raise exception` y aquí una frase que se entiende.
+    if(MODO_GRAMOS && (P > 600 || C > 900 || G > 400)){
+      toast('toastCal', 'Como mucho 600 g de proteína, 900 de carbos y 400 de grasa');
+      return;
+    }
 
     var btn = this, antes = btn.textContent;
     btn.disabled = true; btn.textContent = 'Guardando…';
     var quien = CAL_DE.id;
+    var motivo = document.getElementById('acMotivo').value.trim() || null;
 
-    sbRpc('ajustar_calorias', {
-      p_cliente: quien, p_calorias: cal,
-      p_motivo: document.getElementById('acMotivo').value.trim() || null
-    })
+    (MODO_GRAMOS
+      ? sbRpc('ajustar_macros', { p_cliente: quien, p_prot: P, p_carb: C,
+                                  p_grasa: G, p_motivo: motivo })
+      : sbRpc('ajustar_calorias', { p_cliente: quien, p_calorias: cal,
+                                    p_motivo: motivo }))
       .then(function(r){
         btn.textContent = antes;
         // Manda lo que devuelve el servidor: el redondeo de los gramos mueve
