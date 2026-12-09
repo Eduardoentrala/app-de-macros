@@ -51,9 +51,11 @@ console.log('\nSe encuentra la acción que escribe los planes');
 // ------------------------------------------------------------------
 console.log('\nLee lo que se sabe de la persona');
 {
-  ok(/\.from\('profiles'\)\s*\.select\('memoria_ia'\)/.test(PLAN.replace(/\s+/g, ' ')
-       .replace(/\.from\('profiles'\) \.select/g, ".from('profiles').select")) ||
-     /from\('profiles'\)[\s\S]{0,40}select\('memoria_ia'\)/.test(PLAN),
+  // `memoria_ia` DENTRO del select, no el select entero. Lo que se mide
+  // es que la columna se lea de `profiles`; con quién la comparta el
+  // viaje irá cambiando —ya entraron `condiciones` y `nota_salud`— y
+  // fijar la cadena exacta convierte cada columna nueva en un rojo falso.
+  ok(/from\('profiles'\)[\s\S]{0,60}select\('[^']*\bmemoria_ia\b[^']*'\)/.test(PLAN),
      'el plan lee `memoria_ia` de `profiles`',
      'sin esto el plan es la única acción que escribe a ciegas: da igual lo ' +
      'que el\n         asistente haya aprendido de esa persona');

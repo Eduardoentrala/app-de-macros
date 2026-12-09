@@ -123,8 +123,15 @@ console.log('\nEl modelo la devuelve, y la app la guarda');
 
 console.log('\nSe le lee al empezar el cierre siguiente');
 {
-  ok(/\.select\('memoria_ia, goal, aprendido_cierre'\)/.test(CIERRE),
-     'se trae con el resto del perfil, sin otra consulta');
+  // LAS TRES EN UN SOLO `select`, no la lista exacta. Lo que importa es
+  // que no haya un viaje aparte por cada columna; cuáles acompañen irá
+  // creciendo —ya entraron las condiciones de salud— y fijar la cadena
+  // entera convierte cada columna nueva en un rojo que no es un fallo.
+  const sel = (/\.select\('([^']*)'\)/.exec(CIERRE) || [, ''])[1]
+                .split(',').map((s) => s.trim());
+  ok(['memoria_ia', 'goal', 'aprendido_cierre'].every((c) => sel.indexOf(c) >= 0),
+     'se trae con el resto del perfil, sin otra consulta',
+     'el select trae: ' + sel.join(', '));
   ok(/LO QUE APRENDISTE DE ELLA EN CIERRES ANTERIORES/.test(CIERRE),
      'y entra en el prompt con su rótulo');
   ok(/NO mediciones/.test(CIERRE), 'marcada como nota y no como medición',

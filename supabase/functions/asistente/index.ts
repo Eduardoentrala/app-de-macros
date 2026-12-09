@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '1aac459664';
+const SELLO = '1eccf07058';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -1373,6 +1373,108 @@ Mal:   "Se han redistribuido 1.200 kcal entre los días 12, 13 y 14."
 Nunca regañes. Nadie sigue a alguien que le hace sentir mal.
 `.trim();
 
+// ---------------------------------------------------------------------
+//  LO QUE TIENE, DICHO AL MODELO
+//
+//  `condiciones` y `nota_salud` viven en la base desde hace meses, mandan
+//  en las cuentas de la app —`ajustarPorSalud` les pone topes a los
+//  macros— y NUNCA salían de ahí. En toda esta función la salud aparecía
+//  una sola vez: una línea que le dice al modelo que los diagnósticos
+//  «vienen aparte y no son cosa tuya». Venían aparte a ninguna parte.
+//
+//  Medido en una cuenta de verdad: un hombre con diabetes 2 e
+//  hipertensión. Sus macros YA llevaban el tope puesto —carbohidratos al
+//  40,1%, que es exactamente `topeCarbPct: 0.40`— y su plan le ponía de
+//  desayuno 70 g de avena, un plátano y leche. Respeta el 40% del día y
+//  mete el golpe de carbohidrato de una sentada, que en diabetes 2 es
+//  justo lo que importa. Y nada sobre la sal.
+//
+//  EL MODELO NO DECIDE LA REGLA, SE LE DICE LA QUE YA SE APLICÓ. Estos
+//  textos son los de `REGLAS_SALUD` en app.js, que es donde se calcularon
+//  los gramos. Si el modelo razonara por su cuenta, el texto del plan y
+//  los números de la pantalla podrían decir cosas distintas, y entonces
+//  no hay forma de saber cuál de los dos está mal.
+//
+//  Que las dos tablas no se separen lo vigila una prueba: mismas claves,
+//  mismos topes. Añadir una condición en un sitio y no en el otro sale en
+//  rojo.
+const SALUD: Record<string, string> = {
+  diabetes_1:
+    'Diabetes tipo 1. Sus carbohidratos ya vienen limitados al 45%. Lo que ' +
+    'importa en el plan es que sean PAREJOS entre comidas: la dosis de ' +
+    'insulina se calcula sobre ellos, y un día desigual se paga con una ' +
+    'hipoglucemia. Nada de un desayuno enorme y una cena sin nada.',
+  diabetes_2:
+    'Diabetes tipo 2. Sus carbohidratos ya vienen limitados al 40%. ' +
+    'REPÁRTELOS entre las comidas en vez de juntarlos: el mismo total de ' +
+    'una sentada sube más la glucosa que el mismo total en tres. Y que ' +
+    'vengan de grano entero, fruta entera y legumbre, no de azúcar, ' +
+    'refresco, pan blanco ni jugo.',
+  prediabetes:
+    'Prediabetes. Carbohidratos ya limitados al 45%, repartidos entre ' +
+    'comidas y lo menos refinados posible.',
+  higado_graso:
+    'Hígado graso. Carbohidratos ya limitados al 45%. En el plan: fuera ' +
+    'azúcar, refresco y harina blanca, que es lo que más mueve esto.',
+  colesterol_alto:
+    'Colesterol alto. La grasa ya viene limitada al 30%. En el plan, que ' +
+    'venga de aceite de oliva, aguacate, frutos secos y pescado, no de ' +
+    'embutido, manteca ni fritura.',
+  enfermedad_renal:
+    'Enfermedad renal. ESTE ES EL TOPE QUE NO SE NEGOCIA: su proteína ya ' +
+    'viene limitada a 0,8 g por kilo. No escribas porciones grandes de ' +
+    'carne, pollo, pescado, huevo, lácteo ni suplemento de proteína, y ' +
+    'nunca sugieras subirla.',
+  hipertension:
+    'Hipertensión. LAS CALORÍAS NO CAMBIAN POR ESTO y los macros tampoco: ' +
+    'no toques los números por su presión. Lo que cambia es la SAL, menos ' +
+    'de 5 g al día. En el plan: sin embutido, sin caldo de cubito, sin ' +
+    'sopa de sobre, sin botana salada, sin enlatado en salmuera. Sazona ' +
+    'con limón, ajo, cebolla, hierbas y chile.',
+  celiaquia:
+    'Celiaquía. Las calorías no cambian. TODO el cereal tiene que ser sin ' +
+    'gluten: nada de trigo, cebada ni centeno. El maíz sí, y la tortilla ' +
+    'de maíz también.',
+  hipotiroidismo:
+    'Hipotiroidismo. Con el tratamiento puesto su gasto es el de siempre: ' +
+    'no recortes nada por esto ni lo menciones como excusa de un peso que ' +
+    'no se mueve.',
+  embarazo:
+    'Embarazo. Sus calorías ya llevan +340 dentro y nunca van en déficit. ' +
+    'En el plan: nada de pescado crudo, carne cruda, lácteo sin ' +
+    'pasteurizar, embutido crudo ni alcohol.',
+  lactancia:
+    'Lactancia. Sus calorías ya llevan +450 dentro y nunca van en déficit. ' +
+    'Que beba agua de sobra.',
+};
+
+// La nota de salud que escribió el entrenador, y las condiciones marcadas.
+// Devuelve '' cuando no hay nada, para que el prompt no cargue con un
+// encabezado vacío que el modelo lea como «no tiene nada» en vez de como
+// «no se sabe».
+function textoDeSalud(conds: unknown, nota: unknown): string {
+  const lista = Array.isArray(conds) ? conds : [];
+  const dichos = lista
+    .map((c) => SALUD[String(c)])
+    .filter((t): t is string => !!t)
+    .map((t) => '- ' + t);
+  const suya = String(nota ?? '').trim().slice(0, 400);
+  if (!dichos.length && !suya) return '';
+
+  // EL ENCABEZADO MANDA SOBRE LO DE DENTRO. Sin él, el modelo lee una
+  // lista de reglas de comida y se siente invitado a opinar de medicina:
+  // a decir qué pastilla, a sugerir que baje la dosis porque va bien, a
+  // tranquilizar sobre un análisis. Nada de eso es suyo.
+  return '\nLO QUE TIENE. Sus calorías y sus gramos YA vienen calculados ' +
+    'con esto dentro: no los recalcules ni los discutas. Esto decide QUÉ ' +
+    'comida escribes, no CUÁNTA.\n' +
+    'Y no eres su médico: no diagnosticas, no hablas de medicamentos ni de ' +
+    'dosis, no interpretas análisis y no dices si algo «ya está ' +
+    'controlado». Si pregunta eso, que lo vea con su doctor.\n' +
+    (dichos.length ? dichos.join('\n') + '\n' : '') +
+    (suya ? `Lo que anotó su entrenador sobre su salud: ${suya}\n` : '');
+}
+
 const SISTEMA_PLAN = `
 Escribes planes de comida para gente que NO quiere contar nada. Abren la
 app, leen qué les toca comer, y ya.
@@ -2109,9 +2211,17 @@ Deno.serve(async (req) => {
         // leía él: lo que el coach aprendía el lunes no lo sabía el martes.
         // En un `select` aparte sería un viaje más en CADA mensaje del chat.
         const { data: mem } = await admin
-          .from('profiles').select('memoria_ia, aprendido_cierre').eq('id', userId).single();
+          .from('profiles').select('memoria_ia, aprendido_cierre, condiciones, nota_salud')
+          .eq('id', userId).single();
         const texto = String(mem?.memoria_ia ?? '').trim();
         if (texto) loQueSe = `\n\nLO QUE YA SABES DE ESTA PERSONA:\n${texto.slice(0, 1200)}`;
+
+        // Y LO QUE TIENE. En el chat es donde más se nota: aquí es donde
+        // pregunta «¿me puedo comer esto?», y sin esto se le contestaba
+        // mirando solo si le cabe en los macros. A un diabético le cabe un
+        // refresco en los carbohidratos del día; eso no lo hace buena idea.
+        const salud = textoDeSalud(mem?.condiciones, mem?.nota_salud);
+        if (salud) loQueSe += '\n' + salud;
 
         const aprendido = String(mem?.aprendido_cierre ?? '').trim();
         if (aprendido) {
@@ -2396,12 +2506,21 @@ Deno.serve(async (req) => {
       let haciaDonde = '';
       {
         const { data: mem } = await admin
-          .from('profiles').select('memoria_ia, goal, aprendido_cierre').eq('id', userId).single();
+          .from('profiles').select('memoria_ia, goal, aprendido_cierre, condiciones, nota_salud')
+          .eq('id', userId).single();
         const texto = String(mem?.memoria_ia ?? '').trim();
         if (texto) {
           loQueSe = `\n\nLO QUE YA SABES DE ESTA PERSONA (notas tuyas de otras ` +
                     `conversaciones, NO mediciones):\n${texto.slice(0, 1200)}`;
         }
+
+        // Y LO QUE TIENE. El cierre decide a cuántas calorías se queda la
+        // semana que viene, y con enfermedad renal o embarazo eso tiene
+        // topes que no son opinables. El texto se lo dice; los topes los
+        // vuelve a aplicar la app al recibir la respuesta
+        // (`ajustarPorSalud` con `soloTopes`), que es el cinturón.
+        const salud = textoDeSalud(mem?.condiciones, mem?.nota_salud);
+        if (salud) loQueSe += '\n' + salud;
 
         const COMO_SE_LLAMA: Record<string, string> = {
           bajar: 'BAJAR DE PESO',
@@ -3237,8 +3356,13 @@ Deno.serve(async (req) => {
       //  Y si la consulta falla se sigue sin ella: quedarse sin plan
       //  porque no se pudo leer una nota es peor que un plan genérico.
       const deQuien = String(cuerpo.cliente || '').trim() || userId;
+      // Y LO QUE TIENE, en la misma consulta: es el plan de esa persona y
+      // su diabetes decide qué se le escribe. Va de la base y no del
+      // cuerpo de la petición, que lo manda quien sea.
       const { data: fichaPlan } = await admin
-        .from('profiles').select('memoria_ia').eq('id', deQuien).maybeSingle();
+        .from('profiles').select('memoria_ia, condiciones, nota_salud')
+        .eq('id', deQuien).maybeSingle();
+      const suSalud = textoDeSalud(fichaPlan?.condiciones, fichaPlan?.nota_salud);
       const sabido = String(fichaPlan?.memoria_ia ?? '').trim().slice(0, 1200);
       const loQueSeSabe = sabido
         ? `\nLo que ya se sabe de ${nombre || 'esta persona'} (notas, NO ` +
@@ -3309,6 +3433,8 @@ Deno.serve(async (req) => {
               `${Math.round(Number(cuerpo.grasas) || 0)} g de grasa.\n` +
               (gustos ? `Ten en cuenta: ${gustos}\n` : '') +
               loQueSeSabe +
+            suSalud +
+              suSalud +
               `\nCÓMO SE COPIA:\n` +
               `- LOS MISMOS ALIMENTOS, en los mismos días y los mismos ` +
               `momentos. No cambies el menú: lo único que cambia son las ` +
