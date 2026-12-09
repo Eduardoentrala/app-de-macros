@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '1eccf07058';
+const SELLO = '706e99e1ab';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -3397,6 +3397,46 @@ Deno.serve(async (req) => {
       // día suelto, y el esquema de semana es el que lleva el día dentro.
       const semana = cuerpo.semana === true || copiar.length > 0;
 
+      // ---- LA SEMANA SE PIDE A TROZOS ----
+      //
+      //  Pedir los siete días de una sentada tardaba más de dos minutos y
+      //  Supabase mataba la función a media frase. No es una suposición:
+      //  en sus registros del 9 de diciembre hay tres seguidos, con
+      //  `sb_error_code: WORKER_RESOURCE_LIMIT` y `execution_time_ms:
+      //  134106`. Al teléfono le llegaba un 546 y un «error» sin más.
+      //
+      //  Y CADA INTENTO LE GASTABA UNA CONSULTA. El tope se cobra antes de
+      //  hablar con el modelo —tiene que ser así, o se abre la puerta a
+      //  pedir sin límite— pero a un trabajador que matan no le queda
+      //  código corriendo para devolverla. Tres choques, tres consultas.
+      //
+      //  NO SE ARREGLA PIDIENDO MENOS TOKENS NI PENSANDO MENOS: lo que
+      //  tarda es cuadrar veintiocho comidas con las mismas calorías cada
+      //  día. Se arregla pidiendo MENOS DÍAS POR VIAJE, y eso lo decide
+      //  quien llama: `dias` dice cuáles escribir.
+      //
+      //  Sin `dias`, la semana entera, que es lo que hacía antes. Una app
+      //  sin actualizar sigue funcionando igual de mal que hoy, no peor.
+      const pedidos = Array.isArray(cuerpo.dias)
+        ? (cuerpo.dias as unknown[])
+            .map((d) => unaLinea(d, 20))
+            .filter((d) => (DIAS as readonly string[]).includes(d))
+        : [];
+      const dias = semana ? pedidos : [];
+      const cuantos = dias.length || 7;
+
+      //  Y LO QUE YA ESTÁ ESCRITO EN LOS OTROS DÍAS. Sin esto el segundo
+      //  viaje no sabe qué puso el primero, y la semana sale con pollo a
+      //  la plancha cuatro veces: cada mitad es el plan más razonable por
+      //  su cuenta, y juntas son una semana aburrida.
+      const yaHay = Array.isArray(cuerpo.ya)
+        ? (cuerpo.ya as Record<string, unknown>[]).slice(0, 40).map((c) => ({
+            dia: unaLinea((c || {}).dia, 20),
+            momento: unaLinea((c || {}).momento, 20),
+            texto: unaLinea((c || {}).texto, 200),
+          })).filter((c) => c.texto && c.dia)
+        : [];
+
       // EN STREAMING, y no por capricho: una petición larga sin streaming se
       // queda esperando la respuesta entera y la conexión se corta antes de
       // llegar. Es lo que rompía "armar la semana completa" -pedía 32.000
@@ -3406,16 +3446,19 @@ Deno.serve(async (req) => {
       const flujo = ia.messages.stream({
         model: MODELO,
         // Siete días son siete veces más texto. Con el tope de un día se
-        // cortaría a mitad del jueves.
-        max_tokens: semana ? 24000 : 8000,
+        // cortaría a mitad del jueves. Y con el de siete días para tres,
+        // se paga el tiempo de un tope que no se va a usar.
+        max_tokens: semana ? Math.min(24000, cuantos * 3500) : 8000,
         system: SISTEMA_PLAN + comoHablarle(perfil?.sexo),
         // Cuadrar las comidas con las calorías es aritmética con criterio:
         // aquí sí conviene que piense antes de contestar.
         thinking: { type: 'adaptive' },
         output_config: {
           // Cuadrar siete días distintos con las mismas calorías cada uno
-          // es bastante más trabajo que cuadrar uno.
-          effort: semana ? 'high' : 'medium',
+          // es bastante más trabajo que cuadrar uno. Tres o cuatro días
+          // están en medio, y ahí el esfuerzo alto es lo que convierte un
+          // minuto en dos y medio: justo lo que mata al trabajador.
+          effort: semana && cuantos > 4 ? 'high' : 'medium',
           format: {
             type: 'json_schema',
             schema: semana ? ESQUEMA_PLAN : ESQUEMA_PLAN_DIA,
@@ -3433,7 +3476,6 @@ Deno.serve(async (req) => {
               `${Math.round(Number(cuerpo.grasas) || 0)} g de grasa.\n` +
               (gustos ? `Ten en cuenta: ${gustos}\n` : '') +
               loQueSeSabe +
-            suSalud +
               suSalud +
               `\nCÓMO SE COPIA:\n` +
               `- LOS MISMOS ALIMENTOS, en los mismos días y los mismos ` +
@@ -3448,7 +3490,11 @@ Deno.serve(async (req) => {
               `proteína por debajo de la que se te pide: recorta del ` +
               `acompañamiento antes.`
             : (semana
-              ? `Arma un plan de UNA SEMANA COMPLETA (lunes a domingo) para ${nombre || 'esta persona'}.\n`
+              ? (dias.length
+                  ? `Arma SOLO estos días del plan de ${nombre || 'esta persona'}: ` +
+                    `${dias.join(', ')}.\nEsos días y ninguno más: el resto de ` +
+                    `la semana se escribe aparte.\n`
+                  : `Arma un plan de UNA SEMANA COMPLETA (lunes a domingo) para ${nombre || 'esta persona'}.\n`)
               : `Arma un plan de un día para ${nombre || 'esta persona'}.\n`) +
             // LOS TRES MACROS, no solo la proteína. Antes se mandaban solo
             // calorías y proteína, así que el modelo repartía carbohidratos
@@ -3461,6 +3507,14 @@ Deno.serve(async (req) => {
             `${Math.round(Number(cuerpo.grasas) || 0)} g de grasa.\n` +
             (gustos ? `Ten en cuenta: ${gustos}\n` : '') +
             loQueSeSabe +
+            suSalud +
+            (yaHay.length
+              ? `\nEl resto de su semana YA ESTÁ ESCRITO, y es esto:\n` +
+                yaHay.map((c) => `- ${c.dia} · ${c.momento}: ${c.texto}`).join('\n') +
+                `\nNo lo repitas: los días que te pido tienen que llevar ` +
+                `platos distintos a esos. Puede repetirse un desayuno ` +
+                `sencillo, una cena entera no.\n`
+              : '') +
             `Desayuno, comida y cena. Añade un snack solo si hace falta ` +
             `para llegar a las calorías.`,
         }],
