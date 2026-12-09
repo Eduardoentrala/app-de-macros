@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '06feab97d2';
+const SELLO = '89bba54ba6';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -3219,7 +3219,34 @@ Deno.serve(async (req) => {
       }
       const nombre = String(cuerpo.nombre || '').trim().slice(0, 60);
       const gustos = String(cuerpo.gustos || '').trim().slice(0, 300);
-      const semana = cuerpo.semana === true;
+
+      // LA MISMA COMIDA, OTRAS CANTIDADES.
+      //
+      //  Dos personas que comen en la misma mesa no pueden tener dos
+      //  menús: escribir el plan dos veces acaba con pescado en una cena
+      //  y pollo en la otra, y entonces hay que cocinar dos veces. Así
+      //  que el plan se escribe una vez y se copia, y en la copia lo
+      //  único que cambia son las cantidades.
+      //
+      //  NO SE PUEDE HACER CON UNA MULTIPLICACIÓN. Las cantidades viven
+      //  DENTRO del texto de cada comida: «150 g de pollo» se reescribe
+      //  a «180 g», y «2 huevos» a «3», no a «2,4 huevos». Eso lo hace
+      //  el modelo o no lo hace nadie.
+      //
+      //  El tope es por lo mismo que todo lo demás que llega del
+      //  cliente: una semana son 28 comidas como mucho, y el texto de
+      //  cada una cabe en lo que cabe en la base.
+      const copiar = Array.isArray(cuerpo.copiar)
+        ? (cuerpo.copiar as Record<string, unknown>[]).slice(0, 40).map((c) => ({
+            dia: unaLinea((c || {}).dia, 20),
+            momento: unaLinea((c || {}).momento, 20),
+            texto: unaLinea((c || {}).texto, 400),
+          })).filter((c) => c.texto)
+        : [];
+
+      // Copiar es siempre de la semana entera: se copia un plan, no un
+      // día suelto, y el esquema de semana es el que lleva el día dentro.
+      const semana = cuerpo.semana === true || copiar.length > 0;
 
       // EN STREAMING, y no por capricho: una petición larga sin streaming se
       // queda esperando la respuesta entera y la conexión se corta antes de
@@ -3247,8 +3274,28 @@ Deno.serve(async (req) => {
         },
         messages: [{
           role: 'user',
-          content:
-            (semana
+          content: copiar.length
+            ? `${nombre || 'Esta persona'} va a comer LO MISMO que otra, en la ` +
+              `misma mesa. Este es el plan que hay que copiar, tal cual está:\n\n` +
+              copiar.map((c) => `- ${c.dia} · ${c.momento}: ${c.texto}`).join('\n') +
+              `\n\nReescríbelo con SUS cantidades: unas ${cal} calorías al día, ` +
+              `con ${Math.round(Number(cuerpo.proteina) || 0)} g de proteína, ` +
+              `${Math.round(Number(cuerpo.carbos) || 0)} g de carbohidratos y ` +
+              `${Math.round(Number(cuerpo.grasas) || 0)} g de grasa.\n` +
+              (gustos ? `Ten en cuenta: ${gustos}\n` : '') +
+              `\nCÓMO SE COPIA:\n` +
+              `- LOS MISMOS ALIMENTOS, en los mismos días y los mismos ` +
+              `momentos. No cambies el menú: lo único que cambia son las ` +
+              `cantidades. Si la cena era pescado, sigue siendo pescado.\n` +
+              `- Cantidades que se puedan servir: «3 huevos», no «2,4 huevos»; ` +
+              `«180 g de pollo», no «176 g».\n` +
+              `- Si solo con las cantidades no llegas, puedes añadir o quitar ` +
+              `UN acompañamiento sencillo del mismo tipo —una fruta, una ` +
+              `tortilla más— y lo dices en la nota. Platos nuevos no.\n` +
+              `- Y si a esta persona le toca comer bastante menos, no bajes su ` +
+              `proteína por debajo de la que se te pide: recorta del ` +
+              `acompañamiento antes.`
+            : (semana
               ? `Arma un plan de UNA SEMANA COMPLETA (lunes a domingo) para ${nombre || 'esta persona'}.\n`
               : `Arma un plan de un día para ${nombre || 'esta persona'}.\n`) +
             // LOS TRES MACROS, no solo la proteína. Antes se mandaban solo

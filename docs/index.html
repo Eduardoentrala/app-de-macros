@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '54e1846472';
+    var SELLO = 'd6077f45eb';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1418,6 +1418,11 @@
           <div class="plan-armar">
             <button id="peGenerar"><svg><use href="#i-chispa"/></svg>Armar un día</button>
             <button id="peGenerarSemana"><svg><use href="#i-chispa"/></svg>Armar la semana</button>
+            <!-- La misma comida para dos personas que comen en la misma
+                 mesa, cada una con su cantidad. Va aquí porque es una
+                 acción sobre el plan que ya está escrito, no sobre uno
+                 nuevo: se usa cuando acabas de terminar el primero. -->
+            <button id="peCopiar" hidden><svg><use href="#i-persona"/></svg>Copiar a otra persona</button>
           </div>
           <div id="peComidas"></div>
           <div class="card">
@@ -2486,6 +2491,20 @@
         </div>
       </div>
 
+      <!-- A QUIÉN SE LE COPIA EL PLAN.
+           Con una sola persona basta la hoja de «¿seguro?» de aquí abajo;
+           esta aparece cuando hay varias y hay algo que elegir. Usa las
+           mismas filas que la lista de clientes de la pestaña Plan, para
+           que la gente se reconozca igual en los dos sitios. -->
+      <div class="sheet-backdrop" id="copiarSheet">
+        <div class="sheet">
+          <h4 id="copiarTitulo">¿A quién se lo copias?</h4>
+          <p class="hint">Las mismas comidas, con las porciones de esa persona.</p>
+          <div id="copiarLista"></div>
+          <button class="btn-ghost" id="copiarNo">Cancelar</button>
+        </div>
+      </div>
+
       <div class="sheet-backdrop" id="preguntaSheet">
         <div class="sheet">
           <h4 id="preguntaTitulo">Confirmar</h4>
@@ -2709,7 +2728,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '54e1846472';
+    var SELLO = 'd6077f45eb';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

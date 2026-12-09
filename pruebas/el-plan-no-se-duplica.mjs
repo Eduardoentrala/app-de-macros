@@ -204,7 +204,10 @@ console.log('\nY lo que ya escribiste no lo pisa el plan que llega tarde');
   // La consulta vuelve un segundo después de abrir. En ese segundo se puede
   // teclear o armar con la IA —que tarda, pero puede acabar antes si esta se
   // atascó—. Volcar el plan guardado encima borraba ese trabajo sin avisar.
-  const t = fn('function abrirEditorPlan(cliente){');
+  // El cuerpo vive en `prepararEditorPlan`: `abrirEditorPlan` es ahora
+  // esa preparación más el `goto`, partidos para poder preparar el
+  // editor de otra persona SIN navegar al copiarle el plan.
+  const t = fn('function prepararEditorPlan(cliente){');
   ok(/planEditando\.cargado = true;/.test(t), 'al volver, ya se sabe si tenía plan');
   const dentro = t.slice(t.indexOf('sbPlanDe('));
   ok(/volcarDiaActual\(\);/.test(dentro),

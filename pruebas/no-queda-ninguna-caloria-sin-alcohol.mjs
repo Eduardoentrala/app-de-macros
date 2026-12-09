@@ -43,6 +43,10 @@ const SIN_ALCOHOL = [
   // carbohidrato y grasa. No hay meta de alcohol ni la va a haber, así
   // que sumarle un cuarto macro sería inventarse un objetivo.
   { trozo: 'var calDia = P*4 + C*4 + G*9;', por: 'la meta diaria del perfil' },
+  // Las metas de quien RECIBE una copia del plan, para pedirle al
+  // asistente las porciones a su medida. Tres números de objetivo.
+  { trozo: 'calorias: Math.round(metas.P * 4 + metas.C * 4 + metas.G * 9),',
+    por: 'las calorías de quien recibe el plan copiado' },
   // Las mismas tres metas, sumadas para guardar de dónde venía el cierre.
   // No hay meta de alcohol que sumar aquí tampoco.
   { trozo: 'return Math.round(f.meta_p * 4 + f.meta_c * 4 + f.meta_g * 9) || null;',

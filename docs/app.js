@@ -12361,7 +12361,18 @@
     pintarEditorComidas();
   });
 
+  // ABRIR EL EDITOR Y PREPARARLO SON DOS COSAS.
+  //
+  //  Copiar un plan a otra persona hace todo esto —cambiar el título, sus
+  //  metas, el plan que ya tuviera— pero SIN navegar: ya estamos dentro
+  //  del editor. Un `goto('planedit', true)` de más apila la misma
+  //  pantalla encima de sí misma y luego hay que salir dos veces.
   function abrirEditorPlan(cliente){
+    prepararEditorPlan(cliente);
+    if(cliente) goto('planedit', true);
+  }
+
+  function prepararEditorPlan(cliente){
     if(!cliente) return;
     document.getElementById('peTitulo').textContent = 'Plan de ' + cliente.nombre;
     // Sus metas arriba, si vienen. Sin ellas el entrenador escribe a ojo y
@@ -12387,7 +12398,7 @@
     // —o después de que falle— hacía un POST y le dejaba DOS planes activos
     // a la misma persona, con el suyo elegido a suertes entre los dos.
     planEditando = { userId: cliente.id, nombre: cliente.nombre, plan: null, cargado: false };
-    goto('planedit', true);
+    pintarBotonCopiar();
 
     sbPlanDe(cliente.id).then(function(p){
       if(!planEditando || planEditando.userId !== cliente.id) return;
@@ -12437,6 +12448,151 @@
       // otro.
       toast('toastPlan', 'No pude cargar su plan: ' + traducirError(e.message) +
             ' No guardes o lo sobrescribes.');
+    });
+  }
+
+  // ---- LA MISMA COMIDA, OTRAS PORCIONES ----
+  //
+  //  Dos personas que comen en la misma mesa no pueden tener dos menús.
+  //  Escribir el plan dos veces acaba con pescado en una cena y pollo en
+  //  la otra, y entonces hay que cocinar dos veces. Así que se escribe
+  //  una vez y se copia, y en la copia lo único que cambia son las
+  //  cantidades.
+  //
+  //  El botón solo aparece si hay alguien a quien copiárselo.
+  function otrosClientes(){
+    var yo = planEditando && planEditando.userId;
+    return (PLAN_CLIENTES || []).filter(function(c){ return c.id && c.id !== yo; });
+  }
+
+  function pintarBotonCopiar(){
+    var b = document.getElementById('peCopiar');
+    if(b) b.hidden = !otrosClientes().length;
+  }
+
+  //  LOS MACROS SON LOS DE QUIEN RECIBE, y esto es lo único que hay que
+  //  no equivocarse: con los del origen la «copia» sale idéntica y nadie
+  //  se entera hasta que la báscula no se mueve. Por eso se piden aparte
+  //  —`sbMetricas` del destino— en vez de reutilizar los que el editor
+  //  tiene delante, que son los de la otra persona.
+  //
+  //  Y AL ACABAR, EL EDITOR PASA A SER EL SUYO. Si se quedara apuntando
+  //  al de origen, «Guardar plan» le pisaría su propio plan con las
+  //  porciones del otro. Se prepara con su ficha y se le vuelcan las
+  //  comidas nuevas, para que esto acabe donde acaba todo lo demás: en
+  //  una pantalla que se revisa y un botón de guardar.
+  function copiarPlanA(destino){
+    if(!destino || !planEditando || !sesion) return;
+    var comidas = leerEditorPlan();
+    if(!comidas.length){
+      toast('toastPlan', 'Escribe o arma el plan antes de copiarlo');
+      return;
+    }
+    var origen = planEditando.nombre;
+    var btn = document.getElementById('peCopiar');
+    var antes = btn ? btn.textContent : '';
+    if(btn){ btn.disabled = true; btn.textContent = 'Copiando…'; }
+    var soltar = function(){ if(btn){ btn.disabled = false; btn.textContent = antes; } };
+
+    sbMetricas(destino.id).then(function(m){
+      if(!m || !m.meta_p){
+        throw new Error('Esa persona todavía no tiene sus macros calculados.');
+      }
+      var metas = { P: Number(m.meta_p), C: Number(m.meta_c), G: Number(m.meta_g) };
+      return iaLlamar({
+        accion: 'plan',
+        cliente: destino.id,
+        nombre: destino.nombre,
+        calorias: Math.round(metas.P * 4 + metas.C * 4 + metas.G * 9),
+        proteina: metas.P, carbos: metas.C, grasas: metas.G,
+        copiar: comidas
+      }).then(function(r){
+        var crudas = (r && r.comidas) || [];
+        if(!crudas.length) throw new Error('No devolvió comidas.');
+        // Ya con su ficha delante: título, sus metas y su plan de antes.
+        prepararEditorPlan({ id: destino.id, nombre: destino.nombre, metas: metas });
+        var juntadas = juntarPorMomento(crudas.map(function(c){
+          return { dia: c.dia || DIAS_SEMANA[0], momento: c.momento,
+                   texto: c.texto, kcal: c.kcal };
+        }));
+        planComidas = juntadas.map(function(c){
+          return { dia: c.dia, momento: c.momento, texto: c.texto };
+        });
+        planKcal = {};
+        juntadas.forEach(function(c){
+          if(c.kcal != null) planKcal[clavePlan(c.dia, c.momento)] = Number(c.kcal) || 0;
+        });
+        planDia = null;
+        pintarEditorComidas();
+        document.getElementById('peNombre').value =
+          (r.nombre || ('Plan de ' + destino.nombre)).slice(0, 60);
+        if(r.nota) document.getElementById('peNota').value = String(r.nota).slice(0, 300);
+        toast('toastPlan', 'Copiado de ' + origen + ' con sus porciones — ' +
+                           'revísalo y guarda');
+      });
+    })['catch'](function(e){
+      toast('toastPlan', 'No se pudo copiar: ' + traducirError(e.message));
+    })
+    .then(soltar, soltar);
+  }
+
+  document.getElementById('peCopiar').addEventListener('click', function(){
+    var otros = otrosClientes();
+    if(!otros.length){ toast('toastPlan', 'No tienes a nadie más inscrito'); return; }
+    // Una sola persona: no hay nada que elegir, se pregunta y ya.
+    if(otros.length === 1){
+      preguntar('Copiar el plan',
+        '¿Copiar estas comidas a ' + otros[0].nombre + ' con sus porciones?',
+        'Sí, copiar').then(function(si){ if(si) copiarPlanA(otros[0]); });
+      return;
+    }
+    elegirPersona(otros).then(function(quien){ if(quien) copiarPlanA(quien); });
+  });
+
+  // La hoja de «¿a quién?». Mismas filas que la lista de la pestaña Plan.
+  //
+  //  Si la hoja no está, se cancela y se dice, por lo mismo que está
+  //  escrito en `preguntar`: una promesa que no se resuelve deja el flujo
+  //  colgado sin un solo error en consola, y desde fuera es «le doy y no
+  //  pasa nada».
+  function elegirPersona(gente){
+    return new Promise(function(listo){
+      var hoja = document.getElementById('copiarSheet');
+      var lista = document.getElementById('copiarLista');
+      var no = document.getElementById('copiarNo');
+      if(!hoja || !lista || !no){
+        toast('toastPlan', 'No pude abrir la lista. Inténtalo otra vez.');
+        listo(null);
+        return;
+      }
+      lista.innerHTML = gente.map(function(c, i){
+        return '<div class="plan-cliente" data-copiar-a="' + i + '">' +
+          '<div class="cliente-ava">' + escapar(iniciales(c.nombre)) + '</div>' +
+          '<div class="info"><b>' + escapar(c.nombre) + '</b>' +
+          (c.correo ? '<span class="cli-correo">' + escapar(c.correo) + '</span>' : '') +
+          '<span>' + (c.tienePlan ? 'ya tiene plan — se reemplaza' : 'sin plan todavía') +
+          '</span></div>' +
+          '<span style="color:var(--ink-faint)">›</span></div>';
+      }).join('');
+
+      var cerrar = function(quien){
+        hoja.classList.remove('open');
+        lista.removeEventListener('click', alTocar);
+        no.removeEventListener('click', alNo);
+        hoja.removeEventListener('click', alFondo);
+        listo(quien);
+      };
+      var alTocar = function(e){
+        var fila = e.target.closest('[data-copiar-a]');
+        if(fila) cerrar(gente[Number(fila.dataset.copiarA)] || null);
+      };
+      var alNo = function(){ cerrar(null); };
+      var alFondo = function(e){ if(e.target === hoja) cerrar(null); };
+
+      lista.addEventListener('click', alTocar);
+      no.addEventListener('click', alNo);
+      hoja.addEventListener('click', alFondo);
+      hoja.classList.add('open');
     });
   }
 
