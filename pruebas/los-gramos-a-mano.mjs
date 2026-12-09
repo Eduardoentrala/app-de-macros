@@ -132,19 +132,85 @@ console.log('\nY el botón sabe cuál de los dos mandos se tocó');
      /p_prot: P/.test(trozo),
      'el de gramos manda los tres');
 
-  // Tocar las calorías vuelve a poner los gramos: si no, lo plegado
-  // escondería unos números viejos que se guardarían al abrirlo.
-  const sinc = sinC(APP.slice(APP.indexOf("getElementById('acCal').addEventListener('input', function(){")));
-  ok(/repartir\(CAL_DE/.test(sinc.slice(0, 600)),
-     'y tocar las calorías rehace los tres gramos',
-     'si no, se guardarían unos gramos viejos que la pantalla ya no enseña');
-  ok(/MODO_GRAMOS = false/.test(sinc.slice(0, 600)),
-     'y devuelve el mando a las calorías');
+}
 
-  const mov = sinC(fn('function mover(n){'));
-  ok(/MODO_GRAMOS = false/.test(mov),
-     'y los botones de cien, también',
-     'pulsar −100 después de teclear gramos tiene que mandar sobre ellos');
+// ------------------------------------------------------------------
+// Y LO QUE PASA AL VOLVER AL NÚMERO GRANDE, EJECUTADO.
+//
+//  Esto se miraba leyendo el código del oyente de `acCal` —que
+//  `repartir` apareciera en sus primeros 600 caracteres— y se rompió al
+//  sacar esas líneas a una función con nombre, sin que nada cambiara de
+//  comportamiento. Una prueba que se cae al mover código de sitio no
+//  está cuidando el comportamiento: está cuidando la forma.
+//
+//  Ahora se ejecuta. Importan tres cosas, y ninguna es dónde viven:
+//  los tres gramos se rehacen, el mando vuelve al número grande, y los
+//  botones de cien pasan por lo mismo que teclear.
+console.log('\nY volver al número grande rehace los tres gramos');
+{
+  const hacer = () => {
+    const campos = { acCal: { value: 1900 }, acP: { value: 0 },
+                     acC: { value: 0 }, acG: { value: 0 } };
+    const vistas = [];
+    const fuente =
+      sinC(fn('function conTopesDeColumna(P, C, G){')) + ';' +
+      sinC(fn('function repartir(base, cal){')) + ';' +
+      sinC(fn('function mandanLasCalorias(){')) + ';' +
+      sinC(fn('function mover(n){')) + ';' +
+      'return { mandan: mandanLasCalorias, mover: mover,' +
+      ' campos: campos, vistas: vistas, modo: function(){ return MODO_GRAMOS; } };';
+    return new Function(
+      'document', 'CAL_DE', 'campos', 'vistas',
+      'var MODO_GRAMOS = true;' +
+      'function pintarGramos(){ vistas.push("gramos"); }' +
+      'function pintarCaloriasNuevas(){ vistas.push("calorias"); }' +
+      fuente
+    )(
+      { getElementById: (id) => campos[id] },
+      { id: 1, P: 170, C: 179, G: 56, cal: 1900 },
+      campos, vistas
+    );
+  };
+
+  {
+    const t = hacer();
+    t.campos.acCal.value = 2100;
+    t.mandan();
+    const P = Number(t.campos.acP.value), C = Number(t.campos.acC.value),
+          G = Number(t.campos.acG.value);
+    ok(P > 0 && C > 0 && G > 0 &&
+       Math.abs(P * 4 + C * 4 + G * 9 - 2100) <= 5,
+       'teclear las calorías rehace los tres gramos',
+       'si no, lo plegado esconde unos números viejos que se guardarían al ' +
+       'abrirlo.\n         Salió P=' + P + ' C=' + C + ' G=' + G);
+    ok(t.modo() === false, 'y el mando vuelve al número grande');
+    ok(t.vistas.indexOf('calorias') >= 0,
+       'y se repinta lo que cambia debajo');
+  }
+
+  {
+    // Los botones de cien no disparan el `input` del campo: le ponen el
+    // valor a mano. Si no pasaran por lo mismo, pulsar +100 dos veces y
+    // abrir los gramos enseñaría los de antes.
+    const t = hacer();
+    t.mover(100);
+    t.mover(100);
+    const P = Number(t.campos.acP.value), C = Number(t.campos.acC.value),
+          G = Number(t.campos.acG.value);
+    ok(Number(t.campos.acCal.value) === 2100, 'dos veces +100 son 2.100');
+    ok(Math.abs(P * 4 + C * 4 + G * 9 - 2100) <= 5,
+       'y los botones de cien rehacen los gramos igual que teclear',
+       'Salió P=' + P + ' C=' + C + ' G=' + G);
+    ok(t.modo() === false, 'y también devuelven el mando');
+  }
+
+  {
+    // Y no se sale del rango por abajo aunque se pulse de más.
+    const t = hacer();
+    t.campos.acCal.value = 850;
+    t.mover(-100);
+    ok(Number(t.campos.acCal.value) === 800, 'y −100 no baja de 800');
+  }
 }
 
 // ------------------------------------------------------------------

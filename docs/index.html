@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'a3a6a15577';
+    var SELLO = '1a2902e306';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1323,7 +1323,13 @@
           <div class="section-label">Come ahora</div>
           <div id="acAhora"></div>
 
-          <div class="section-label">Pasar&iacute;a a comer</div>
+          <!-- AQUÍ IBA OTRA TIRA DE CUATRO NÚMEROS, «Pasaría a comer», y
+               repetía la de arriba: las mismas cuatro casillas con los
+               mismos rótulos, a dos dedos de distancia. Lo que de verdad
+               hace falta saber es qué cambia, y eso cabe en una línea.
+
+               El hueco se queda: lo escribe pintarDespues(), y ahí van
+               también los motivos por los que no se puede guardar. -->
           <div id="acDespues"></div>
 
           <div class="cal-mando">
@@ -1417,6 +1423,11 @@
             <button data-modo-ia="nada">Nada</button>
           </div>
           <p class="calc-note" style="padding:0 20px 6px;" id="kiResumen">&nbsp;</p>
+
+          <!-- SU PLAN. Las llaves de abajo no son lo único que manda: el
+               plan manda primero, y vive en otra pantalla. Sin esta línea,
+               «Cierre del lunes: encendido» era verdad y no servía. -->
+          <p class="ki-plan" id="kiPlan" hidden></p>
 
           <div class="section-label">Una por una</div>
           <div id="kiLlaves"></div>
@@ -2767,7 +2778,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'a3a6a15577';
+    var SELLO = '1a2902e306';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

@@ -12288,6 +12288,26 @@
       d:'El resumen que pides tú en su ficha. Se guarda, así que volver a entrar no gasta otro.' }
   ];
 
+  // ---- LO QUE LA LLAVE NO PUEDE ENCENDER ----
+  //
+  //  Hay DOS cosas con el mismo nombre y nadie lo decía: las seis llaves,
+  //  que se tocan aquí, y el plan —Sin IA, Normal, Plus—, que vive en la
+  //  ficha de Admin. Mandan las dos, y la que manda PRIMERO es el plan.
+  //
+  //  Así que esta pantalla enseñaba «Cierre del lunes: encendido» de
+  //  alguien en Normal, donde el servidor contesta 403 y el bloque del
+  //  lunes no llega a pintarse. Pasó en casa: su papá llevaba semanas con
+  //  esa llave en verde, sin un solo cierre, y desde el panel se veía bien.
+  //
+  //  La llave no sobra —el día que suba a Plus manda ella— y el plan
+  //  tampoco. Lo que faltaba era decir cuál de las dos manda ahora.
+  //
+  //  SALE DE DONDE LO CORTA EL SERVIDOR, no del folleto: la acción
+  //  "semana" —el cierre del lunes— y la acción "fotos" —comparar—
+  //  contestan «esto es parte de IA Plus», y las dos viven bajo la misma
+  //  llave: `semanal`.
+  var SOLO_PLUS = { semanal: true };
+
   // Los cuatro atajos. Son las cuatro posturas que de verdad se toman; los
   // seis interruptores estan debajo para quien quiera afinar.
   var ATAJOS_IA = {
@@ -12315,6 +12335,22 @@
     document.getElementById('kiResumen').textContent = 'Cargando…';
     document.getElementById('kiLlaves').innerHTML = '';
     goto('clienteia', true);
+
+    // SU PLAN, que no es lo mismo que sus llaves y se confundía justo aquí.
+    // Va en su propia petición y no dentro de `ia_permisos_ver`: ese RPC es
+    // el de las llaves, y colarle una columna del perfil lo vuelve otra cosa.
+    LLAVES_DE.nivel = null;
+    sbFetch('/rest/v1/profiles?select=nivel_ia&id=eq.' + c.id)
+      .then(function(f){
+        if(!LLAVES_DE || LLAVES_DE.id !== c.id) return;
+        LLAVES_DE.nivel = (f && f[0] && f[0].nivel_ia) || null;
+        pintarPlanDeLlaves();
+        if(LLAVES_DE.llaves) pintarLlaves();   // para marcar las que no cuentan
+      })
+      // CALLA A PROPÓSITO. Sin el plan, la pantalla se queda exactamente
+      // como estaba siempre: las seis llaves y nada más. Avisar de esto
+      // taparía lo que sí se vino a hacer aquí, que es tocarlas.
+      ['catch'](function(){});
 
     sbRpc('ia_permisos_ver', { p_cliente: c.id })
       .then(function(v){
@@ -12347,6 +12383,32 @@
     return 'medida';
   }
 
+  // Sin saber su plan no se dice NADA. Una línea de más sobre algo que no
+  // se ha podido leer es peor que la pantalla de siempre: aquí se viene a
+  // apagar gasto, y una duda sembrada a medias frena la mano.
+  function llaveMuerta(k){
+    var n = LLAVES_DE && LLAVES_DE.nivel;
+    if(!n) return false;
+    if(n === 'apagada') return true;      // sin IA no se usa ninguna
+    return n !== 'plus' && SOLO_PLUS[k] === true;
+  }
+
+  function pintarPlanDeLlaves(){
+    var el = document.getElementById('kiPlan');
+    if(!el) return;
+    var n = LLAVES_DE && LLAVES_DE.nivel;
+    el.hidden = !n;
+    if(!n) return;
+    el.className = 'ki-plan' + (n === 'plus' ? '' : ' ojo');
+    el.textContent =
+      n === 'plus'    ? 'Su plan es IA Plus: mandan las seis llaves.' :
+      n === 'apagada' ? 'Su plan es Sin IA: no se usa ninguna, estén como estén. ' +
+                        'El plan se cambia en Admin, en su ficha.' :
+                        'Su plan es IA normal: el cierre del lunes y comparar ' +
+                        'fotos son de Plus, así que esa llave no hace nada ' +
+                        'todavía. El plan se cambia en Admin, en su ficha.';
+  }
+
   function pintarLlaves(){
     if(!LLAVES_DE || !LLAVES_DE.llaves) return;
     var l = LLAVES_DE.llaves;
@@ -12360,13 +12422,23 @@
 
     document.getElementById('kiLlaves').innerHTML = LLAVES_IA.map(function(f){
       var on = l[f.k] !== false;
-      return '<div class="flag-row">' +
-        '<div class="txt"><b>' + escapar(f.t) + '</b><span>' + escapar(f.d) + '</span></div>' +
+      // La línea de arriba dice el plan una vez; esto lo dice EN la llave
+      // que no cuenta. Un aviso general arriba se lee y se olvida tres
+      // renglones más abajo, que es justo donde está el interruptor.
+      var muerta = llaveMuerta(f.k);
+      return '<div class="flag-row' + (muerta ? ' muerta' : '') + '">' +
+        '<div class="txt"><b>' + escapar(f.t) + '</b><span>' + escapar(f.d) +
+          (muerta ? '<i class="ki-no">Su plan no lo incluye todavía.</i>' : '') +
+        '</span></div>' +
         '<button class="switch' + (on ? ' on' : '') + '" data-llave="' + f.k + '" ' +
           'role="switch" aria-checked="' + on + '" ' +
           'aria-label="' + escapar(f.t) + '"><i></i></button>' +
       '</div>';
     }).join('');
+
+    // Las dos mitades de lo mismo, en la misma función: separarlas dejaría
+    // la línea de arriba diciendo un plan y las filas marcando otro.
+    pintarPlanDeLlaves();
   }
 
   // Guardar. Se pinta ANTES de que conteste el servidor y se deshace si
@@ -13859,6 +13931,79 @@
     var dichos = topesPasados(CAL_CONDS, {P:P, C:C, G:G, cal:cal});
     ojo.hidden = !dichos.length;
     ojo.textContent = dichos.join(' ');
+
+    // ---- Y DE AQUÍ PARA ABAJO, LA PANTALLA ENTERA ----
+    //
+    //  Esto faltaba, y se vio a la primera: tecleó 150 de proteína, la
+    //  línea de abajo dijo «son 1.820 calorías» y arriba seguía todo en
+    //  1.900 —el número grande, «Pasaría a comer» y hasta el «es lo que ya
+    //  come»—. La pantalla contaba dos cosas distintas a la vez.
+    //
+    //  Y el botón de guardar era peor que una incoherencia. Lo apagaba
+    //  `pintarCaloriasNuevas` comparando el número GRANDE con el de ahora,
+    //  y ese número no se movía: quien tecleaba solo gramos se quedaba sin
+    //  poder guardarlos. La forma nueva de ajustar no se podía usar.
+    //
+    //  Solo cuando mandan los gramos. Con el número grande al mando, esta
+    //  función es lo que era: la línea de las calorías y el aviso del tope.
+    if(!MODO_GRAMOS) return;
+
+    // El número grande SIGUE a los gramos. Es la suma de los tres: dejarlo
+    // quieto es dejarlo mintiendo. Se le pone el valor a mano y eso no
+    // dispara su `input`, así que no se vuelve del revés quién manda.
+    document.getElementById('acCal').value = cal;
+
+    if(cal < 800 || cal > 6000){
+      noSePuede('Esos gramos dan ' + mil(cal) + ' calorías, y tienen que ir ' +
+                'de 800 a 6000.');
+      return;
+    }
+    if(P > 600 || C > 900 || G > 400){
+      noSePuede('Como mucho 600 g de proteína, 900 de carbos y 400 de grasa.');
+      return;
+    }
+
+    // IGUAL ES QUE NO SE MOVIÓ NINGUNO DE LOS TRES, no que sumen lo mismo:
+    // cambiar nueve de carbo por cuatro de grasa deja las mismas calorías y
+    // es un cambio de verdad —el que hace falta con una diabetes—.
+    var igual = P === CAL_DE.P && C === CAL_DE.C && G === CAL_DE.G;
+    var cambios = [];
+    if(P !== CAL_DE.P) cambios.push('proteína ' + CAL_DE.P + ' → ' + P + ' g');
+    if(C !== CAL_DE.C) cambios.push('carbos ' + CAL_DE.C + ' → ' + C + ' g');
+    if(G !== CAL_DE.G) cambios.push('grasa ' + CAL_DE.G + ' → ' + G + ' g');
+
+    pintarDespues({P:P, C:C, G:G, cal:cal}, igual,
+      (cal === CAL_DE.cal
+        ? 'Las mismas calorías, repartidas distinto: '
+        : (cal > CAL_DE.cal ? 'Sube ' : 'Baja ') +
+          mil(Math.abs(cal - CAL_DE.cal)) + ' calorías: ') +
+      cambios.join(', ') + '.');
+  }
+
+  // ---- LA MISMA CAJA PARA LAS DOS FORMAS DE DECIRLO ----
+  //
+  //  «Pasaría a comer» y el botón de guardar los escribía solo el camino de
+  //  las calorías. Mientras hubo una sola forma de ajustar eso era el sitio
+  //  correcto; desde que hay dos, dejarlo ahí es dejar la mitad de la
+  //  pantalla contestando a la mitad que no se está tocando.
+  //  Y es UNA LÍNEA, no una tira de cuatro. Había otra igual que la de
+  //  «Come ahora» justo debajo, con los mismos rótulos: para ver qué
+  //  cambiaba había que comparar ocho números a ojo. Los tres gramos ya
+  //  están escritos en sus campos y el total en el número grande; lo que
+  //  faltaba no era repetirlos, era decir qué se mueve.
+  function pintarDespues(r, igual, nota){
+    document.getElementById('acGuardar').disabled = igual;
+    document.getElementById('acDespues').innerHTML =
+      '<p class="calc-note" style="padding:0 20px;">' +
+      (igual ? 'Es lo que ya come.' : nota) + '</p>';
+  }
+
+  // Y cuando no se puede guardar, el motivo donde iba el resultado. El
+  // `toast` del botón llega DESPUÉS de pulsar; esto llega antes.
+  function noSePuede(txt){
+    document.getElementById('acDespues').innerHTML =
+      '<p class="calc-note" style="padding:0 20px;">' + escapar(txt) + '</p>';
+    document.getElementById('acGuardar').disabled = true;
   }
 
   // Qué topes de su salud se pasan estos gramos. Devuelve frases ya
@@ -13904,29 +14049,19 @@
     if(!CAL_DE) return;
     var campo = document.getElementById('acCal');
     var cal = Math.round(Number(campo.value) || 0);
-    var caja = document.getElementById('acDespues');
-    var btn = document.getElementById('acGuardar');
-
     // Los mismos limites que el servidor, dichos antes de pulsar. Dejar
     // guardar para que conteste que no es hacer esperar para nada.
     if(cal < 800 || cal > 6000){
-      caja.innerHTML = '<p class="calc-note" style="padding:0 20px;">' +
-        'Entre 800 y 6000 calorías.</p>';
-      btn.disabled = true;
+      noSePuede('Entre 800 y 6000 calorías.');
       return;
     }
     var r = repartir(CAL_DE, cal);
-    btn.disabled = (r.cal === CAL_DE.cal);
-    caja.innerHTML = tiraDeMetas(r) +
-      '<p class="calc-note" style="padding:6px 20px 0;">' +
-      (r.cal === CAL_DE.cal
-        ? 'Es lo que ya come.'
-        : (r.cal > CAL_DE.cal ? 'Sube ' : 'Baja ') +
-          mil(Math.abs(r.cal - CAL_DE.cal)) + ' calorías' +
-          (r.P !== CAL_DE.P
-            ? '. Y la proteína baja a ' + r.P + ' g porque con esas calorías no cabía.'
-            : '. La proteína se queda en ' + r.P + ' g.')) +
-      '</p>';
+    pintarDespues(r, r.cal === CAL_DE.cal,
+      (r.cal > CAL_DE.cal ? 'Sube ' : 'Baja ') +
+      mil(Math.abs(r.cal - CAL_DE.cal)) + ' calorías' +
+      (r.P !== CAL_DE.P
+        ? '. Y la proteína baja a ' + r.P + ' g porque con esas calorías no cabía.'
+        : '. La proteína se queda en ' + r.P + ' g.'));
   }
 
   function pintarHistoriaCalorias(){
@@ -13954,7 +14089,6 @@
   }
 
   document.getElementById('fcCalorias').addEventListener('click', abrirCalorias);
-  document.getElementById('acCal').addEventListener('input', pintarCaloriasNuevas);
 
   // AL TOCARLO, SELECCIONADO ENTERO. Dentro ya hay cuatro dígitos —lo que
   // come ahora—, así que teclear un número nuevo obligaba a borrarlos uno a
@@ -13985,8 +14119,23 @@
     var campo = document.getElementById('acCal');
     var v = Math.round(Number(campo.value) || 0) + n;
     campo.value = Math.max(800, Math.min(6000, v));
+    mandanLasCalorias();
+  }
+
+  // POR AQUÍ PASAN LAS DOS FORMAS DE TOCAR EL NÚMERO GRANDE: teclearlo y
+  // los botones de cien. Los botones no disparan el `input` del campo —se
+  // le pone el valor a mano—, así que antes dejaban los tres gramos en lo
+  // de antes: pulsar +100 dos veces y luego abrir «ponle los gramos uno a
+  // uno» enseñaba los viejos, y tocar uno guardaba un reparto sin los 200.
+  function mandanLasCalorias(){
     MODO_GRAMOS = false;          // tocar las calorías manda sobre los gramos
-    pintarCaloriasNuevas();
+    if(!CAL_DE) return;
+    var r = repartir(CAL_DE, Math.round(Number(document.getElementById('acCal').value) || 0));
+    document.getElementById('acP').value = r.P;
+    document.getElementById('acC').value = r.C;
+    document.getElementById('acG').value = r.G;
+    pintarGramos();               // la línea de abajo y el aviso del tope
+    pintarCaloriasNuevas();       // y «Pasaría a comer», desde el reparto
   }
 
   // CUÁL DE LOS DOS MANDA AL GUARDAR. Hay dos formas de decir lo mismo en
@@ -14002,15 +14151,7 @@
       pintarGramos();
     });
   });
-  document.getElementById('acCal').addEventListener('input', function(){
-    MODO_GRAMOS = false;
-    if(!CAL_DE) return;
-    var r = repartir(CAL_DE, Math.round(Number(this.value) || 0));
-    document.getElementById('acP').value = r.P;
-    document.getElementById('acC').value = r.C;
-    document.getElementById('acG').value = r.G;
-    pintarGramos();
-  });
+  document.getElementById('acCal').addEventListener('input', mandanLasCalorias);
 
   document.getElementById('acGuardar').addEventListener('click', function(){
     if(!CAL_DE) return;

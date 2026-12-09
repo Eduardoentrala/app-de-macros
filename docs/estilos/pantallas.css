@@ -1396,3 +1396,25 @@
   margin-top:8px;padding:10px 13px;border-radius:12px;
   background:var(--amber-soft);color:var(--amber);
 }
+
+/* EL PLAN DE QUIEN SE ESTÁ MIRANDO, encima de sus seis llaves.
+
+   Ámbar y no rojo, igual que el aviso de los topes: no está mal puesto,
+   hay que saberlo. En Plus se pinta gris de nota, porque entonces no hay
+   nada que advertir y un recuadro de color enseña a ignorar los recuadros
+   de color. */
+.ki-plan{
+  margin:0 20px 10px;padding:10px 13px;border-radius:12px;
+  font-size:13px;line-height:1.45;
+  background:var(--card-2);color:var(--muted);
+}
+.ki-plan.ojo{ background:var(--amber-soft);color:var(--amber); }
+
+/* Y la llave que su plan no incluye. Se deja TOCABLE a propósito: el día
+   que suba de plan manda ella, así que dejarla preparada es parte del
+   trabajo. Lo que se apaga es la promesa, no el interruptor. */
+.flag-row.muerta .txt b{ opacity:.55; }
+.ki-no{
+  display:block;margin-top:4px;font-style:normal;font-weight:600;
+  color:var(--amber);
+}
