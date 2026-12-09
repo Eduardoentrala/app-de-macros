@@ -309,7 +309,7 @@ console.log('\nY solo el día de hoy lleva botón');
   ok(/data-apunta/.test(pintar(semana, 'Lunes', 'Lunes')),
      'mirando hoy, el botón está');
   ok(!/data-apunta/.test(pintar(semana, 'Martes', 'Lunes')),
-     'y mirando otro día, no',
+     'y mirando otro día que el plan SÍ escribió, no',
      'el diario se escribe sobre HOY: apuntar el lunes lo del martes lo deja ' +
      'en el\n         sitio equivocado sin decirlo');
 
@@ -319,6 +319,29 @@ console.log('\nY solo el día de hoy lleva botón');
      'y un plan sin días lleva botón igual',
      'los planes de un día no traen `dia`; comparar su día con hoy nunca ' +
      'cuadra y se\n         quedarían sin apuntar nunca');
+
+  // UN PLAN SEMANAL QUE NO ESCRIBIÓ HOY. La pantalla abre sola en el primer
+  // día con comida, y el aviso del día vacío dice «come como los demás
+  // días»: negarle el botón es decirle que coma eso y no dejarle apuntarlo.
+  //
+  // Medido en las dos cuentas para las que se hizo esto —sus planes son
+  // semanales con solo el lunes escrito—: el botón no les salía seis días
+  // de cada siete.
+  ok(/data-apunta/.test(pintar(semana, null, 'Jueves')),
+     'y si el plan no escribió nada para hoy, también',
+     'un plan de lunes y martes mirado un jueves: la pantalla le abre en ' +
+     'lunes sola');
+  ok(/data-apunta/.test(pintar(
+       [{ dia: 'Lunes', momento: 'Comida', texto: 'pollo' }], 'Lunes', 'Domingo')),
+     'incluso el único día escrito, visto un domingo',
+     'es el caso de su mamá y su papá, hoy mismo');
+
+  // Y la protección sigue entera donde importa: si el plan SÍ tiene hoy,
+  // mirar otro día no da botón, aunque sea el primero de la lista.
+  ok(!/data-apunta/.test(pintar(semana, 'Lunes', 'Martes')),
+     'pero con hoy escrito, los otros días siguen sin botón',
+     'es la regla que evita apuntar el lunes lo del martes; relajarla del ' +
+     'todo\n         convertiría cada pestaña en un botón de apuntar');
 }
 
 // ------------------------------------------------------------------
