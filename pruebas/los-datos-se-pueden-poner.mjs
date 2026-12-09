@@ -76,7 +76,14 @@ console.log('\nHay dónde ponerlos, y se dice cuáles faltan');
 
   // SE EJECUTA: lo que importa es qué acaba enseñando la fila, no cómo
   // está escrita la función.
+  // Con `datosQueFaltan` dentro: la lista de lo que falta dejó de estar
+  // escrita aquí y pasó a una sola función, que es la que usan también las
+  // dos pantallas que guardan. Dos listas se separan.
+  // Con `datosQueFaltan` dentro: la lista de lo que falta dejó de estar
+  // escrita aquí y pasó a una sola función, la misma que usan las dos
+  // pantallas que guardan. Dos listas del mismo dato se separan.
   const pintar = new Function('MI_PERFIL', 'document',
+    sacar('function datosQueFaltan(') +
     sacar('function pintarDatosPerfil(') + '; return pintarDatosPerfil;');
   const texto = (perfil) => {
     let puesto = '';

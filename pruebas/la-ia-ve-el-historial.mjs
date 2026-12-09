@@ -68,19 +68,35 @@ console.log('\nLa app manda cuántos días dijo que entrena');
   ok(/dias_previstos/.test(f), 'va en lo que se manda del entreno',
      '«entrenó 4 veces» no se puede juzgar sin saber si su plan eran cuatro ' +
      'o seis');
-  ok(/reg\.dias/.test(f), 'y sale de lo que dijo al registrarse',
-     'ese dato ya existe: es el que fija el factor de actividad de sus calorías');
+  // ESTA PRUEBA FIJABA EL FALLO. Decia «sale de `reg.dias`», y eso era
+  // justo lo roto: `var reg = {sexo:'h', objetivo:'mantener', dias:3}`
+  // arranca en 3, y solo se pisa cuando el perfil trae un numero. Quien
+  // nunca dijo cuantos dias entrena mandaba un 3 que nadie escribio, y el
+  // servidor lo lee como un plan: «entreno 0 de 3 que planea» es dejarse
+  // tres, y de ahi sale «le falta estimulo, no calorias».
+  //
+  // Medido: de las cuentas de esta app, dos tenian `dias_entreno` en nulo
+  // y las dos mandaban 3.
+  ok(/MI_PERFIL/.test(f), 'y salen del perfil, donde el nulo existe',
+     '`reg` no puede decir «sin poner»: sus valores por defecto son' +
+     ' indistinguibles de\n         una respuesta');
+  // SIN COMENTARIOS. Lo que explica por qué ya no se usa `reg.dias` tiene
+  // que nombrarlo, y buscarlo en el texto entero encuentra la explicación
+  // y canta fallo con el código bien.
+  const CODIGO = f.replace(/^[ \t]*\/\/.*$/gm, '');
+  ok(!/reg\.dias/.test(CODIGO), 'y no de `reg`, que vale 3 de salida',
+     (CODIGO.match(/.*reg\.dias.*/) || [''])[0].trim());
 
-  // Y con un plan fuera de rango no se manda un número absurdo.
-  const dame = new Function('reg', 'return (' +
-    (f.match(/dias_previstos: (.+),\n/) || [])[1] + ');');
-  ok(dame({ dias: 4 }) === 4, 'con un plan normal, va el número');
+  // Y con un plan fuera de rango no se manda un numero absurdo.
+  const dame = new Function('MI_PERFIL', 'return (' +
+    (f.match(/dias_previstos:([\s\S]+?),\n\s*volumen:/) || [])[1] + ');');
+  ok(dame({ dias_entreno: 4 }) === 4, 'con un plan normal, va el numero');
   for (const malo of [0, 99, -1, null, undefined, 'cuatro']) {
-    ok(dame({ dias: malo }) === null, 'con dias=' + malo + ' va nulo',
-       'salió ' + JSON.stringify(dame({ dias: malo })) + ': mejor no decir ' +
+    ok(dame({ dias_entreno: malo }) === null, 'con dias=' + malo + ' va nulo',
+       'salio ' + JSON.stringify(dame({ dias_entreno: malo })) + ': mejor no decir ' +
        'nada que decir una cifra falsa');
   }
-  ok(dame(null) === null, 'y sin perfil, también nulo',
+  ok(dame(null) === null, 'y sin perfil, tambien nulo',
      'el primer arranque, antes de que la carga conteste');
 }
 

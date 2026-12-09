@@ -162,7 +162,20 @@ console.log('\nUna cuenta recién creada no tiene «lo tuyo» que enseñar');
 // ------------------------------------------------------------------
 console.log('\nY el botón no pisa nada sin querer');
 {
-  const guardar = APP.slice(APP.indexOf("getElementById('objGuardar')"), APP.indexOf("getElementById('objGuardar')") + 1400);
+  // EL BLOQUE ENTERO, CONTANDO LLAVES. Antes se recortaban 1.400
+  // caracteres a ojo, y bastó meter una guardia de diez líneas al principio
+  // para que `sbActualizarPerfil` se quedara fuera del trozo: `indexOf`
+  // devolvía −1, la comparación de orden daba falso, y la prueba decía que
+  // el botón tocaba la base antes de tiempo con el código intacto.
+  const guardar = (function(){
+    const i = APP.indexOf("getElementById('objGuardar')");
+    const ini = APP.indexOf('{', APP.indexOf('function()', i));
+    let n = 0;
+    for (let j = ini; j < APP.length; j++) {
+      if (APP[j] === '{') n++;
+      else if (APP[j] === '}') { n--; if (!n) return APP.slice(i, j + 1); }
+    }
+  })();
   ok(/if\(objElegido === reg\.objetivo\)\{ cerrarObjetivo\(\); return; \}/.test(guardar),
      'el mismo objetivo no se guarda',
      'guardar reescribe los gramos con los de la fórmula: sin cambiar de ' +

@@ -2996,16 +2996,55 @@
   //  Y si falta algo de lo de dentro, lo dice EN LUGAR de la altura: un
   //  «170 cm» tranquilo esconde que no hay sexo ni nombre, y esos dos los
   //  necesitan la fórmula y el asistente.
+  // LO QUE FALTA PARA PODER CALCULAR, de una sola fuente.
+  //
+  //  `reg` TIENE VALORES POR DEFECTO —`sexo:'h'`, `dias:3`— y eso los hace
+  //  indistinguibles de una respuesta. Quien nunca dijo su sexo es un
+  //  hombre para la fórmula; quien nunca dijo cuántos días entrena planea
+  //  tres. No son conjeturas: son los valores con los que arranca la
+  //  variable, y nada los marca como «sin poner».
+  //
+  //  Medido en dos cuentas de verdad, las dos creadas desde la hoja del
+  //  entrenador y no por el registro, que es por donde se rellena todo
+  //  esto: una sin sexo, sin edad y sin altura, y otra sin sexo ni días.
+  //  La fórmula daba 1.108 cal para la primera —una mujer de 71 kg
+  //  calculada como un hombre de 0 años y 0 cm— contra sus 1.900 reales.
+  //  Un toque en «Objetivo» o en «Salud» lo habría guardado.
+  //
+  //  Así que se mira el PERFIL, que es donde «no hay dato» se escribe
+  //  nulo, y no `reg`, donde no se puede escribir.
+  function datosQueFaltan(){
+    var p = MI_PERFIL || {};
+    var faltan = [];
+    if(!p.full_name)        faltan.push('nombre');
+    if(!p.sexo)             faltan.push('sexo');
+    if(p.height_cm == null) faltan.push('altura');
+    if(!p.nacimiento && p.age == null) faltan.push('fecha de nacimiento');
+    if(p.dias_entreno == null) faltan.push('días de gimnasio');
+    return faltan;
+  }
+
+  // Los que la fórmula necesita para no inventarse un número. El nombre no
+  // entra: hace falta para hablarle, no para calcular.
+  function faltanParaCalcular(){
+    return datosQueFaltan().filter(function(f){ return f !== 'nombre'; });
+  }
+
+  // Y dicho de corrido: «el sexo y la altura», no «sexo, altura».
+  function enPalabras(lista){
+    if(lista.length === 1) return lista[0];
+    return lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1];
+  }
+
   function pintarDatosPerfil(){
     var el = document.getElementById('profAltura');
     if(!el) return;
     var p = MI_PERFIL || {};
-    var faltan = [];
-    if(!p.full_name) faltan.push('nombre');
-    if(!p.sexo) faltan.push('sexo');
-    if(p.height_cm == null) faltan.push('altura');
-    // La edad ya no se mira aquí: sale del cumpleaños, que tiene su fila.
-    // Pedirla en dos sitios es como se acaba con dos respuestas distintas.
+    // La lista es la de `datosQueFaltan`, menos lo que ya tiene su propia
+    // fila debajo: el cumpleaños y los días. Pedirlos aquí también es como
+    // se acaba con dos respuestas distintas para el mismo dato.
+    var fuera = { 'fecha de nacimiento': 1, 'días de gimnasio': 1 };
+    var faltan = datosQueFaltan().filter(function(f){ return !fuera[f]; });
     el.innerHTML = (faltan.length
       ? 'Falta ' + faltan.join(', ')
       : Number(p.height_cm).toFixed(1) + ' cm') + '<i>›</i>';
@@ -3273,6 +3312,18 @@
     // apuntaste y el hambre—. Quien entra a mirar y sale por el botón
     // grande no está pidiendo eso.
     if(objElegido === reg.objetivo){ cerrarObjetivo(); return; }
+
+    // SIN LOS DATOS, LA FÓRMULA NO CALCULA: INVENTA. Y aquí su resultado se
+    // guarda, así que un toque reescribiría los gramos con un número sacado
+    // de los valores por defecto de `reg`. Mejor no cambiar nada y decir qué
+    // falta, que está a dos pantallas.
+    var faltan = faltanParaCalcular();
+    if(faltan.length){
+      toast('toastPeso', 'Antes falta ' + enPalabras(faltan) + ', en Perfil.');
+      cerrarObjetivo();
+      return;
+    }
+
     reg.objetivo = objElegido;
 
     var m = calcularMacros();
@@ -8046,22 +8097,36 @@
     document.getElementById('regNotaSalud').value =
       document.getElementById('saludNota').value;
 
-    var m = calcularMacros();
-    goalP.value = m.P; goalC.value = m.C; goalG.value = m.G;
+    // LO QUE ELIGIÓ SE GUARDA; LAS CALORÍAS NO SE TOCAN. Decir que eres
+    // diabético no puede costarte quedarte sin tus condiciones apuntadas,
+    // y tampoco puede moverte las calorías a un número que la fórmula se
+    // inventó con los valores por defecto. Se guarda lo uno y se deja lo
+    // otro como estaba.
+    var faltanSalud = faltanParaCalcular();
+    var m = faltanSalud.length ? null : calcularMacros();
+    if(m){ goalP.value = m.P; goalC.value = m.C; goalG.value = m.G; }
     // Igual que al cambiar de objetivo: esto ya lo confirmó la persona, no
     // debe volver a preguntarle si quiere guardar sus macros.
     metasVigentes = leerMetas();
     actualizarMetas();
     pintarSaludPerfil();
     cerrarSalud();
-    toast('toastPeso', 'Salud guardada · ' + mil(m.cal) + ' cal al día');
+    toast('toastPeso', m
+      ? 'Salud guardada · ' + mil(m.cal) + ' cal al día'
+      : 'Salud guardada. Para ajustar tus calorías falta ' +
+        enPalabras(faltanSalud) + ', en Perfil.');
 
     var tiene = condicionesElegidas().length > 0;
     if(tiene && !CONSENTIMIENTO_SALUD) CONSENTIMIENTO_SALUD = new Date().toISOString();
     sbActualizarPerfil({
       condiciones: condicionesElegidas(),
       nota_salud: document.getElementById('regNotaSalud').value.trim() || null,
-      goal_protein_g: m.P, goal_carbs_g: m.C, goal_fat_g: m.G,
+      // Los de antes cuando no se ha recalculado: mandar `m.P` sin `m` es
+      // reventar, y mandar nulos es borrarle las metas por haber dicho que
+      // tiene tiroides.
+      goal_protein_g: m ? m.P : Number(goalP.value),
+      goal_carbs_g:   m ? m.C : Number(goalC.value),
+      goal_fat_g:     m ? m.G : Number(goalG.value),
       // Se manda siempre: si quitó todas, se retira también el
       // consentimiento. Dejar de dar un dato no puede costar más que darlo.
       consentimiento_salud_en: tiene ? CONSENTIMIENTO_SALUD : null
@@ -17542,7 +17607,15 @@
           // el factor de actividad de sus calorías. Ya estaba; no se
           // mandaba. Va `null` y no un número inventado si no se sabe:
           // el servidor prefiere no decir nada a decir una cifra falsa.
-          dias_previstos: (reg && reg.dias >= 1 && reg.dias <= 7) ? Number(reg.dias) : null,
+          // DEL PERFIL Y NO DE `reg`. `reg.dias` arranca en 3 y solo se
+          // pisa cuando el perfil trae un número, así que quien nunca lo
+          // dijo mandaba un 3 que nadie escribió — y el servidor lo lee
+          // como un plan: «entrenó 0 de 3 que planea» es dejarse tres,
+          // y de ahí sale «le falta estímulo, no calorías». El nulo que
+          // este comentario prometía no salía nunca.
+          dias_previstos: (MI_PERFIL && MI_PERFIL.dias_entreno >= 1 &&
+                           MI_PERFIL.dias_entreno <= 7)
+            ? Number(MI_PERFIL.dias_entreno) : null,
           volumen: Math.round(suma(estaSemana)),
           volumen_antes: Math.round(suma(anterior)),
           // Las repeticiones sin peso, aparte. Sumarlas a los kilos
@@ -18313,10 +18386,16 @@
     // eso a no enseñar nada, pero conviene saberlo antes de leer «4 / 7» de
     // hace tres meses como un suspenso de entonces.
     //
-    // `reg.dias` y no el perfil para los días: es el mismo número —el perfil
-    // lo vuelca ahí al cargar— y así sigue valiendo si alguien lo cambia en
-    // la pantalla sin haber recargado.
-    m.metaDias   = (reg && reg.dias != null) ? Number(reg.dias) : null;
+    // DEL PERFIL. Decía `reg.dias` «porque es el mismo número —el perfil lo
+    // vuelca ahí al cargar—», y lo es salvo justo cuando importa: `reg`
+    // arranca en `dias:3` y el volcado solo ocurre si el perfil trae algo.
+    // Quien nunca lo dijo leía «0 / 3 días» como si hubiera planeado tres.
+    // El guión de abajo existía para este caso y no se alcanzaba nunca.
+    //
+    // Y no se pierde nada por el camino: la hoja de días escribe en los dos
+    // sitios, así que cambiarlo sin recargar sigue valiendo.
+    m.metaDias   = (MI_PERFIL && MI_PERFIL.dias_entreno != null)
+      ? Number(MI_PERFIL.dias_entreno) : null;
     // LAS METAS DE MACROS QUE NO SE GUARDARON. Sin ellas la tarjeta enseñaba
     // «152g / —» en los tres y el sello se quedaba en «no hay datos
     // suficientes» aunque estuviera todo lo demás, porque `logroSusMacros`
