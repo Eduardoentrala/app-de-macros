@@ -58,6 +58,13 @@ const SIN_ALCOHOL = [
   { trozo: '? Math.round(cliente.metas.P * 4 + cliente.metas.C * 4 + cliente.metas.G * 9)',
     por: 'las calorías contra las que se compara el plan que arma la IA' },
   { trozo: 'meta_cal: Math.round(meta.P*4', por: 'la meta que se le manda al asistente' },
+  // Los tres gramos que el entrenador teclea a mano en la hoja de su
+  // cliente. Son metas: la pantalla no tiene campo de alcohol, y no lo va
+  // a tener, porque nadie se pone un objetivo de alcohol al día.
+  { trozo: 'var cal = P * 4 + C * 4 + G * 9;',
+    por: 'los tres gramos que se teclean en la hoja del entrenador' },
+  { trozo: '? P * 4 + C * 4 + G * 9',
+    por: 'esos mismos gramos, al guardarlos' },
 
   // --- CREAR UN ALIMENTO A MANO. El formulario pide tres macros y no
   // tiene campo de alcohol: lo que no se puede teclear no se puede

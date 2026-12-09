@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '7953b00498';
+    var SELLO = 'a3a6a15577';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1338,6 +1338,32 @@
           <p class="calc-note cal-teclea" style="padding:6px 20px 0;">
             T&oacute;calo para escribir el n&uacute;mero que quieras.
           </p>
+
+          <!-- LOS TRES GRAMOS, A MANO.
+               Arriba se mueve UN n&uacute;mero y la base reparte: la prote&iacute;na se
+               queda, la grasa guarda su proporci&oacute;n y el carbohidrato es el
+               resto. Eso cubre el caso de siempre, que es cien arriba o
+               cien abajo.
+
+               Lo que no cubre es decir "a esta persona, 200 de carbos y 80
+               de grasa", que es justo lo que hace falta cuando los gramos
+               los decide una enfermedad y no una regla de tres.
+
+               Plegado, porque teclear tres n&uacute;meros es lo raro y abierto
+               empuja el bot&oacute;n de guardar fuera de la pantalla. -->
+          <details class="cal-gramos" id="acGramos">
+            <summary>O ponle los gramos uno a uno</summary>
+            <div class="cal-gramos-fila">
+              <label><span>PROTE&Iacute;NA</span>
+                <input id="acP" type="number" inputmode="numeric" min="0" max="600" step="1"></label>
+              <label><span>CARBOS</span>
+                <input id="acC" type="number" inputmode="numeric" min="0" max="900" step="1"></label>
+              <label><span>GRASAS</span>
+                <input id="acG" type="number" inputmode="numeric" min="0" max="400" step="1"></label>
+            </div>
+            <p class="calc-note" id="acGramosCal"></p>
+            <p class="calc-note cal-ojo" id="acGramosOjo" hidden></p>
+          </details>
           <p class="calc-note" style="padding:2px 20px 0;" id="acAviso">
             La prote&iacute;na no se mueve: se calcula por su peso, no por lo que
             come. La diferencia sale de carbohidratos y grasas.
@@ -2741,7 +2767,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '7953b00498';
+    var SELLO = 'a3a6a15577';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
