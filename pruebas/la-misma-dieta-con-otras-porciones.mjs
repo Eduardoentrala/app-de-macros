@@ -401,12 +401,15 @@ console.log('\nY al modelo se le dice que NO cambie el menú');
       'async function corre(){\n' + bloque + '\n}', { mode: 'strip' });
     await new Function('ia', 'cuerpo', 'perfil', 'MODELO', 'SISTEMA_PLAN', 'comoHablarle',
       'ESQUEMA_PLAN', 'ESQUEMA_PLAN_DIA', 'json', 'leerJson', 'quedan', 'unaLinea',
-      'accion', 'admin', 'userId',
+      // `textoDeSalud` tambien: el plan le dice al modelo lo que esa
+      // persona tiene, y su propia prueba es `la-ia-sabe-lo-que-tiene`.
+      // Aqui basta con que exista para que el bloque corra.
+      'accion', 'admin', 'userId', 'textoDeSalud',
       js + '; return corre();')(
       ia, cuerpo, null, 'm', 'SIS', () => '', {}, {},
       () => ({}), () => ({}), 5,
       (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n),
-      'plan', admin, 'el-entrenador');
+      'plan', admin, 'el-entrenador', () => '');
     return { texto: visto && visto.messages[0].content, leidasDe: pedidoA.profiles };
   };
 
