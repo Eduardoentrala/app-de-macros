@@ -12738,8 +12738,28 @@
   // Una fecha corta, o «nunca». Las fechas de la base vienen como
   // 'AAAA-MM-DD' y hay que anclarlas a mediodía: a medianoche, según la
   // zona, se van al día anterior.
+  // LA LISTA JUNTA DOS FORMATOS, Y SOLO UNO AGUANTABA EL 'T12:00:00'.
+  //
+  //  Los ajustes del cierre traen el día a secas —'2026-08-18'— y a ése
+  //  hay que ponerle la hora o el navegador lo lee como medianoche UTC
+  //  y en México sale el día de antes. Los de mano traen
+  //  `ajustes_calorias.creado_en`, un timestamp entero
+  //  —'2026-12-09T00:53:12.84+00'—, y pegarle 'T12:00:00' detrás lo
+  //  convierte en una fecha inválida.
+  //
+  //  Entonces `fmtFecha` hace `d.getDate() + ' ' + MESES[d.getMonth()]`
+  //  sobre ella y escribe «NaN undefined». Eso es lo que se veía en la
+  //  ficha, en la única columna que dice CUÁNDO se le movió la comida a
+  //  alguien: sin ella, dos ajustes seguidos no se distinguen y no se
+  //  sabe si el de arriba es de ayer o de agosto.
+  //
+  //  Diez caracteres o menos es un día suelto; más, una hora entera. Y
+  //  si lo que sale no es una fecha, «nunca» antes que un roto.
   function diaCorto(iso){
-    return iso ? fmtFecha(new Date(iso + 'T12:00:00')) : 'nunca';
+    if(!iso) return 'nunca';
+    var t = String(iso);
+    var d = new Date(t.length <= 10 ? t + 'T12:00:00' : t);
+    return isNaN(d.getTime()) ? 'nunca' : fmtFecha(d);
   }
 
   // Una tarjeta que no tiene nada que enseñar se dice en UNA línea.
