@@ -169,6 +169,149 @@ console.log('\nY se mandan los macros de QUIEN RECIBE');
 }
 
 // ------------------------------------------------------------------
+// La función de verdad, corriendo, con la respuesta del modelo que se le
+// pase. Devuelve lo que quedó en memoria y lo que quedó en los campos.
+//
+// ESTE ES EL AGUJERO QUE DEJÓ PASAR EL FALLO. La comprobación de arriba
+// mira lo que se MANDA y deja la respuesta sin resolver, así que nunca
+// ejercitó la mitad de la función que coloca las comidas. Se copió un
+// plan de verdad, el editor cambió a la otra persona… y las comidas
+// llegaron vacías.
+async function copiaDeVerdad(respuesta, deOrigen) {
+  const copiar = fn('function copiarPlanA(');
+  const correr = new Function(
+    'planEditando', 'leerEditorPlan', 'sbMetricas', 'iaLlamar', 'toast',
+    'traducirError', 'prepararEditorPlan', 'juntarPorMomento', 'clavePlan',
+    'document', 'sesion', 'pintarEditorComidas', 'escapar', 'DIAS_SEMANA',
+    'var planComidas = [], planKcal = {}, planDia = null;\n' +
+    copiar + ';\n' +
+    'return { copiar: copiarPlanA, ver: function(){ return ' +
+    '{ comidas: planComidas, kcal: planKcal, dia: planDia }; } };');
+
+  const campos = {};
+  const caja = (id) => (campos[id] = campos[id] || { value: '', innerHTML: '',
+                                                     textContent: '', disabled: false });
+  const estado = correr(
+    { userId: 'mama', nombre: 'Leticia', cargado: true },
+    () => (deOrigen ||
+           [{ dia: 'Lunes', momento: 'Desayuno', texto: 'avena y 2 huevos' }]),
+    () => Promise.resolve({ meta_p: 156, meta_c: 250, meta_g: 68 }),
+    () => Promise.resolve(respuesta),
+    () => {}, (e) => String(e),
+    // El doble hace lo que hace el de verdad: vaciar antes de llenar, y
+    // dejar el día en blanco como lo deja `prepararEditorPlan`.
+    () => {},
+    (x) => x, (d, m) => (d || '') + '|' + m,
+    { getElementById: caja }, { user: { id: 'yo' } }, () => {}, (t) => t,
+    ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']);
+  estado.copiar({ id: 'papa', nombre: 'Eduardo', correo: 'rarosan26@gmail.com' });
+  await new Promise((r) => setTimeout(r, 40));
+  return { v: estado.ver(), campos };
+}
+
+// ------------------------------------------------------------------
+console.log('\nY lo que VUELVE acaba en el editor');
+{
+  const { v, campos } = await copiaDeVerdad({
+    nombre: 'Plan de Eduardo',
+    comidas: [
+      { dia: 'Lunes', momento: 'Desayuno', texto: 'avena y 3 huevos', kcal: 640 },
+      // Sin día: tiene que caer en el lunes, no perderse.
+      { momento: 'Cena', texto: '180 g de pescado', kcal: 520 },
+    ],
+  });
+
+  ok(v.comidas.length === 2, 'las comidas de la respuesta acaban en el plan',
+     'esto es lo que se veía vacío en pantalla: ' + JSON.stringify(v.comidas));
+  ok(v.comidas.some((c) => /3 huevos/.test(c.texto || '')),
+     'con el texto reescrito, no el de origen',
+     JSON.stringify(v.comidas.map((c) => c.texto)));
+  ok(v.comidas.every((c) => c.dia === 'Lunes'),
+     'y una comida sin día cae en el lunes en vez de perderse',
+     JSON.stringify(v.comidas.map((c) => c.dia)));
+  ok(v.comidas.every((c) => c.kcal === undefined),
+     'y la cuenta no viaja pegada a la comida');
+  ok(v.kcal['Lunes|Desayuno'] === 640 && v.kcal['Lunes|Cena'] === 520,
+     'sino en su tabla aparte', JSON.stringify(v.kcal));
+  ok(campos.peNombre && campos.peNombre.value === 'Plan de Eduardo',
+     'y el nombre del plan queda puesto', JSON.stringify(campos.peNombre));
+
+  // Y SE DICE EN PANTALLA QUE AÚN NO ESTÁ GUARDADO. «Copiar» suena a
+  // hecho; el aviso de abajo se va solo y la primera vez nadie lo vio.
+  ok(campos.peMetas && /Guardar plan/.test(campos.peMetas.innerHTML),
+     'y en la pantalla queda dicho que falta guardar',
+     'salió: ' + JSON.stringify(campos.peMetas && campos.peMetas.innerHTML));
+
+  ok(v.dia === 'Lunes', 'y el editor se queda en el día que tiene la comida');
+}
+
+// ------------------------------------------------------------------
+console.log('\nY el editor no se abre en un día vacío');
+{
+  // COPIAR VA POR EL CAMINO DE SEMANA COMPLETA —el esquema de semana es
+  // el único que lleva el día dentro—, así que el modelo coloca las
+  // comidas en los días que quiere. Si no pone ninguna en lunes, el
+  // editor abría en un lunes en blanco con el plan entero esperando dos
+  // pestañas más allá, y lo que se ve es «la copia no funcionó».
+  const { v } = await copiaDeVerdad({
+    nombre: 'Plan de Eduardo',
+    comidas: [
+      { dia: 'Miércoles', momento: 'Comida', texto: '200 g de pollo', kcal: 700 },
+      { dia: 'Jueves', momento: 'Cena', texto: '180 g de pescado', kcal: 520 },
+    ],
+  });
+
+  ok(v.comidas.length === 2, 'las comidas llegan aunque no sean del lunes',
+     JSON.stringify(v.comidas));
+  ok(v.dia === 'Miércoles',
+     'y el editor abre en el primer día que tiene comida',
+     'abrió en ' + JSON.stringify(v.dia) + '. En lunes no hay nada escrito: ' +
+     'la pantalla\n         sale vacía y parece que la copia se perdió');
+}
+
+// ------------------------------------------------------------------
+console.log('\nY si no vuelve nada, no se pisa a nadie');
+{
+  // Una respuesta sin comidas no puede dejar el editor de la otra
+  // persona en blanco y listo para guardar encima de su plan.
+  let reventó = false;
+  try {
+    const { v } = await copiaDeVerdad({ nombre: 'Plan de Eduardo', comidas: [] });
+    ok(v.comidas.length === 0, 'sin comidas no se escribe nada en el plan',
+       JSON.stringify(v.comidas));
+  } catch (e) { reventó = true; }
+  ok(!reventó, 'y no se cae por el camino');
+
+  const f = fn('function copiarPlanA(');
+  ok(/No devolvió comidas/.test(f || ''),
+     'y se dice en voz alta en vez de callarlo');
+}
+
+// ------------------------------------------------------------------
+console.log('\nY se sabe a QUIÉN se le copia');
+{
+  const manejador = LIMPIO.slice(LIMPIO.indexOf("getElementById('peCopiar').addEventListener"));
+  const hasta = manejador.slice(0, manejador.indexOf('\n  });'));
+  ok(/otros\[0\]\.correo/.test(hasta),
+     'con una sola persona, la pregunta lleva su correo',
+     'en esta casa hay dos Eduardo: el nombre solo no dice a quién');
+  ok(/Guardar plan/.test(hasta),
+     'y avisa de que después hay que guardar');
+}
+
+// ------------------------------------------------------------------
+console.log('\nY el plan que se carga nunca es uno archivado');
+{
+  const f = fn('function sbPlanDe(');
+  ok(f && /archivado_en=is\.null/.test(f),
+     '`sbPlanDe` deja fuera los archivados',
+     'un plan archivado conserva `activo=true`, y a quien puede verlos esta ' +
+     'consulta le\n         devolvía el del cajón: el editor creía que esa ' +
+     'persona ya tiene plan y al\n         guardar hacía PATCH sobre la fila ' +
+     'archivada en vez de crear la nueva');
+}
+
+// ------------------------------------------------------------------
 console.log('\nY el editor pasa a ser el de quien recibe');
 {
   ok(fn('function prepararEditorPlan('),

@@ -11486,9 +11486,15 @@
   // Esto no evita que se dupliquen —de eso se encarga `peGuardar`, que ya no
   // guarda a ciegas— pero hace que, si ya hay duplicados de antes, gane
   // siempre el último escrito.
+  // SIN LOS ARCHIVADOS. `activo` y `archivado_en` son dos cosas: un plan
+  // archivado conserva su `activo=true`, y a quien puede ver archivados
+  // —un super admin— esta consulta le devolvía el plan de agosto que
+  // alguien ya había guardado en el cajón. Con eso, el editor creía que
+  // esa persona TIENE plan y al guardar hacía un PATCH sobre la fila
+  // archivada: resucitaba lo viejo en vez de escribir lo nuevo.
   function sbPlanDe(userId){
     return sbFetch('/rest/v1/planes?select=id,nombre,nota,comidas,user_id,cal_objetivo' +
-                   '&user_id=eq.' + userId + '&activo=is.true' +
+                   '&user_id=eq.' + userId + '&activo=is.true&archivado_en=is.null' +
                    '&order=created_at.desc&limit=1')
       .then(function(r){ return (r || [])[0] || null; });
   }
@@ -12522,13 +12528,39 @@
         juntadas.forEach(function(c){
           if(c.kcal != null) planKcal[clavePlan(c.dia, c.momento)] = Number(c.kcal) || 0;
         });
-        planDia = null;
+        // AL PRIMER DÍA QUE TENGA COMIDA, no al lunes por defecto.
+        //
+        //  La copia va por el camino de semana completa, así que el
+        //  modelo puede colocar las comidas en los días que quiera. Si
+        //  no cae ninguna en lunes, el editor se abría en un lunes
+        //  vacío y parecía que la copia no había funcionado — pasó la
+        //  primera vez que se usó, con el plan entero esperando en los
+        //  otros días.
+        planDia = (planComidas[0] && planComidas[0].dia) || null;
         pintarEditorComidas();
         document.getElementById('peNombre').value =
           (r.nombre || ('Plan de ' + destino.nombre)).slice(0, 60);
         if(r.nota) document.getElementById('peNota').value = String(r.nota).slice(0, 300);
-        toast('toastPlan', 'Copiado de ' + origen + ' con sus porciones — ' +
-                           'revísalo y guarda');
+
+        // Y SE DICE EN LA PANTALLA, NO SOLO EN UN AVISO QUE SE VA.
+        //
+        //  «Copiar» suena a que ya está copiado, y no lo está: esto deja
+        //  un borrador en el editor y nada se escribe hasta que alguien
+        //  pulsa «Guardar plan». La primera vez que se usó pasó justo
+        //  eso —se copió, se salió, y el otro se quedó sin plan— y el
+        //  aviso de abajo ya se había ido para cuando se miró.
+        //
+        //  Va donde el plan desfasado pone el suyo, que es la franja que
+        //  se mira antes de guardar, y se va solo en cuanto se prepara
+        //  el editor de otra persona.
+        var tira = document.getElementById('peMetas');
+        if(tira){
+          tira.innerHTML += '<div class="plan-suma fuera">Copiado de ' +
+            escapar(origen) + '. Todavía NO es su plan: dale a ' +
+            '«Guardar plan» aquí abajo.</div>';
+        }
+        toast('toastPlan', 'Copiado de ' + origen + ' — ahora dale a ' +
+                           '«Guardar plan» para que sea suyo');
       });
     })['catch'](function(e){
       toast('toastPlan', 'No se pudo copiar: ' + traducirError(e.message));
@@ -12541,8 +12573,14 @@
     if(!otros.length){ toast('toastPlan', 'No tienes a nadie más inscrito'); return; }
     // Una sola persona: no hay nada que elegir, se pregunta y ya.
     if(otros.length === 1){
+      // CON EL CORREO DETRÁS, SIEMPRE. En esta casa hay dos Eduardo —el
+      // que usa la app y su papá—, así que «¿copiar a Eduardo?» no dice
+      // a quién. El correo es lo único que los distingue.
       preguntar('Copiar el plan',
-        '¿Copiar estas comidas a ' + otros[0].nombre + ' con sus porciones?',
+        '¿Copiar estas comidas a ' + otros[0].nombre +
+        (otros[0].correo ? ' (' + otros[0].correo + ')' : '') +
+        ' con sus porciones?\n\nDespués hay que darle a «Guardar plan»: ' +
+        'hasta entonces no es suyo.',
         'Sí, copiar').then(function(si){ if(si) copiarPlanA(otros[0]); });
       return;
     }
