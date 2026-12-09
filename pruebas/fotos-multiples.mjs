@@ -61,7 +61,22 @@ console.log('\n— Se ven y se pueden quitar —');
 
 console.log('\n— Se mandan las DOS formas —');
 {
-  const e = APP.slice(APP.indexOf("accion: 'chat'"), APP.indexOf("accion: 'chat'") + 1600);
+  // `enviarIA` ENTERA, contando llaves. Esto cortaba 1.600 caracteres
+  // desde el primer `accion: 'chat'` del fichero, y dejó de valer cuando
+  // apareció un segundo sitio que llama al chat —el botón de «me comí
+  // esto» del plan—, escrito más arriba: la ventana se fue a medirlo a él,
+  // donde no hay fotos ninguna, y dijo que las fotos no se mandaban.
+  const e = (function(){
+    const i = APP.indexOf('function enviarIA(');
+    if (i < 0) throw new Error('no encuentro enviarIA');
+    let n = 0;
+    for (let j = APP.indexOf('{', i); j < APP.length; j++) {
+      if (APP[j] === '{') n++;
+      else if (APP[j] === '}') { n--; if (!n) return APP.slice(i, j + 1); }
+    }
+    throw new Error('llaves sin cerrar en enviarIA');
+  })();
+  check('se encuentra el envío del chat', /accion: 'chat'/.test(e));
   check('la lista entera', /imagenes: fotosEnvio\.length/.test(e));
   check('cada una con datos y tipo', /datos: f\.base64, tipo: f\.tipo/.test(e));
   // ESTO ES LO QUE EVITA LA VENTANA ROTA entre los dos despliegues.

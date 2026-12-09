@@ -107,6 +107,24 @@
 .plan-texto{
   font:500 16.5px/1.5 sans-serif;color:var(--ink);white-space:pre-wrap;
 }
+/* «Me comí esto». Solo en el día de hoy y solo en los momentos que el
+   Diario enseña. Ancho entero: es el único gesto de esta pantalla, y una
+   pantalla hecha para no contar nada no puede pedir puntería. */
+.plan-apunta{
+  display:block;width:100%;margin-top:14px;padding:13px 16px;
+  border:none;border-radius:12px;cursor:pointer;
+  background:var(--green-soft);color:var(--green);
+  font:700 14.5px/1 sans-serif;
+}
+.plan-apunta:active{opacity:.55;}
+.plan-apunta:disabled{opacity:.5;cursor:default;}
+/* Ya hecho y lo que no se puede: en el sitio del botón, para que se lea
+   como su respuesta y no como una tarjeta más. */
+.plan-apunta-ya,.plan-apunta-no{
+  margin-top:14px;padding:11px 16px;border-radius:12px;
+  background:var(--pill-bg);color:var(--ink-faint);
+  font:600 13px/1.45 sans-serif;text-align:center;
+}
 .plan-nota{
   margin:4px 16px 0;padding:14px 16px;border-radius:14px;
   background:var(--green-soft);color:var(--green);

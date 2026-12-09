@@ -274,13 +274,18 @@ console.log('\nY un día sin comidas no la deja mirando una pantalla en blanco')
     const MI_PLAN = { nombre: 'Plan', nota: null, comidas: comidas, diaVisto: diaVisto };
     new Function(
       'MI_PLAN', 'document', 'tengoPlan', 'tiraDeMetas', 'leerMetas', 'MOMENTOS',
-      'iconoMomento', 'escapar', 'DIAS_SEMANA',
+      'iconoMomento', 'escapar', 'DIAS_SEMANA', 'diaDeHoy', 'botonDeApuntar',
       sinC(fn('function ordenMomento(k){')) +
       sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false); return MI_PLAN;'
     )(
       MI_PLAN, { getElementById: (id) => campos[id] || null },
       () => true, () => '', () => ({}), MOMENTOS, () => '', (s) => String(s),
-      DIAS_SEMANA
+      DIAS_SEMANA,
+      // El día de hoy y el botón de «me comí esto» viven fuera de esta
+      // función. Aquí solo hace falta que existan: lo que mide esta
+      // prueba es en qué día abre y qué dice un día vacío.
+      () => ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][new Date().getDay()],
+      () => ''
     );
     return { html: cont.innerHTML, MI_PLAN };
   };
@@ -335,13 +340,13 @@ console.log('\nY a ella se le enseñan en orden aunque estén guardadas al revé
   };
   new Function(
     'MI_PLAN', 'document', 'tengoPlan', 'tiraDeMetas', 'leerMetas', 'MOMENTOS',
-    'iconoMomento', 'escapar', 'DIAS_SEMANA',
+    'iconoMomento', 'escapar', 'DIAS_SEMANA', 'diaDeHoy', 'botonDeApuntar',
     sinC(fn('function ordenMomento(k){')) +
     sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false);'
   )(
     MI_PLAN, { getElementById: (id) => campos[id] || null },
     () => true, () => '', () => ({}), MOMENTOS, () => '', (s) => String(s),
-    DIAS_SEMANA
+    DIAS_SEMANA, () => 'Lunes', () => ''
   );
 
   ok(cont.innerHTML.indexOf('huevos') < cont.innerHTML.indexOf('sopa'),
