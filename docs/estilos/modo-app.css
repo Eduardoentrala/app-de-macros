@@ -19,7 +19,28 @@
     padding:0;
     gap:0;
     background:var(--app-bg);
+    /* `dvh` DETRÁS DEL `100%`, y no en su lugar.
+
+       Un elemento `fixed` se mide contra el bloque contenedor inicial,
+       y en Android ese bloque es la pantalla CON la barra del navegador
+       retraída. Mientras la barra se ve, el contenedor llega más abajo
+       de lo que se puede ver y lo que cae al final —la barra de
+       pestañas— se queda detrás de ella. En un S21 Ultra eso dejaba a
+       alguien sin Diario, Plan, Peso, Fotos ni Perfil: sin forma de
+       salir del diário, y su plan escrito y sin poder abrirlo.
+
+       `dvh` sigue al alto VISIBLE: encoge cuando aparece la barra y
+       crece cuando se va. Es la misma unidad que `base.css` ya usa, y
+       por el mismo motivo; a este bloque nunca le llegó.
+
+       El `100%` se queda delante como respaldo: un navegador que no
+       entienda `dvh` ignora la segunda línea y usa la primera, en vez
+       de quedarse sin alto ninguno.
+
+       Con `top`, `bottom` y `height` a la vez manda el `height`: el
+       `inset:0` de arriba sigue fijando el borde superior. */
     height:100%;
+    height:100dvh;
     overflow:hidden;        /* scrollean los .scroll de dentro, no la página */
     overscroll-behavior:none;  /* corta el "tirar para recargar" */
     /* La ventana no se puede mover ni con el gesto: es la otra mitad del
@@ -54,6 +75,7 @@
     width:100%;
     max-width:none;
     height:100%;
+    height:100dvh;   /* lo de arriba: el alto que de verdad se ve */
     border-radius:0;
     padding:0;
     background:var(--app-bg);
