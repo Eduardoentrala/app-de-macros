@@ -11752,11 +11752,27 @@
     // que se puede tocar un día que el entrenador no escribió: debajo no
     // había nada —ni una línea— y una pantalla en blanco se lee como que la
     // app se rompió, no como «para el sábado no te puso nada».
-    // SOLO EL DÍA DE HOY LLEVA BOTÓN. Apuntar el martes lo del jueves es
-    // apuntar algo que no se ha comido, y el diario se escribe sobre el
-    // día de hoy: quedaría en el sitio equivocado sin decirlo. Un plan sin
-    // días es el de hoy por definición.
-    var esHoy = !semanal || MI_PLAN.diaVisto === hoyN;
+    // LO QUE SE COME HOY LLEVA BOTÓN. Apuntar el martes lo del jueves es
+    // apuntar algo que no se ha comido, y el diario se escribe sobre el día
+    // de hoy: quedaría en el sitio equivocado sin decirlo.
+    //
+    // Pero «hoy» no siempre es la pestaña de hoy. UN PLAN QUE NO ESCRIBIÓ
+    // NADA PARA HOY: la pantalla abre sola en el primer día que tenga
+    // comida, y el aviso del día vacío dice, con estas palabras, «come como
+    // los demás días». Negarle entonces el botón es decirle que coma eso y
+    // no dejarle apuntarlo.
+    //
+    // Medido en las dos cuentas para las que se hizo esto: sus planes son
+    // semanales con solo el lunes escrito, así que el botón no les salía
+    // seis días de cada siete. Esto lo deja en siete.
+    //
+    // Y los planes de un día entran por aquí también, sin cláusula aparte:
+    // no traen `dia`, así que ninguna de sus comidas casa con hoy y
+    // `hayParaHoy` es falso siempre. Un `!semanal ||` delante no cambiaría
+    // un solo caso, y una condición que no decide nada es una que nadie
+    // puede comprobar.
+    var hayParaHoy = comidas.some(function(c){ return c.dia === hoyN; });
+    var esHoy = MI_PLAN.diaVisto === hoyN || !hayParaHoy;
 
     var platos = delDia.length
       ? delDia.map(function(c){
