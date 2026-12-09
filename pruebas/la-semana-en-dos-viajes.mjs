@@ -1,0 +1,329 @@
+// «Ya van 3 o 4 fallos al armar el plan semanal».
+//
+// No era el modelo ni la red: era Supabase matando la función. En sus
+// registros del 9 de diciembre, tres seguidas:
+//
+//     "execution_time_ms": "134106"
+//     "response.headers.sb_error_code": "WORKER_RESOURCE_LIMIT"
+//     POST /functions/v1/asistente → 546
+//
+// Pedir los siete días de una sentada tarda más de dos minutos —28 comidas
+// que tienen que cuadrar con las mismas calorías cada día— y al trabajador
+// lo cortan antes de terminar. Al teléfono le llegaba un 546 y un «error»
+// sin nada que leer.
+//
+// Y CADA INTENTO LE GASTÓ UNA CONSULTA. El tope se cobra antes de hablar
+// con el modelo, y a un trabajador que matan no le queda código corriendo
+// para devolverla. Tres choques, tres consultas.
+//
+// Ahora la semana va en dos viajes: cuatro días y tres. Cada uno tarda
+// menos de un minuto, y si el segundo se cae —o se va la señal, o se sale
+// de la app— los cuatro primeros YA ESTÁN puestos en el editor.
+
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
+const APP = readFileSync(join(RAIZ, 'docs', 'app.js'), 'utf8').replace(/\r\n/g, '\n');
+const FUN = readFileSync(join(RAIZ, 'supabase', 'functions', 'asistente', 'index.ts'), 'utf8');
+
+let pasan = 0, fallan = 0;
+const ok = (c, q, extra = '') => {
+  if (c) { pasan++; console.log('  ok  ' + q); }
+  else { fallan++; console.log('  FALLA  ' + q + (extra ? '\n         ' + extra : '')); }
+};
+function fn(cab, texto = APP) {
+  const i = texto.indexOf(cab);
+  if (i < 0) throw new Error('no encuentro ' + cab);
+  let n = 0;
+  for (let j = texto.indexOf('{', i); j < texto.length; j++) {
+    if (texto[j] === '{') n++;
+    else if (texto[j] === '}') { n--; if (!n) return texto.slice(i, j + 1); }
+  }
+  throw new Error('no cierra ' + cab);
+}
+const sinC = (s) => String(s || '').replace(/^[ \t]*\/\/.*$/gm, '');
+const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+// ------------------------------------------------------------------
+// `volcarPlan`, ejecutado: es quien decide qué se sustituye.
+// ------------------------------------------------------------------
+function volcar(partida, r, dias, semana = true) {
+  const campos = { peNombre: { value: '' }, peNota: { value: '' } };
+  const estado = { comidas: partida.slice(), kcal: {}, pintado: 0 };
+
+  const api = new Function(
+    'document', 'planEditando', 'DIAS_SEMANA', 'estado', 'planDiaInicial',
+    'var planComidas = estado.comidas;' +
+    'var planKcal = estado.kcal;' +
+    'var planDia = planDiaInicial;' +
+    'function pintarEditorComidas(){ estado.pintado++; }' +
+    'function clavePlan(d, m){ return d + "|" + m; }' +
+    sinC(fn('function juntarPorMomento(')) + ';' +
+    sinC(fn('function volcarPlan(r, quien, semana, dias){')) + ';' +
+    'return function(r, semana, dias){' +
+    '  var salio = volcarPlan(r, 1, semana, dias);' +
+    '  estado.comidas = planComidas; estado.kcal = planKcal;' +
+    '  return salio;' +
+    '};'
+  )(
+    { getElementById: (id) => campos[id] },
+    { userId: 1 }, DIAS, estado, 'Jueves'
+  );
+
+  const salio = api(r, semana, dias);
+  return { comidas: estado.comidas, kcal: estado.kcal, salio, pintado: estado.pintado };
+}
+
+const comida = (dia, momento, texto, kcal) => ({ dia, momento, texto, kcal });
+
+// ------------------------------------------------------------------
+console.log('\nCada viaje escribe SUS días y no toca los demás');
+{
+  // El primer viaje ya dejó el lunes puesto. El segundo trae viernes.
+  const antes = [comida('Lunes', 'Desayuno', 'avena', 400),
+                 comida('Martes', 'Cena', 'pescado', 500)];
+  const t = volcar(antes, {
+    comidas: [comida('Viernes', 'Desayuno', 'huevos', 350),
+              comida('Viernes', 'Cena', 'pollo', 600)]
+  }, ['Viernes', 'Sábado', 'Domingo']);
+
+  ok(t.comidas.some((c) => c.dia === 'Lunes' && c.texto === 'avena'),
+     'el lunes del primer viaje sigue ahí',
+     'si el segundo viaje sustituyera la semana entera, media se perdería');
+  ok(t.comidas.filter((c) => c.dia === 'Viernes').length === 2,
+     'y el viernes nuevo entra entero');
+  ok(t.salio.length === 2 && t.salio.every((c) => c.dia === 'Viernes'),
+     'y devuelve lo que escribió, para que el siguiente no lo repita',
+     'salió: ' + JSON.stringify(t.salio));
+  ok(t.pintado === 1, 'y repinta el editor');
+}
+
+// ------------------------------------------------------------------
+console.log('\nY lo que ya estaba en esos días se va');
+{
+  const antes = [comida('Viernes', 'Desayuno', 'lo viejo', 100)];
+  const t = volcar(antes, { comidas: [comida('Viernes', 'Desayuno', 'lo nuevo', 350)] },
+                   ['Viernes']);
+  ok(t.comidas.filter((c) => c.dia === 'Viernes').length === 1 &&
+     t.comidas[0].texto === 'lo nuevo',
+     'rearmar un día lo sustituye, no lo acumula',
+     'salió: ' + JSON.stringify(t.comidas));
+}
+
+// ------------------------------------------------------------------
+console.log('\nY un día que el modelo escriba de más se descarta');
+{
+  // Se le pide viernes y contesta viernes Y lunes. Sin filtrar, el lunes
+  // que ya estaba bien se sustituiría por uno que nadie pidió.
+  const antes = [comida('Lunes', 'Desayuno', 'el bueno', 400)];
+  const t = volcar(antes, {
+    comidas: [comida('Viernes', 'Cena', 'ok', 500),
+              comida('Lunes', 'Desayuno', 'colado', 999)]
+  }, ['Viernes']);
+
+  ok(t.comidas.some((c) => c.dia === 'Lunes' && c.texto === 'el bueno'),
+     'el lunes de antes se queda',
+     'se filtra por lo PEDIDO y no por lo que vino: ' +
+     JSON.stringify(t.comidas));
+  ok(!t.comidas.some((c) => c.texto === 'colado'), 'y el colado no entra');
+  ok(t.kcal['Lunes|Desayuno'] === undefined,
+     'ni sus calorías',
+     'salió: ' + JSON.stringify(t.kcal));
+}
+
+// ------------------------------------------------------------------
+console.log('\nY una semana de un solo viaje sigue sustituyéndolo todo');
+{
+  const antes = [comida('Lunes', 'Cena', 'vieja', 100),
+                 comida('Domingo', 'Cena', 'vieja', 100)];
+  const t = volcar(antes, { comidas: [comida('Martes', 'Cena', 'nueva', 500)] }, null);
+  ok(t.comidas.length === 1 && t.comidas[0].texto === 'nueva',
+     'sin días pedidos, se pidió la semana entera y eso es lo que llega',
+     'es lo que hace copiar un plan: ' + JSON.stringify(t.comidas));
+}
+
+// ------------------------------------------------------------------
+console.log('\nY un día suelto escribe en el día que se está mirando');
+{
+  // La respuesta de un día viene SIN `dia`. Tiene que caer en el jueves,
+  // que es el que está abierto, y no en el lunes.
+  const antes = [comida('Lunes', 'Cena', 'no tocar', 100)];
+  const t = volcar(antes, { comidas: [{ momento: 'Cena', texto: 'del jueves', kcal: 500 }] },
+                   null, false);
+  ok(t.comidas.some((c) => c.dia === 'Jueves' && c.texto === 'del jueves'),
+     'cae en el jueves', JSON.stringify(t.comidas));
+  ok(t.comidas.some((c) => c.texto === 'no tocar'),
+     'y el lunes no se entera');
+}
+
+// ------------------------------------------------------------------
+// `generarPlan`, ejecutado entero con la red de mentira: es la única forma
+// de ver cuántos viajes hace, qué lleva cada uno, y qué pasa cuando el
+// segundo se cae.
+// ------------------------------------------------------------------
+function armar(contesta) {
+  const btn = { textContent: 'Armar la semana', disabled: false };
+  const campos = { peGenerarSemana: btn, peGenerar: btn,
+                   peNombre: { value: '' }, peNota: { value: '' } };
+  const visto = { viajes: [], toasts: [], fallos: [], comidas: [], rotulos: [] };
+
+  const correr = new Function(
+    'document', 'planEditando', 'sesion', 'DIAS_SEMANA', 'visto', 'contesta',
+    'var planComidas = [];' +
+    'var planKcal = {};' +
+    'var planDia = null;' +
+    'function pintarEditorComidas(){ visto.comidas = planComidas.slice(); }' +
+    'function clavePlan(d, m){ return d + "|" + m; }' +
+    'function toast(d, t){ visto.toasts.push(t); }' +
+    'function traducirError(m){ return "Traducido: " + m; }' +
+    'function apuntarFallo(d, e){ visto.fallos.push(d + " / " + e.message); }' +
+    'function sbFetch(){ return Promise.resolve([{ goal_protein_g: 150,' +
+    '  goal_carbs_g: 200, goal_fat_g: 60 }]); }' +
+    'function iaLlamar(c){ visto.viajes.push(c);' +
+    '  visto.rotulos.push(document.getElementById("peGenerarSemana").textContent);' +
+    '  return contesta(c, visto.viajes.length); }' +
+    sinC(fn('function juntarPorMomento(')) + ';' +
+    sinC(fn('function volcarPlan(r, quien, semana, dias){')) + ';' +
+    sinC(fn('function generarPlan(semana){')) + ';' +
+    'return function(){ return generarPlan(true); };'
+  )(
+    { getElementById: (id) => campos[id] },
+    { userId: 7, nombre: 'Papá' }, { user: { id: 1 } }, DIAS, visto, contesta
+  );
+
+  return Promise.resolve(correr()).then(() => ({ ...visto, btn }));
+}
+
+const pruebas = [];
+const losDiasQueSePiden = (c) => ({
+  comidas: c.dias.map((d) => comida(d, 'Cena', 'cena de ' + d, 600))
+});
+
+console.log('\nLa semana se pide en dos viajes, no en uno');
+pruebas.push(
+  armar((c) => Promise.resolve(losDiasQueSePiden(c))).then((v) => {
+    ok(v.viajes.length === 2,
+       'dos viajes, no uno',
+       'los siete días de una sentada son 134 segundos, y al trabajador lo ' +
+       'matan a los\n         dos minutos y pico. Hizo ' + v.viajes.length);
+    ok(v.viajes[0].dias.length === 4 && v.viajes[1].dias.length === 3,
+       'cuatro días y tres',
+       JSON.stringify(v.viajes.map((x) => x.dias)));
+    ok(v.viajes[0].dias.concat(v.viajes[1].dias).join() === DIAS.join(),
+       'y entre los dos sale la semana entera, en orden');
+    ok(!v.viajes[0].ya && v.viajes[1].ya && v.viajes[1].ya.length === 4,
+       'y al segundo se le dice lo que puso el primero',
+       'sin eso, cada mitad es el plan más razonable por su cuenta y juntas ' +
+       'son\n         pollo a la plancha cuatro veces');
+    ok(v.comidas.length === 7,
+       'y acaban los siete días puestos',
+       JSON.stringify(v.comidas.map((x) => x.dia)));
+    ok(v.fallos.length === 0 && /Semana lista/.test(v.toasts.join()),
+       'y se avisa de que está');
+    ok(v.rotulos.join(' | ') === 'Armando… 1 de 2 | Armando… 2 de 2',
+       'y mientras tanto el botón dice por dónde va',
+       'son dos minutos mirando un botón: sin el 1 de 2 no se sabe si sigue ' +
+       'vivo. Salió: ' + v.rotulos.join(' | '));
+    ok(v.btn.disabled === false && v.btn.textContent === 'Armar la semana',
+       'y el botón vuelve a su sitio',
+       'salió: ' + v.btn.textContent);
+  })
+);
+
+console.log('\nY si el segundo viaje se cae, lo del primero se queda');
+pruebas.push(
+  armar((c, n) => n === 1
+    ? Promise.resolve(losDiasQueSePiden(c))
+    : Promise.reject(new Error('Failed to fetch'))).then((v) => {
+    ok(v.comidas.length === 4,
+       'los cuatro primeros días siguen en el editor',
+       'dos minutos de espera no se pueden perder enteros: ' +
+       JSON.stringify(v.comidas.map((x) => x.dia)));
+    ok(/vuelve a pulsar/.test(v.toasts.join()),
+       'y se le dice que vuelva a pulsar para el resto',
+       'salió: ' + v.toasts.join(' | '));
+    ok(!/Traducido: Traducido/.test(v.toasts.join()),
+       'sin traducir dos veces lo que ya estaba traducido',
+       'salió: ' + v.toasts.join(' | '));
+    ok(v.btn.disabled === false,
+       'y el botón se suelta aunque haya fallado',
+       'si no, se queda en «Armando la semana…» para siempre');
+  })
+);
+
+console.log('\nY el fallo queda apuntado');
+pruebas.push(
+  armar(() => Promise.reject(new Error('Failed to fetch'))).then((v) => {
+    ok(v.fallos.length === 1 && /^plan_semana/.test(v.fallos[0]),
+       'en `errores`, con su nombre',
+       'ESTE fallo pasó tres veces y no dejó UNA línea: hubo que ir a los ' +
+       'registros\n         de Supabase a buscarlo a mano. Salió: ' +
+       JSON.stringify(v.fallos));
+    ok(v.comidas.length === 0 && /Traducido/.test(v.toasts.join()),
+       'y al que mira le queda el aviso de siempre');
+  })
+);
+
+// ------------------------------------------------------------------
+console.log('\nY la función hace menos trabajo por viaje');
+{
+  const plan = FUN.slice(FUN.indexOf('const semana = cuerpo.semana === true'));
+  const trozo = plan.slice(0, plan.indexOf('const r = await flujo.finalMessage()'));
+
+  ok(/const pedidos = Array\.isArray\(cuerpo\.dias\)/.test(trozo),
+     'acepta qué días escribir');
+  ok(/\.filter\(\(d\) => \(DIAS as readonly string\[\]\)\.includes\(d\)\)/.test(trozo),
+     'y solo los siete de verdad',
+     'lo manda el cliente: sin filtrar, «dias: [\'<script>\']» entra en el ' +
+     'prompt');
+  ok(/const cuantos = dias\.length \|\| 7;/.test(trozo),
+     'y sin `dias` sigue siendo la semana entera',
+     'una app sin actualizar tiene que seguir funcionando igual, no peor');
+  ok(/max_tokens: semana \? Math\.min\(24000, cuantos \* 3500\) : 8000/.test(trozo),
+     'el tope de tokens va con los días que lleve',
+     'pedir 24.000 para tres días es pagar el tiempo de un tope que no se ' +
+     'usa');
+  ok(/effort: semana && cuantos > 4 \? 'high' : 'medium'/.test(trozo),
+     'y el esfuerzo alto se guarda para cuando son más de cuatro',
+     'es lo que convierte un minuto en dos y medio, que es justo lo que mata ' +
+     'al trabajador');
+  ok(/El resto de su semana YA ESTÁ ESCRITO/.test(trozo),
+     'y se le dice lo que ya hay para que no lo repita');
+  ok(/Esos días y ninguno más/.test(trozo),
+     'y que escriba esos días y ninguno más');
+}
+
+// ------------------------------------------------------------------
+console.log('\nY la salud no se cuela dos veces');
+{
+  // Estaba puesta dos veces en la rama de copiar y ninguna en la otra.
+  const n = (FUN.match(/^\s*suSalud \+$/gm) || []).length;
+  ok(n === 2,
+     'una vez en cada rama del prompt del plan',
+     'salieron ' + n + ': copiar un plan y armarlo son dos textos distintos ' +
+     'y las dos\n         necesitan saber lo que tiene');
+}
+
+// ------------------------------------------------------------------
+console.log('\nY el editor abre en el día de hoy');
+{
+  const p = sinC(fn('function pintarEditorComidas(){'));
+  ok(/if\(!planDia\) planDia = diaDeHoy\(\);/.test(p),
+     'no en lunes',
+     'un miércoles, abrir en lunes son dos toques para llegar a lo que se ' +
+     'viene a ver;\n         y corrigiendo la comida de hoy, se lee el lunes ' +
+     'y se da por bueno');
+
+  // Y que `diaDeHoy` siga diciendo lo que esta pantalla espera.
+  const hoy = new Function(sinC(fn('function diaDeHoy(){')) + '; return diaDeHoy;')();
+  ok(DIAS.indexOf(hoy()) >= 0,
+     'y lo que devuelve es uno de los siete que pinta el editor',
+     'salió: ' + hoy());
+}
+
+await Promise.all(pruebas);
+
+console.log('\n' + pasan + ' bien, ' + fallan + ' mal\n');
+process.exit(fallan ? 1 : 0);

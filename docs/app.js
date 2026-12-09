@@ -12640,7 +12640,15 @@
 
   function pintarEditorComidas(){
     var cont = document.getElementById('peComidas');
-    if(!planDia) planDia = DIAS_SEMANA[0];
+    // EN EL DÍA DE HOY, no en lunes.
+    //
+    //  Abría siempre en lunes, y un miércoles eso son dos toques para
+    //  llegar a lo que se viene a mirar. Peor cuando se está corrigiendo
+    //  la comida de hoy: se lee el lunes, se da por bueno, y lo de hoy
+    //  sigue como estaba.
+    //
+    //  `diaDeHoy()` ya existe y lo usa el Diario; aquí faltaba.
+    if(!planDia) planDia = diaDeHoy();
 
     var tabs = '<div class="plan-dias">' + DIAS_SEMANA.map(function(d){
       var lleno = planComidas.some(function(c){ return c.dia === d && c.texto; });
@@ -13078,6 +13086,91 @@
   // ---- Que el asistente arme el plan ----
   // Necesita las calorías de esa persona; sin ellas el plan no cuadraría
   // con nada. Salen de sus macros, que es lo que la app ya calcula.
+  // ---- LO QUE LLEGA, PUESTO EN EL EDITOR ----
+  //
+  //  Vivía dentro del `then` de `generarPlan`, y desde que la semana se
+  //  pide en dos viajes hay que hacer esto DOS VECES. Devuelve lo que
+  //  escribió, que es lo que el segundo viaje necesita saber para no
+  //  repetir platos.
+  //
+  //  `dias` es qué días trae esta respuesta: nulo para un día suelto —ahí
+  //  manda `planDia`— o para una semana entera de un solo viaje.
+  function volcarPlan(r, quien, semana, dias){
+    // ¿SIGUE SIENDO SU EDITOR? Si entre tanto se abrio el plan de otra
+    // persona, escribir aqui volcaria el plan de una en la ficha de la
+    // otra — y `peGuardar` guarda con el `planEditando` DE AHORA, asi que
+    // se guardaria de verdad, diciendo «Plan guardado».
+    if(!planEditando || planEditando.userId !== quien) return [];
+
+    // Se vuelca en los campos, no se guarda: quien firma el plan es
+    // el entrenador, y tiene que poder corregirlo antes.
+    // EL NOMBRE Y LA NOTA, SOLO SI ARMÓ LA SEMANA O SI ESTABAN VACÍOS.
+    //  Rearmar el jueves no es motivo para renombrarle el plan ni para
+    //  pisar la nota que escribió el entrenador a mano.
+    var campoN = document.getElementById('peNombre');
+    var campoNota = document.getElementById('peNota');
+    if(r.nombre && (semana || !campoN.value.trim()))   campoN.value = r.nombre;
+    if(r.nota   && (semana || !campoNota.value.trim())) campoNota.value = r.nota;
+
+    // LAS CUENTAS SE SEPARAN DE LAS COMIDAS, y no es un capricho de
+    // orden: `planComidas` es lo que se guarda en su plan tal cual, y
+    // ahí dentro `kcal` acabaría en la base, viajando con un texto que
+    // tú puedes reescribir cinco segundos después. Se queda en memoria
+    // y solo para esta revisión.
+    var crudas = (r.comidas || []).slice();
+
+    // «ARMAR UN DÍA» ESCRIBE EN EL DÍA QUE ESTÁS MIRANDO, y no se lleva
+    // el resto de la semana por delante.
+    //
+    //  Hacía las dos cosas mal a la vez: la respuesta de un día viene
+    //  SIN `dia`, y `ponerDiaALosViejos()` manda al lunes todo lo que no
+    //  lo trae. Así que estando en el jueves, el plan salía escrito en
+    //  el lunes —encima de lo que hubiera— y el jueves se quedaba vacío.
+    //
+    // El día se pone ANTES de juntar: si no, dos comidas sin día y
+    // una del lunes con el mismo momento no coincidirían aquí y sí
+    // después, cuando el respaldo las manda a todas al lunes.
+    var juntadas = juntarPorMomento(crudas.map(function(c){
+      return { dia: (semana ? c.dia : planDia) || DIAS_SEMANA[0],
+               momento: c.momento, texto: c.texto, kcal: c.kcal };
+    }));
+    // Y LA CUENTA NO VIAJA CON LA COMIDA. `planComidas` se manda tal
+    // cual a la base; con el `kcal` dentro, el número sobreviviría a
+    // reescribir el texto, que es justo lo que el editor borra en
+    // cuanto alguien teclea. Las calorías van por su tabla aparte.
+    var nuevas = juntadas.map(function(c){
+      return { dia: c.dia, momento: c.momento, texto: c.texto };
+    });
+
+    // QUÉ SE SUSTITUYE. Un día suelto, ese día. Unos días pedidos, esos
+    // —y NO los que el modelo haya escrito de más, que por eso se filtra
+    // por lo pedido y no por lo que vino—. Y una semana entera de un solo
+    // viaje, todo, que es lo que se pidió.
+    var fuera = dias && dias.length ? dias : (semana ? null : [planDia]);
+    if(fuera){
+      nuevas = nuevas.filter(function(c){ return fuera.indexOf(c.dia) >= 0; });
+      planComidas = planComidas.filter(function(c){ return fuera.indexOf(c.dia) < 0; })
+                               .concat(nuevas);
+      Object.keys(planKcal).forEach(function(k){
+        if(fuera.indexOf(k.split('|')[0]) >= 0) delete planKcal[k];
+      });
+    } else {
+      planComidas = nuevas;
+      planKcal = {};
+    }
+
+    // De `juntadas` y no de `crudas[i]`: al juntar los momentos
+    // repetidos las dos listas dejan de ir en paralelo, y emparejar
+    // por posición pondría las calorías de una comida en otra.
+    juntadas.forEach(function(c){
+      if(c.kcal == null) return;
+      if(fuera && fuera.indexOf(c.dia) < 0) return;
+      planKcal[clavePlan(c.dia, c.momento)] = Number(c.kcal) || 0;
+    });
+    pintarEditorComidas();
+    return nuevas;
+  }
+
   function generarPlan(semana){
     if(!planEditando || !sesion) return;
 
@@ -13095,7 +13188,9 @@
     btn.disabled = true;
     btn.textContent = semana ? 'Armando la semana…' : 'Pensando…';
 
-    sbFetch('/rest/v1/profiles?select=goal_protein_g,goal_carbs_g,goal_fat_g' +
+    // Se DEVUELVE la cadena: quien llame puede esperarla —y las pruebas,
+    // que si no miran el resultado antes de que exista.
+    return sbFetch('/rest/v1/profiles?select=goal_protein_g,goal_carbs_g,goal_fat_g' +
             '&id=eq.' + quien + '&limit=1')
       .then(function(ps){
         var p = (ps || [])[0];
@@ -13103,7 +13198,7 @@
           throw new Error('Esa persona todavía no tiene sus macros calculados.');
         }
         var cal = Math.round(p.goal_protein_g*4 + p.goal_carbs_g*4 + p.goal_fat_g*9);
-        return iaLlamar({
+        var base = {
           accion: 'plan',
           semana: semana,
           // DE QUIEN es el plan. Sin esto, el servidor miraria las llaves de
@@ -13120,86 +13215,72 @@
           carbos: p.goal_carbs_g,
           grasas: p.goal_fat_g,
           gustos: document.getElementById('peNota').value.trim()
+        };
+
+        if(!semana) return iaLlamar(base).then(function(r){ volcarPlan(r, quien, semana, null); });
+
+        // ---- LA SEMANA, EN DOS VIAJES ----
+        //
+        //  Pedir los siete días de una sentada tardaba más de dos minutos,
+        //  y Supabase mata la función a los dos y pico: en sus registros
+        //  del 9 de diciembre hay tres seguidos con
+        //  `WORKER_RESOURCE_LIMIT` y 134 segundos. Lo que llegaba al
+        //  teléfono era un 546 y un «error» sin nada que leer.
+        //
+        //  Cuatro días y tres. Cada viaje tarda menos de un minuto, que es
+        //  margen de sobra; y si el segundo se cae —o se va la señal, o se
+        //  sale de la app— los cuatro primeros YA ESTÁN en el editor. Antes
+        //  dos minutos de espera se perdían enteros.
+        //
+        //  Y se le manda lo que ya puso: sin eso, cada mitad es el plan más
+        //  razonable por su cuenta y juntas son pollo a la plancha cuatro
+        //  veces.
+        var trozos = [DIAS_SEMANA.slice(0, 4), DIAS_SEMANA.slice(4)];
+        var hechas = [], paso = 0;
+
+        var siguiente = function(){
+          if(paso >= trozos.length) return Promise.resolve();
+          var dias = trozos[paso++];
+          btn.textContent = 'Armando… ' + paso + ' de ' + trozos.length;
+          return iaLlamar(Object.assign({}, base, {
+            dias: dias,
+            ya: hechas.length ? hechas : undefined
+          })).then(function(r){
+            hechas = hechas.concat(volcarPlan(r, quien, semana, dias));
+            return siguiente();
+          });
+        };
+
+        // LO QUE YA ESTÁ PUESTO NO SE TIRA. Media semana escrita vale mucho
+        // más que un editor vacío y un «error»: se dice qué días faltan y se
+        // vuelve a pulsar, que ya solo pide esos.
+        //
+        // AQUÍ FUERA Y NO DENTRO DE `siguiente`: como se llama a sí misma,
+        // un fallo del segundo viaje pasaba por el `catch` del segundo Y por
+        // el del primero, y la frase salía dos veces pegada, traducida sobre
+        // sí misma. Lo vio la prueba, no el ojo.
+        return siguiente()['catch'](function(e){
+          if(hechas.length){
+            e.message = traducirError(e.message) + ' Lo que ya salió se ' +
+                        'quedó puesto: vuelve a pulsar para el resto.';
+            // Ya está dicho en español. Volver a traducirlo abajo no
+            // encontraría nada conocido y dejaría la frase a medias.
+            e.yaDicho = true;
+          }
+          throw e;
         });
       })
-      .then(function(r){
-        // Y AL LLEGAR, ¿SIGUE SIENDO SU EDITOR? Si entre tanto se abrio el
-        // plan de otra persona, escribir aqui volcaria el plan de una en la
-        // ficha de la otra — y `peGuardar` guarda con el `planEditando` DE
-        // AHORA, asi que se guardaria de verdad, diciendo «Plan guardado».
-        //
-        // Es la misma guarda que ya hace `abrirEditorPlan()` al volver de
-        // pedir el plan guardado; aqui faltaba.
-        if(!planEditando || planEditando.userId !== quien) return;
-
-        // Se vuelca en los campos, no se guarda: quien firma el plan es
-        // el entrenador, y tiene que poder corregirlo antes.
-        // EL NOMBRE Y LA NOTA, SOLO SI ARMÓ LA SEMANA O SI ESTABAN VACÍOS.
-        //  Rearmar el jueves no es motivo para renombrarle el plan ni para
-        //  pisar la nota que escribió el entrenador a mano.
-        var campoN = document.getElementById('peNombre');
-        var campoNota = document.getElementById('peNota');
-        if(r.nombre && (semana || !campoN.value.trim()))   campoN.value = r.nombre;
-        if(r.nota   && (semana || !campoNota.value.trim())) campoNota.value = r.nota;
-
-        // LAS CUENTAS SE SEPARAN DE LAS COMIDAS, y no es un capricho de
-        // orden: `planComidas` es lo que se guarda en su plan tal cual, y
-        // ahí dentro `kcal` acabaría en la base, viajando con un texto que
-        // tú puedes reescribir cinco segundos después. Se queda en memoria
-        // y solo para esta revisión.
-        var crudas = (r.comidas || []).slice();
-
-        // «ARMAR UN DÍA» ESCRIBE EN EL DÍA QUE ESTÁS MIRANDO, y no se lleva
-        // el resto de la semana por delante.
-        //
-        //  Hacía las dos cosas mal a la vez: la respuesta de un día viene
-        //  SIN `dia`, y `ponerDiaALosViejos()` manda al lunes todo lo que no
-        //  lo trae. Así que estando en el jueves, el plan salía escrito en
-        //  el lunes —encima de lo que hubiera— y el jueves se quedaba vacío.
-        //  Y como `planComidas` se sustituía entera, los otros seis días
-        //  desaparecían sin aviso.
-        //
-        //  La semana sí sustituye todo: eso es lo que se le pidió.
-        // El día se pone ANTES de juntar: si no, dos comidas sin día y
-        // una del lunes con el mismo momento no coincidirían aquí y sí
-        // después, cuando el respaldo las manda a todas al lunes.
-        var juntadas = juntarPorMomento(crudas.map(function(c){
-          return { dia: (semana ? c.dia : planDia) || DIAS_SEMANA[0],
-                   momento: c.momento, texto: c.texto, kcal: c.kcal };
-        }));
-        // Y LA CUENTA NO VIAJA CON LA COMIDA. `planComidas` se manda tal
-        // cual a la base; con el `kcal` dentro, el número sobreviviría a
-        // reescribir el texto, que es justo lo que el editor borra en
-        // cuanto alguien teclea. Las calorías van por su tabla aparte.
-        var nuevas = juntadas.map(function(c){
-          return { dia: c.dia, momento: c.momento, texto: c.texto };
-        });
-
-        if(semana){
-          planComidas = nuevas;
-          planKcal = {};
-        } else {
-          // Fuera lo que hubiera ESE día, y lo de los demás se queda.
-          planComidas = planComidas.filter(function(c){ return c.dia !== planDia; })
-                                   .concat(nuevas);
-          Object.keys(planKcal).forEach(function(k){
-            if(k.indexOf(planDia + '|') === 0) delete planKcal[k];
-          });
-        }
-
-        // De `juntadas` y no de `crudas[i]`: al juntar los momentos
-        // repetidos las dos listas dejan de ir en paralelo, y emparejar
-        // por posición pondría las calorías de una comida en otra.
-        juntadas.forEach(function(c){
-          if(c.kcal != null) planKcal[clavePlan(c.dia, c.momento)] = Number(c.kcal) || 0;
-        });
-        pintarEditorComidas();
+      .then(function(){
         toast('toastPlan', semana
           ? 'Semana lista — revísala día por día y guarda'
           : 'Listo — revísalo y guarda');
       })
       ['catch'](function(e){
-        toast('toastPlan', traducirError(e.message));
+        toast('toastPlan', e.yaDicho ? e.message : traducirError(e.message));
+        // Y QUE QUEDE APUNTADO. Esto no estaba, y por eso el fallo que se
+        // repitió tres veces seguidas no dejó UNA sola línea en `errores`:
+        // hubo que ir a los registros de Supabase a buscarlo a mano.
+        apuntarFallo(semana ? 'plan_semana' : 'plan_dia', e);
       })
       .then(function(){
         btn.disabled = false;
