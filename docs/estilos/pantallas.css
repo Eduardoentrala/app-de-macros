@@ -996,12 +996,22 @@
 
 /* El numero, grande y centrado: es la cifra que se esta decidiendo. Las
    flechitas del input number sobran -para eso estan los botones- y en
-   iPhone no salen nunca. */
+   iPhone no salen nunca.
+
+   Y SE VE QUE ES UN CAMPO. Pintado igual que las tarjetas de arriba se
+   leia como una cifra mas, asi que nadie lo tocaba: se ajustaba de cien
+   en cien porque parecia lo unico que habia. El borde no decora, dice
+   que ahi se escribe. */
 .cal-mando input{
-  flex:1;min-width:0;height:52px;border:none;border-radius:14px;
+  flex:1;min-width:0;height:52px;border:1.5px solid var(--line);
+  border-radius:14px;
   background:var(--card-bg);box-shadow:var(--shadow);color:var(--ink);
-  text-align:center;font:800 22px/52px sans-serif;-moz-appearance:textfield;
+  text-align:center;font:800 22px/49px sans-serif;-moz-appearance:textfield;
 }
+.cal-mando input:focus{
+  outline:none;border-color:var(--green);
+}
+.cal-teclea{text-align:center;color:var(--ink-faint);}
 .cal-mando input::-webkit-outer-spin-button,
 .cal-mando input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
 
