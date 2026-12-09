@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '1a2902e306';
+    var SELLO = 'e4c236d3cb';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1344,6 +1344,17 @@
           <p class="calc-note cal-teclea" style="padding:6px 20px 0;">
             T&oacute;calo para escribir el n&uacute;mero que quieras.
           </p>
+
+          <!-- O QUE LAS CALCULE CON SUS DATOS.
+               Mifflin-St Jeor por su factor de actividad, su objetivo y los
+               topes de sus enfermedades: la misma cuenta del alta, corrida
+               para otra persona. No la decide la IA, y es a prop&oacute;sito.
+
+               Rellena los TRES GRAMOS y el porqu&eacute;, y ah&iacute; se queda: el
+               bot&oacute;n grande sigue siendo de quien lleva a esa persona. -->
+          <button class="btn-ghost-text cal-cuenta" id="acCuenta">
+            O calc&uacute;laselas con sus datos
+          </button>
 
           <!-- LOS TRES GRAMOS, A MANO.
                Arriba se mueve UN n&uacute;mero y la base reparte: la prote&iacute;na se
@@ -2778,7 +2789,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '1a2902e306';
+    var SELLO = 'e4c236d3cb';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

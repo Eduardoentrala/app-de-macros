@@ -1418,3 +1418,8 @@
   display:block;margin-top:4px;font-style:normal;font-weight:600;
   color:var(--amber);
 }
+
+/* «O calcúlaselas con sus datos»: un botón de texto, no uno grande.
+   Lo grande es guardar; esto solo propone, y ponerlo al mismo peso
+   invitaría a pulsarlo creyendo que ya lo dejó puesto. */
+.cal-cuenta{ display:block;width:100%;padding:10px 20px 0;text-align:center; }

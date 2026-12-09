@@ -147,8 +147,27 @@ console.log('\nY el campo que se actualiza es el que usa la fórmula');
   ok(/de \? Number\(de\.peso\) \|\| 0 :/.test(g),
      'y con otra persona delante, el suyo',
      'sin eso, medir el gasto de un cliente usaría MI peso como tope de cordura');
-  const m = sacar('function calcularMacros(){');
-  ok(/Math\.round\(peso \* 2\)/.test(m), 'y la proteína es dos gramos por kilo de ese peso');
+  // LA PROTEÍNA, EJECUTADA. Antes esto miraba que dentro de
+  // `calcularMacros` estuviera escrito `Math.round(peso * 2)`, y se cayó el
+  // día que esa cuenta salió a `macrosPara` para que el panel pudiera
+  // correrla con los datos de un cliente — sin que cambiara ni un número.
+  // Lo que importa no es dónde está escrita: es que los dos gramos salgan
+  // del peso que entra.
+  const macros = new Function(
+    'AJUSTE', 'KCAL_POR_KG', 'ajustarPorSalud',
+    sacar('function macrosPara(base, objetivo, conds){') + '; return macrosPara;'
+  )({ bajar: 0.80, mantener: 1, subir: 1.15 }, 7700,
+    (base) => ({ cal: base.cal, P: base.P, C: base.C, G: base.G }));
+
+  const conEsePeso = (kg) => macros({ tmb: 1700, gasto: 2400, peso: kg },
+                                    'mantener', []);
+  ok(conEsePeso(80).P === 160 && conEsePeso(84).P === 168,
+     'y la proteína es dos gramos por kilo de ese peso',
+     'cuatro kilos de más en el perfil son ocho gramos de proteína al día: ' +
+     'salió ' + conEsePeso(80).P + ' y ' + conEsePeso(84).P);
+  ok(conEsePeso(80).cal >= 1700,
+     'y las calorías nunca bajan de su basal',
+     'por debajo del basal ya no se pierde grasa, se pierde músculo');
 }
 
 console.log('\nY se pone al día cuando los pesajes ya son los de verdad');
