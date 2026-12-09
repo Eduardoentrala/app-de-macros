@@ -18520,6 +18520,29 @@
     // avisa si se separan.
     return {
       dias_apuntados: enRango(d && d.dias_apuntados, 0, 7),
+      // CUÁNTAS VECES SE PESÓ, que se calculaba y se tiraba.
+      //
+      //  `datosDeLaSemana()` lo cuenta bien, pero lo que se guarda no es
+      //  ese objeto: pasa por aquí, y aquí hay una lista cerrada de
+      //  campos. `dias_con_peso` no estaba en ella, así que llegaba hasta
+      //  el modelo —que recibe `datos` entero— y se perdía justo al
+      //  escribir la fila. 27 de 27 filas de la base en NULL, la columna
+      //  vacía desde que existe.
+      //
+      //  Lo que se cae con ella es la mitad de `semanasQueCuentan`: la
+      //  regla de «dos pesajes o esta semana no mide» se salta cuando el
+      //  dato es null, y el dato era null SIEMPRE. O sea que una semana
+      //  con cinco días apuntados y UN pesaje entraba entera en la recta
+      //  que decide las calorías, y un peso suelto —que el agua de un día
+      //  mueve un kilo— pesaba lo mismo que una media de siete.
+      //
+      //  Y no se arregla solo con el tiempo, como decía el comentario de
+      //  `semanasQueCuentan`: no era que faltara la columna, es que nadie
+      //  la escribía.
+      //
+      //  Cero es un dato —«no se pesó ni una vez»— así que va por
+      //  `enRango` y no por `oCero`, igual que `dias_apuntados`.
+      dias_con_peso: enRango(d && d.dias_con_peso, 0, 7),
       media_cal: enRango(oCero(d && d.media_cal), 0, 20000),
       media_p:   enRango(oCero(d && d.media_p),    0, 1000),
       media_c:   enRango(oCero(d && d.media_c),    0, 2000),
