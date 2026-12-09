@@ -12495,6 +12495,13 @@
       return;
     }
     var origen = planEditando.nombre;
+    // Y LA NOTA VIAJA CON LAS COMIDAS. Es donde está escrito lo que no
+    // cabe en un menú —«sencillo, que no cocina», «sin pescado»— y
+    // copiar se la dejaba atrás: el plan de origen salía sencillo y la
+    // copia salía elaborada, con las mismas comidas de partida.
+    //
+    // Se lee AQUÍ, antes de `prepararEditorPlan`, que vacía el campo.
+    var notaOrigen = (document.getElementById('peNota') || {}).value || '';
     var btn = document.getElementById('peCopiar');
     var antes = btn ? btn.textContent : '';
     if(btn){ btn.disabled = true; btn.textContent = 'Copiando…'; }
@@ -12511,6 +12518,7 @@
         nombre: destino.nombre,
         calorias: Math.round(metas.P * 4 + metas.C * 4 + metas.G * 9),
         proteina: metas.P, carbos: metas.C, grasas: metas.G,
+        gustos: notaOrigen.trim(),
         copiar: comidas
       }).then(function(r){
         var crudas = (r && r.comidas) || [];
