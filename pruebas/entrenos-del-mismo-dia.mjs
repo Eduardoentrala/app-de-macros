@@ -60,9 +60,13 @@ function correr(filas, reg = { dias: 4 }) {
   // hace falta; aquí estorba y esconde.
   const src = sacar('function datosDeEntreno(){')
     .replace(/\['catch'\]\(function\(\)\{ return null; \}\)/, '');
+  // `MI_PERFIL` también: los días planeados salen del perfil desde que se
+  // vio que `reg` arranca en `dias:3` y mandaba un tres que nadie escribió.
   const f = new Function('sbFetch', 'sesion', 'anclaSemana', 'isoDe', 'reg', 'Date', 'Object',
+    'MI_PERFIL',
     src + '; return datosDeEntreno();');
-  return f(sbFetch, { user: { id: 'u1' } }, ancla, isoDe, reg, Date, Object);
+  return f(sbFetch, { user: { id: 'u1' } }, ancla, isoDe, reg, Date, Object,
+           { dias_entreno: 4 });
 }
 
 const fila = (offset, vol) => ({

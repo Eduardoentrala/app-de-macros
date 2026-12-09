@@ -84,12 +84,15 @@ async function correr(filas) {
   const ancla = new Date(2026, 10, 9);          // lunes 9 de noviembre
   return new Function(
     'sesion', 'anclaSemana', 'isoDe', 'sbFetch', 'reg', 'PESOS', 'CINTURAS',
+    // Los días planeados salen del PERFIL desde que se vio que `reg` arranca
+    // en `dias:3` y mandaba un tres que nadie había escrito.
+    'MI_PERFIL',
     cuerpo + '; return datosDeEntreno();'
   )(
     { user: { id: 'yo' } }, ancla,
     (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10),
     () => Promise.resolve(filas),
-    { dias: 4 }, {}, {}
+    { dias: 4 }, {}, {}, { dias_entreno: 4 }
   );
 }
 

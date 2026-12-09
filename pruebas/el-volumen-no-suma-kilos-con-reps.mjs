@@ -82,11 +82,14 @@ async function correr(filas) {
   const cuerpo = sinC(fn('function datosDeEntreno('));
   return new Function(
     'sesion', 'anclaSemana', 'isoDe', 'sbFetch', 'reg', 'PESOS', 'CINTURAS',
+    // Los dias planeados salen del PERFIL desde que se vio que `reg` arranca
+    // en `dias:3` y mandaba un tres que nadie habia escrito.
+    'MI_PERFIL',
     cuerpo + '; return datosDeEntreno();'
   )(
     { user: { id: 'yo' } }, new Date(2026, 10, 9),
     (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10),
-    () => Promise.resolve(filas), { dias: 4 }, {}, {}
+    () => Promise.resolve(filas), { dias: 4 }, {}, {}, { dias_entreno: 4 }
   );
 }
 

@@ -69,7 +69,11 @@ const hacer = (extra = {}) => new Function(
            'armarSemana, tarjetaDeSemana, rangoEnPalabras, rangoCorto, semanaQueJuzga };')(
   MESES_LARGO,
   extra.reg || { dias: 7 },
-  extra.perfil !== undefined ? extra.perfil : { full_name: 'Eduardo Entrala', cardio_goal_min: 120 },
+  // `dias_entreno` EN EL PERFIL, que es de donde salen desde que se vio que
+  // `reg` arranca en `dias:3` y daba un tres que nadie había escrito. Esta
+  // prueba ya decía «salen del perfil» mientras alimentaba `reg`.
+  extra.perfil !== undefined ? extra.perfil
+    : { full_name: 'Eduardo Entrala', cardio_goal_min: 120, dias_entreno: 7 },
   { getElementById: () => null },
   extra.PESOS || {},
   extra.CINTURAS || [],
