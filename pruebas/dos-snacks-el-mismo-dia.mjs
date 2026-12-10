@@ -167,12 +167,22 @@ console.log('\nY el armado entero, con lo que de verdad devuelve el modelo');
   const bloque = i < 0 ? '' : LIMPIO.slice(i, f);
   ok(bloque.length > 200, 'se encuentra el armado', bloque.length + ' caracteres');
 
+  // `diaCanonico` va de verdad, sacada de app.js: es quien traduce el
+  // «lunes» del modelo al «Lunes» de la app antes de juntar nada, y un
+  // doble aquí haría que esta prueba midiera otra cosa.
+  const desdeCanon = LIMPIO.slice(LIMPIO.indexOf('function diaCanonico('));
+  const canon = desdeCanon.slice(0, desdeCanon.indexOf('\n  }') + 4);
+
   const armar = (comidas, semana) => new Function(
     'r', 'planDia', 'DIAS_SEMANA', 'clavePlan', 'semana', 'juntarPorMomento',
-    'var planComidas = [], planKcal = {};\n' + bloque +
+    // `dias` es nuevo: desde que la semana se arma en dos viajes, el
+    // volcado solo reemplaza los días que vinieron en ESE viaje. Nulo es
+    // «vinieron todos», que es como se comportaba antes de partirla.
+    'dias',
+    canon + ';\nvar planComidas = [], planKcal = {};\n' + bloque +
     '; return { comidas: planComidas, kcal: planKcal };'
   )({ comidas }, 'Lunes', ['Lunes', 'Martes'],
-    (d, m) => (d || '') + '|' + m, semana, juntar);
+    (d, m) => (d || '') + '|' + m, semana, juntar, null);
 
   // DOS SNACKS, el caso de verdad.
   const a = armar([

@@ -81,6 +81,12 @@ function preparar(ctx, { tardaLaIA = 0 } = {}) {
     'var planKcal = {};\n' +
     "var DIAS_SEMANA = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];\n" +
     'function clavePlan(d, m){ return d + "|" + m; }\n' +
+    // LAS DOS, y no solo `generarPlan`: desde que la semana se arma en
+    // dos viajes, el volcado al editor vive aparte en `volcarPlan` y se
+    // llama una vez por viaje. Sacando solo la primera, la prueba
+    // ejercitaba una llamada a una función que no existe.
+    sacar('function diaCanonico(') + '\n' +
+    sacar('function volcarPlan(') + '\n' +
     sacar('function generarPlan(semana){') + '\n' +
     'return {\n' +
     '  generar: function(s){ return generarPlan(s); },\n' +
@@ -113,13 +119,15 @@ function preparar(ctx, { tardaLaIA = 0 } = {}) {
 
   return new Function('__editando', '__comidas', '__dia', 'document', 'sesion',
     'sbFetch', 'iaLlamar', 'toast', 'traducirError', 'ponerDiaALosViejos',
-    'pintarEditorComidas', 'juntarPorMomento', 'clavePlan', fuente)(
+    'pintarEditorComidas', 'juntarPorMomento', 'clavePlan',
+    // Nuevo: el plan que se cae deja rastro en vez de perderse.
+    'apuntarFallo', fuente)(
       { userId: 'ana', nombre: 'Ana', plan: null },
       (ctx.comidasYa || []).slice(), ctx.dia || 'Lunes',
       ctx.document, ctx.sesion,
       sbFetch, iaLlamar, ctx.toast, ctx.traducirError,
       ctx.ponerDiaALosViejos, ctx.pintarEditorComidas,
-      ayudas.juntarPorMomento, ayudas.clavePlan);
+      ayudas.juntarPorMomento, ayudas.clavePlan, () => {});
 }
 
 const esperar = (ms = 40) => new Promise((r) => setTimeout(r, ms));
@@ -193,8 +201,13 @@ console.log('\nY armar la semana sí sustituye los siete días');
   const c = api.verComidas();
   ok(!c.some((x) => x.texto === 'lo del lunes'),
      'lo de antes se va', 'es lo que se le pidió: ' + JSON.stringify(c));
-  ok(c.length === 1 && c[0].dia === 'lunes',
-     'y queda lo que armó, con el día que ella misma puso',
+  // EL DÍA, EN LA FORMA DE LA APP Y NO EN LA DEL MODELO. Aquí se esperaba
+  // el «lunes» en minúscula tal cual venía, y eso ERA el fallo: el editor
+  // pregunta por «Lunes», así que esa comida no se veía en ninguna parte.
+  // Desde que la semana va en dos viajes era peor todavía: el filtro de
+  // días no la reconocía y la borraba. `diaCanonico` la traduce al entrar.
+  ok(c.length === 1 && c[0].dia === 'Lunes',
+     'y queda lo que armó, con el día escrito como lo escribe la app',
      JSON.stringify(c));
   ok(ctx.campos.peNombre.value === 'Plan de Ana',
      'y la semana sí renombra el plan', ctx.campos.peNombre.value);

@@ -61,6 +61,10 @@ function volcar(partida, r, dias, semana = true) {
     'function pintarEditorComidas(){ estado.pintado++; }' +
     'function clavePlan(d, m){ return d + "|" + m; }' +
     sinC(fn('function juntarPorMomento(')) + ';' +
+    // `diaCanonico` va de verdad: es quien traduce el «lunes» del modelo
+    // al «Lunes» de la app. Sin ella, el filtro de días no reconoce la
+    // comida como uno de los días pedidos y la borra.
+    sinC(fn('function diaCanonico(')) + ';' +
     sinC(fn('function volcarPlan(r, quien, semana, dias){')) + ';' +
     'return function(r, semana, dias){' +
     '  var salio = volcarPlan(r, 1, semana, dias);' +
@@ -185,6 +189,10 @@ function armar(contesta) {
     '  visto.rotulos.push(document.getElementById("peGenerarSemana").textContent);' +
     '  return contesta(c, visto.viajes.length); }' +
     sinC(fn('function juntarPorMomento(')) + ';' +
+    // `diaCanonico` va de verdad: es quien traduce el «lunes» del modelo
+    // al «Lunes» de la app. Sin ella, el filtro de días no reconoce la
+    // comida como uno de los días pedidos y la borra.
+    sinC(fn('function diaCanonico(')) + ';' +
     sinC(fn('function volcarPlan(r, quien, semana, dias){')) + ';' +
     sinC(fn('function generarPlan(semana){')) + ';' +
     'return function(){ return generarPlan(true); };'
@@ -384,6 +392,9 @@ function copiar(fuente, contesta) {
     '  visto.rotulos.push(document.getElementById("peCopiar").textContent);' +
     '  return contesta(c, visto.viajes.length); }' +
     sinC(fn('function juntarPorMomento(')) + ';' +
+    // Igual que el volcado: la copia traduce el día del modelo con
+    // `diaCanonico` antes de colocarlo.
+    sinC(fn('function diaCanonico(')) + ';' +
     sinC(fn('function copiarPlanA(destino){')) + ';' +
     'return function(){ return copiarPlanA({ id: 9, nombre: "Mamá" }); };'
   )(
@@ -477,6 +488,52 @@ pruebas.push(
     ok(v.btn.disabled === false, 'y el botón se suelta');
   })
 );
+
+// ------------------------------------------------------------------
+console.log('\nY el día lo escribe la app, no el modelo');
+{
+  // EL MODELO NO ESCRIBE LOS DÍAS SIEMPRE IGUAL. Devuelve «lunes» en
+  // minúscula, «Miercoles» sin acento o «MARTES» entero en mayúsculas,
+  // según el día y según lo larga que sea la petición.
+  //
+  // Daba igual mientras el día era decoración. Dejó de darlo cuando se
+  // volvió una LLAVE: con ella se compara contra los días pedidos, con
+  // ella se arma `planKcal` y por ella busca el editor qué pintar.
+  //
+  // Lo que pasaba antes de `diaCanonico`, por orden de gravedad:
+  //   - armando un día suelto, la comida se guardaba bajo «lunes» y el
+  //     editor, que pregunta por «Lunes», no la enseñaba NUNCA;
+  //   - armando la semana en dos viajes, el filtro de «solo estos días»
+  //     no la reconocía y la BORRABA. Consulta pagada, comida escrita,
+  //     y desaparece sin un aviso.
+  const t = volcar([], {
+    comidas: [comida('lunes', 'Desayuno', 'avena', 400),
+              comida('MARTES', 'Comida', 'pollo', 600),
+              comida('Miercoles', 'Cena', 'pescado', 500)]
+  }, ['Lunes', 'Martes', 'Miércoles', 'Jueves']);
+
+  ok(t.comidas.length === 3,
+     'las tres sobreviven aunque el modelo escriba el día a su manera',
+     JSON.stringify(t.comidas));
+  ok(t.comidas.every((c) => DIAS.indexOf(c.dia) >= 0),
+     'y quedan con el día escrito como lo escribe la app',
+     JSON.stringify(t.comidas.map((c) => c.dia)));
+  ok(t.kcal['Miércoles|Cena'] === 500,
+     'la cuenta también entra con el acento puesto',
+     'sin esto, el editor pinta el miércoles sin calorías: ' +
+     JSON.stringify(Object.keys(t.kcal)));
+
+  // Y LO QUE NO ES UN DÍA NO SE TIRA: cae en un día DE ESTE VIAJE, no en
+  // el lunes de siempre. Un lunes forzado mientras se arma el trozo de
+  // viernes a domingo lo borraría el filtro acto seguido.
+  const u = volcar([], {
+    comidas: [comida(null, 'Cena', 'lo que sea', 300),
+              comida('martes', 'Comida', 'no es de este viaje', 400)]
+  }, ['Viernes', 'Sábado', 'Domingo']);
+  ok(u.comidas.some((c) => c.texto === 'lo que sea' && c.dia === 'Viernes'),
+     'una comida sin día cae en el primer día del viaje, no en lunes',
+     JSON.stringify(u.comidas));
+}
 
 await Promise.all(pruebas);
 

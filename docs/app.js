@@ -12904,6 +12904,18 @@
       }
       var metas = { P: Number(m.meta_p), C: Number(m.meta_c), G: Number(m.meta_g) };
       var paso = 0, puestas = 0;
+      // LOS HUECOS QUE YA LLENÓ UN VIAJE ANTERIOR.
+      //
+      //  Partir la copia en dos abre una puerta que no existía: si el
+      //  segundo viaje devuelve una comida del lunes —que ya trajo el
+      //  primero— se apilarían dos desayunos del lunes en el plan.
+      //
+      //  Se llevaba filtrando por los días PEDIDOS, y eso tiraba algo que
+      //  no sobra: lo que el modelo colocó en otro día. La copia va por el
+      //  camino de semana completa, donde el modelo reparte como quiere, y
+      //  tirarlo dejaba el editor vacío con la copia pagada. Se guarda
+      //  todo lo que venga y solo se descarta el hueco repetido.
+      var yaPuesto = {};
 
       var siguiente = function(){
         if(paso >= trozos.length) return Promise.resolve();
@@ -12940,9 +12952,10 @@
           }
 
           var juntadas = juntarPorMomento(crudas.map(function(c){
-            return { dia: c.dia || dias[0], momento: c.momento,
+            return { dia: diaCanonico(c.dia) || dias[0], momento: c.momento,
                      texto: c.texto, kcal: c.kcal };
-          })).filter(function(c){ return dias.indexOf(c.dia) >= 0; });
+          })).filter(function(c){ return !yaPuesto[clavePlan(c.dia, c.momento)]; });
+          juntadas.forEach(function(c){ yaPuesto[clavePlan(c.dia, c.momento)] = true; });
 
           planComidas = planComidas.concat(juntadas.map(function(c){
             return { dia: c.dia, momento: c.momento, texto: c.texto };
@@ -13172,6 +13185,35 @@
   //
   //  `dias` es qué días trae esta respuesta: nulo para un día suelto —ahí
   //  manda `planDia`— o para una semana entera de un solo viaje.
+  // EL DÍA, ESCRITO COMO LO ESCRIBE LA APP.
+  //
+  //  El modelo devuelve «lunes» en minúscula, «Miercoles» sin acento o
+  //  «MARTES» según le da, y a partir de aquí el día deja de ser texto y
+  //  pasa a ser una LLAVE: con ella se compara contra los días que se
+  //  pidieron, con ella se arma `planKcal` y por ella busca el editor.
+  //
+  //  Antes, un día mal escrito solo se veía raro: la comida se guardaba
+  //  bajo «lunes» y el editor, que pregunta por «Lunes», no la enseñaba
+  //  nunca. Desde que la semana se arma en DOS VIAJES es peor: el filtro
+  //  de «solo estos días» no lo reconoce como uno de los pedidos y la
+  //  comida se BORRA. Se pagó la consulta, el modelo la escribió, y
+  //  desaparece sin decir nada.
+  //
+  //  Así que se traduce a la única forma que entiende el resto de la app.
+  //  Lo que no se reconoce devuelve nulo, y quien llama decide dónde cae.
+  function diaCanonico(d){
+    var sinTildes = function(x){
+      return String(x).trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    };
+    var limpio = sinTildes(d == null ? '' : d);
+    if(!limpio) return null;
+    for(var i = 0; i < DIAS_SEMANA.length; i++){
+      if(sinTildes(DIAS_SEMANA[i]) === limpio) return DIAS_SEMANA[i];
+    }
+    return null;
+  }
+
   function volcarPlan(r, quien, semana, dias){
     // ¿SIGUE SIENDO SU EDITOR? Si entre tanto se abrio el plan de otra
     // persona, escribir aqui volcaria el plan de una en la ficha de la
@@ -13207,8 +13249,12 @@
     // El día se pone ANTES de juntar: si no, dos comidas sin día y
     // una del lunes con el mismo momento no coincidirían aquí y sí
     // después, cuando el respaldo las manda a todas al lunes.
+    // Y EL RESPALDO ES UN DÍA DE ESTE VIAJE, no el lunes de siempre.
+    //  Una comida sin día que cayera en el lunes mientras se arma el
+    //  trozo de viernes a domingo la borraría el filtro de abajo.
+    var respaldo = (dias && dias.length) ? dias[0] : DIAS_SEMANA[0];
     var juntadas = juntarPorMomento(crudas.map(function(c){
-      return { dia: (semana ? c.dia : planDia) || DIAS_SEMANA[0],
+      return { dia: (semana ? diaCanonico(c.dia) : planDia) || respaldo,
                momento: c.momento, texto: c.texto, kcal: c.kcal };
     }));
     // Y LA CUENTA NO VIAJA CON LA COMIDA. `planComidas` se manda tal
