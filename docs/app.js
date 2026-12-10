@@ -12648,7 +12648,20 @@
     //  sigue como estaba.
     //
     //  `diaDeHoy()` ya existe y lo usa el Diario; aquí faltaba.
-    if(!planDia) planDia = diaDeHoy();
+    //
+    //  PERO SI HOY ESTÁ VACÍO, AL PRIMER DÍA QUE TENGA COMIDA. Un plan de
+    //  un solo día suele estar escrito en lunes; abriendo en miércoles se
+    //  veía un día en blanco y parecía que no había plan —pasó con el de
+    //  papá, que tenía el lunes puesto y nada más—. Es la misma regla que
+    //  ya usaba copiar un plan.
+    if(!planDia){
+      var hoyEs = diaDeHoy();
+      var conComida = function(d){
+        return planComidas.some(function(c){ return c.dia === d && c.texto; });
+      };
+      planDia = conComida(hoyEs) ? hoyEs
+              : (DIAS_SEMANA.filter(conComida)[0] || hoyEs);
+    }
 
     var tabs = '<div class="plan-dias">' + DIAS_SEMANA.map(function(d){
       var lleno = planComidas.some(function(c){ return c.dia === d && c.texto; });

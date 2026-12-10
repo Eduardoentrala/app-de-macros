@@ -307,23 +307,50 @@ console.log('\nY la salud no se cuela dos veces');
 }
 
 // ------------------------------------------------------------------
+// ------------------------------------------------------------------
+// Qué día abre el editor. Se ejecuta el trozo de `pintarEditorComidas` que
+// lo decide: lo demás necesita medio editor montado.
+// ------------------------------------------------------------------
+function diaQueAbre(comidas, hoy) {
+  const cuerpo = sinC(fn('function pintarEditorComidas(){'));
+  const trozo = cuerpo.slice(cuerpo.indexOf('if(!planDia)'), cuerpo.indexOf('var tabs'));
+  if (!/planDia/.test(trozo)) throw new Error('no encuentro quién elige el día');
+  return new Function('DIAS_SEMANA', 'planComidas', 'diaDeHoy',
+    'var planDia = null;' + trozo + 'return planDia;')(DIAS, comidas, () => hoy);
+}
+
 console.log('\nY el editor abre en el día de hoy');
 {
-  const p = sinC(fn('function pintarEditorComidas(){'));
-  ok(/if\(!planDia\) planDia = diaDeHoy\(\);/.test(p),
-     'no en lunes',
+  const semana = DIAS.map((d) => comida(d, 'Cena', 'cena de ' + d, 600));
+
+  ok(diaQueAbre(semana, 'Miércoles') === 'Miércoles',
+     'con la semana escrita, en hoy',
      'un miércoles, abrir en lunes son dos toques para llegar a lo que se ' +
      'viene a ver;\n         y corrigiendo la comida de hoy, se lee el lunes ' +
      'y se da por bueno');
 
+  ok(diaQueAbre([comida('Lunes', 'Cena', 'lo único que hay', 600)], 'Miércoles')
+       === 'Lunes',
+     'pero si hoy está vacío, al primer día que tenga comida',
+     'un plan de un día suele estar escrito en lunes: abriendo en miércoles ' +
+     'se ve\n         un día en blanco y parece que no hay plan. Pasó con el ' +
+     'de papá');
+
+  ok(diaQueAbre([], 'Miércoles') === 'Miércoles',
+     'y con el plan vacío, en hoy, que es donde se va a escribir');
+
+  ok(diaQueAbre([comida('Lunes', 'Cena', '', 0),
+                 comida('Viernes', 'Cena', 'esta sí', 600)], 'Miércoles')
+       === 'Viernes',
+     'una casilla vacía no cuenta como día escrito',
+     'si contara, abriría en un lunes tan en blanco como el miércoles');
+
   // Y que `diaDeHoy` siga diciendo lo que esta pantalla espera.
   const hoy = new Function(sinC(fn('function diaDeHoy(){')) + '; return diaDeHoy;')();
   ok(DIAS.indexOf(hoy()) >= 0,
-     'y lo que devuelve es uno de los siete que pinta el editor',
+     'y lo que devuelve `diaDeHoy` es uno de los siete que pinta el editor',
      'salió: ' + hoy());
-}
-
-// ------------------------------------------------------------------
+}// ------------------------------------------------------------------
 // Y copiar un plan a otra persona, que va por el mismo camino largo.
 //
 //  Reescribir las cantidades de 28 comidas tarda lo mismo que escribirlas,
