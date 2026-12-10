@@ -12865,71 +12865,135 @@
     if(btn){ btn.disabled = true; btn.textContent = 'Copiando…'; }
     var soltar = function(){ if(btn){ btn.disabled = false; btn.textContent = antes; } };
 
-    sbMetricas(destino.id).then(function(m){
+    // LA COPIA TAMBIÉN VA A TROZOS.
+    //
+    //  Mismo motivo que armar la semana: reescribir las cantidades de
+    //  veintiocho comidas tarda más de dos minutos y Supabase mata la
+    //  función a media frase. Se vio el 9 de diciembre, con la semana ya
+    //  partida y esto todavía no: «No se pudo copiar: El asistente tardó
+    //  demasiado».
+    //
+    //  Se parte por los DÍAS QUE TIENE EL PLAN DE ORIGEN, no por siete
+    //  siempre: un plan de tres días cabe en un viaje y hacer dos sería
+    //  gastar dos consultas por nada.
+    var diasConComida = DIAS_SEMANA.filter(function(d){
+      return comidas.some(function(c){ return (c.dia || DIAS_SEMANA[0]) === d; });
+    });
+    var trozos = diasConComida.length > 4
+      ? [diasConComida.slice(0, 4), diasConComida.slice(4)]
+      : [diasConComida];
+
+    // Se DEVUELVE la cadena, como en generarPlan: sin eso, quien llame
+    // -y las pruebas- miran el resultado antes de que exista.
+    return sbMetricas(destino.id).then(function(m){
       if(!m || !m.meta_p){
         throw new Error('Esa persona todavía no tiene sus macros calculados.');
       }
       var metas = { P: Number(m.meta_p), C: Number(m.meta_c), G: Number(m.meta_g) };
-      return iaLlamar({
-        accion: 'plan',
-        cliente: destino.id,
-        nombre: destino.nombre,
-        calorias: Math.round(metas.P * 4 + metas.C * 4 + metas.G * 9),
-        proteina: metas.P, carbos: metas.C, grasas: metas.G,
-        gustos: notaOrigen.trim(),
-        copiar: comidas
-      }).then(function(r){
-        var crudas = (r && r.comidas) || [];
-        if(!crudas.length) throw new Error('No devolvió comidas.');
-        // Ya con su ficha delante: título, sus metas y su plan de antes.
-        prepararEditorPlan({ id: destino.id, nombre: destino.nombre, metas: metas });
-        var juntadas = juntarPorMomento(crudas.map(function(c){
-          return { dia: c.dia || DIAS_SEMANA[0], momento: c.momento,
-                   texto: c.texto, kcal: c.kcal };
-        }));
-        planComidas = juntadas.map(function(c){
-          return { dia: c.dia, momento: c.momento, texto: c.texto };
-        });
-        planKcal = {};
-        juntadas.forEach(function(c){
-          if(c.kcal != null) planKcal[clavePlan(c.dia, c.momento)] = Number(c.kcal) || 0;
-        });
-        // AL PRIMER DÍA QUE TENGA COMIDA, no al lunes por defecto.
-        //
-        //  La copia va por el camino de semana completa, así que el
-        //  modelo puede colocar las comidas en los días que quiera. Si
-        //  no cae ninguna en lunes, el editor se abría en un lunes
-        //  vacío y parecía que la copia no había funcionado — pasó la
-        //  primera vez que se usó, con el plan entero esperando en los
-        //  otros días.
-        planDia = (planComidas[0] && planComidas[0].dia) || null;
-        pintarEditorComidas();
-        document.getElementById('peNombre').value =
-          (r.nombre || ('Plan de ' + destino.nombre)).slice(0, 60);
-        if(r.nota) document.getElementById('peNota').value = String(r.nota).slice(0, 300);
+      var paso = 0, puestas = 0;
 
-        // Y SE DICE EN LA PANTALLA, NO SOLO EN UN AVISO QUE SE VA.
-        //
-        //  «Copiar» suena a que ya está copiado, y no lo está: esto deja
-        //  un borrador en el editor y nada se escribe hasta que alguien
-        //  pulsa «Guardar plan». La primera vez que se usó pasó justo
-        //  eso —se copió, se salió, y el otro se quedó sin plan— y el
-        //  aviso de abajo ya se había ido para cuando se miró.
-        //
-        //  Va donde el plan desfasado pone el suyo, que es la franja que
-        //  se mira antes de guardar, y se va solo en cuanto se prepara
-        //  el editor de otra persona.
-        var tira = document.getElementById('peMetas');
-        if(tira){
-          tira.innerHTML += '<div class="plan-suma fuera">Copiado de ' +
-            escapar(origen) + '. Todavía NO es su plan: dale a ' +
-            '«Guardar plan» aquí abajo.</div>';
+      var siguiente = function(){
+        if(paso >= trozos.length) return Promise.resolve();
+        var dias = trozos[paso++];
+        if(btn && trozos.length > 1){
+          btn.textContent = 'Copiando… ' + paso + ' de ' + trozos.length;
         }
-        toast('toastPlan', 'Copiado de ' + origen + ' — ahora dale a ' +
-                           '«Guardar plan» para que sea suyo');
+        return iaLlamar({
+          accion: 'plan',
+          cliente: destino.id,
+          nombre: destino.nombre,
+          calorias: Math.round(metas.P * 4 + metas.C * 4 + metas.G * 9),
+          proteina: metas.P, carbos: metas.C, grasas: metas.G,
+          gustos: notaOrigen.trim(),
+          dias: dias,
+          copiar: comidas.filter(function(c){
+            return dias.indexOf(c.dia || DIAS_SEMANA[0]) >= 0;
+          })
+        }).then(function(r){
+          var crudas = (r && r.comidas) || [];
+          if(!crudas.length) throw new Error('No devolvió comidas.');
+
+          // La ficha del destino se prepara UNA vez, en el primer viaje:
+          // `prepararEditorPlan` vacía el editor, y hacerlo en el segundo
+          // borraría lo que acaba de traer el primero.
+          if(paso === 1){
+            // Ya con su ficha delante: título, sus metas y su plan de antes.
+            prepararEditorPlan({ id: destino.id, nombre: destino.nombre, metas: metas });
+            planComidas = [];
+            planKcal = {};
+            document.getElementById('peNombre').value =
+              (r.nombre || ('Plan de ' + destino.nombre)).slice(0, 60);
+            if(r.nota) document.getElementById('peNota').value = String(r.nota).slice(0, 300);
+          }
+
+          var juntadas = juntarPorMomento(crudas.map(function(c){
+            return { dia: c.dia || dias[0], momento: c.momento,
+                     texto: c.texto, kcal: c.kcal };
+          })).filter(function(c){ return dias.indexOf(c.dia) >= 0; });
+
+          planComidas = planComidas.concat(juntadas.map(function(c){
+            return { dia: c.dia, momento: c.momento, texto: c.texto };
+          }));
+          juntadas.forEach(function(c){
+            if(c.kcal != null) planKcal[clavePlan(c.dia, c.momento)] = Number(c.kcal) || 0;
+          });
+          puestas += juntadas.length;
+
+          // AL PRIMER DÍA QUE TENGA COMIDA, no al lunes por defecto.
+          //
+          //  La copia va por el camino de semana completa, así que el
+          //  modelo puede colocar las comidas en los días que quiera. Si
+          //  no cae ninguna en lunes, el editor se abría en un lunes
+          //  vacío y parecía que la copia no había funcionado — pasó la
+          //  primera vez que se usó, con el plan entero esperando en los
+          //  otros días.
+          if(paso === 1) planDia = (planComidas[0] && planComidas[0].dia) || null;
+          pintarEditorComidas();
+          return siguiente();
+        });
+      };
+
+      // LO QUE YA SE COPIÓ NO SE TIRA, y se dice qué días faltan. Volver a
+      // pulsar «Copiar» aquí NO sirve: el editor ya es el del destino, así
+      // que se copiaría a sí mismo. Por eso el aviso manda a escribirlos a
+      // mano o a empezar de nuevo desde el plan de origen.
+      return siguiente()['catch'](function(e){
+        if(puestas){
+          var faltan = [];
+          trozos.slice(paso - 1).forEach(function(t){ faltan = faltan.concat(t); });
+          e.message = traducirError(e.message) + ' Lo copiado se quedó puesto; ' +
+                      'faltó ' + faltan.join(', ') + ': escríbelo a mano o ' +
+                      'vuelve a empezar desde el plan de ' + origen + '.';
+          e.yaDicho = true;
+        }
+        throw e;
       });
+    }).then(function(){
+      // Y SE DICE EN LA PANTALLA, NO SOLO EN UN AVISO QUE SE VA.
+      //
+      //  «Copiar» suena a que ya está copiado, y no lo está: esto deja
+      //  un borrador en el editor y nada se escribe hasta que alguien
+      //  pulsa «Guardar plan». La primera vez que se usó pasó justo
+      //  eso —se copió, se salió, y el otro se quedó sin plan— y el
+      //  aviso de abajo ya se había ido para cuando se miró.
+      //
+      //  Va donde el plan desfasado pone el suyo, que es la franja que
+      //  se mira antes de guardar, y se va solo en cuanto se prepara
+      //  el editor de otra persona.
+      var tira = document.getElementById('peMetas');
+      if(tira){
+        tira.innerHTML += '<div class="plan-suma fuera">Copiado de ' +
+          escapar(origen) + '. Todavía NO es su plan: dale a ' +
+          '«Guardar plan» aquí abajo.</div>';
+      }
+      toast('toastPlan', 'Copiado de ' + origen + ' — ahora dale a ' +
+                         '«Guardar plan» para que sea suyo');
     })['catch'](function(e){
-      toast('toastPlan', 'No se pudo copiar: ' + traducirError(e.message));
+      toast('toastPlan', 'No se pudo copiar: ' +
+                         (e.yaDicho ? e.message : traducirError(e.message)));
+      // Apuntado, como el de armar la semana: un fallo que no deja línea
+      // en `errores` hay que ir a buscarlo a mano a Supabase.
+      apuntarFallo('copiar_plan', e);
     })
     .then(soltar, soltar);
   }

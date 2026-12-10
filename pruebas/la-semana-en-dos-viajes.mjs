@@ -323,6 +323,134 @@ console.log('\nY el editor abre en el día de hoy');
      'salió: ' + hoy());
 }
 
+// ------------------------------------------------------------------
+// Y copiar un plan a otra persona, que va por el mismo camino largo.
+//
+//  Reescribir las cantidades de 28 comidas tarda lo mismo que escribirlas,
+//  así que el 9 de diciembre, con la semana ya partida y esto no, salió
+//  «No se pudo copiar: El asistente tardó demasiado».
+// ------------------------------------------------------------------
+function copiar(fuente, contesta) {
+  const btn = { textContent: 'Copiar a otra persona', disabled: false };
+  const campos = {
+    peCopiar: btn, peNota: { value: 'sin pescado' }, peNombre: { value: '' },
+    peMetas: { innerHTML: '' }
+  };
+  const visto = { viajes: [], toasts: [], fallos: [], comidas: [],
+                  preparado: 0, rotulos: [] };
+
+  const correr = new Function(
+    'document', 'planEditando', 'sesion', 'DIAS_SEMANA', 'visto', 'contesta', 'fuente',
+    'var planComidas = [];' +
+    'var planKcal = {};' +
+    'var planDia = null;' +
+    'function leerEditorPlan(){ return fuente; }' +
+    'function pintarEditorComidas(){ visto.comidas = planComidas.slice(); }' +
+    'function prepararEditorPlan(){ visto.preparado++; }' +
+    'function clavePlan(d, m){ return d + "|" + m; }' +
+    'function escapar(t){ return t; }' +
+    'function toast(d, t){ visto.toasts.push(t); }' +
+    'function traducirError(m){ return "Traducido: " + m; }' +
+    'function apuntarFallo(d, e){ visto.fallos.push(d + " / " + e.message); }' +
+    'function sbMetricas(){ return Promise.resolve({ meta_p: 150, meta_c: 200, meta_g: 60 }); }' +
+    'function iaLlamar(c){ visto.viajes.push(c);' +
+    '  visto.rotulos.push(document.getElementById("peCopiar").textContent);' +
+    '  return contesta(c, visto.viajes.length); }' +
+    sinC(fn('function juntarPorMomento(')) + ';' +
+    sinC(fn('function copiarPlanA(destino){')) + ';' +
+    'return function(){ return copiarPlanA({ id: 9, nombre: "Mamá" }); };'
+  )(
+    { getElementById: (id) => campos[id] },
+    { userId: 7, nombre: 'Papá' }, { user: { id: 1 } }, DIAS, visto, contesta, fuente
+  );
+
+  return Promise.resolve(correr()).then(() => ({ ...visto, btn }));
+}
+
+const semanaEntera = DIAS.map((d) => comida(d, 'Cena', 'cena de ' + d, 600));
+const loQueLlegue = (c) => ({
+  comidas: c.copiar.map((x) => comida(x.dia, x.momento, x.texto + ' (menos)', 500))
+});
+
+console.log('\nCopiar una semana también va en dos viajes');
+pruebas.push(
+  copiar(semanaEntera, (c) => Promise.resolve(loQueLlegue(c))).then((v) => {
+    ok(v.viajes.length === 2,
+       'dos viajes',
+       'de una sentada son los mismos dos minutos que armarla. Hizo ' +
+       v.viajes.length);
+    ok(v.viajes[0].copiar.length === 4 && v.viajes[1].copiar.length === 3,
+       'y a cada uno solo le manda sus comidas',
+       JSON.stringify(v.viajes.map((x) => x.copiar.length)));
+    ok(v.viajes.every((x) => x.copiar.every((c) => x.dias.indexOf(c.dia) >= 0)),
+       'y los días que le pide son los de esas comidas');
+    ok(v.preparado === 1,
+       'la ficha del destino se prepara UNA vez',
+       '`prepararEditorPlan` vacía el editor: en el segundo viaje borraría ' +
+       'lo que\n         acaba de traer el primero');
+    ok(v.comidas.length === 7,
+       'y acaban los siete días copiados',
+       JSON.stringify(v.comidas.map((x) => x.dia)));
+    ok(v.rotulos.join(' | ') === 'Copiando… 1 de 2 | Copiando… 2 de 2',
+       'y el botón va diciendo por dónde va',
+       'salió: ' + v.rotulos.join(' | '));
+    ok(/Copiado de Papá/.test(v.toasts.join()), 'y se avisa al terminar');
+  })
+);
+
+console.log('\nY un día que el modelo cuele de más se descarta');
+pruebas.push(
+  copiar(semanaEntera, (c, n) => Promise.resolve({
+    comidas: loQueLlegue(c).comidas.concat(
+      n === 2 ? [comida('Lunes', 'Cena', 'colada', 999)] : [])
+  })).then((v) => {
+    ok(v.comidas.filter((x) => x.dia === 'Lunes').length === 1,
+       'el lunes del primer viaje no se duplica',
+       'se filtra por lo PEDIDO: ' + JSON.stringify(v.comidas.map((x) => x.dia)));
+    ok(!v.comidas.some((x) => x.texto === 'colada'), 'y la colada no entra');
+  })
+);
+
+console.log('\nPero un plan corto se copia de una vez');
+pruebas.push(
+  copiar(DIAS.slice(0, 3).map((d) => comida(d, 'Cena', 'cena de ' + d, 600)),
+         (c) => Promise.resolve(loQueLlegue(c))).then((v) => {
+    ok(v.viajes.length === 1,
+       'un viaje para tres días',
+       'partirlo sería gastar dos consultas de las quince por nada. Hizo ' +
+       v.viajes.length);
+    ok(v.comidas.length === 3, 'y se copian los tres');
+    ok(v.rotulos.join() === 'Copiando…',
+       'y el botón no cuenta viajes que no hace',
+       '«1 de 1» es ruido. Salió: ' + v.rotulos.join(' | '));
+    ok(v.btn.textContent === 'Copiar a otra persona',
+       'y al terminar vuelve a su sitio',
+       'salió: ' + v.btn.textContent);
+  })
+);
+
+console.log('\nY si se cae a mitad, se dice qué días faltaron');
+pruebas.push(
+  copiar(semanaEntera, (c, n) => n === 1
+    ? Promise.resolve(loQueLlegue(c))
+    : Promise.reject(new Error('Failed to fetch'))).then((v) => {
+    ok(v.comidas.length === 4,
+       'los cuatro primeros se quedan puestos',
+       JSON.stringify(v.comidas.map((x) => x.dia)));
+    ok(/Viernes, Sábado, Domingo/.test(v.toasts.join()),
+       'y el aviso nombra los que faltaron',
+       'salió: ' + v.toasts.join(' | '));
+    ok(!/vuelve a pulsar/.test(v.toasts.join()),
+       'y NO le manda a volver a pulsar «Copiar»',
+       'el editor ya es el del destino: volvería a copiarse a sí mismo.\n' +
+       '         Salió: ' + v.toasts.join(' | '));
+    ok(v.fallos.length === 1 && /^copiar_plan/.test(v.fallos[0]),
+       'y el fallo queda apuntado',
+       JSON.stringify(v.fallos));
+    ok(v.btn.disabled === false, 'y el botón se suelta');
+  })
+);
+
 await Promise.all(pruebas);
 
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal\n');
