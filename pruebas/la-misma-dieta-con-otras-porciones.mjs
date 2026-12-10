@@ -118,7 +118,10 @@ console.log('\nY abrirlo desde fuera sí navega');
 // ------------------------------------------------------------------
 console.log('\nY se mandan los macros de QUIEN RECIBE');
 {
-  const copiar = fn('function copiarPlanA(');
+  // `diaCanonico` va pegada delante: `copiarPlanA` la usa para traducir
+  // el día que escribe el modelo al que entiende el editor.
+  const copiar = fn('function diaCanonico(') + '\n' +
+                 fn('function copiarPlanA(');
   if (!copiar) {
     ok(false, 'existe `copiarPlanA`',
        'sin ella no hay copia: el plan se escribe dos veces a mano');
@@ -130,6 +133,9 @@ console.log('\nY se mandan los macros de QUIEN RECIBE');
       'planEditando', 'leerEditorPlan', 'sbMetricas', 'iaLlamar', 'toast',
       'traducirError', 'prepararEditorPlan', 'juntarPorMomento', 'clavePlan',
       'document', 'sesion', 'pintarEditorComidas',
+      // Las dos que pide desde que la copia va en dos viajes: con qué
+      // días cuenta, y dónde apunta si se cae a medias.
+      'DIAS_SEMANA', 'apuntarFallo',
       copiar + '; return copiarPlanA;');
 
     const comidasDeLety = [
@@ -145,6 +151,7 @@ console.log('\nY se mandan los macros de QUIEN RECIBE');
       () => {}, (e) => String(e), () => {}, (x) => x, (d, m) => d + '|' + m,
       { getElementById: () => ({ value: '', textContent: '', disabled: false }) },
       { user: { id: 'yo' } }, () => {},
+      ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'], () => {},
     )({ id: 'papa', nombre: 'Eduardo' });
 
     // Los macros del destino se piden a la red, así que la llamada al
@@ -178,11 +185,15 @@ console.log('\nY se mandan los macros de QUIEN RECIBE');
 // plan de verdad, el editor cambió a la otra persona… y las comidas
 // llegaron vacías.
 async function copiaDeVerdad(respuesta, deOrigen, notaEnPantalla) {
-  const copiar = fn('function copiarPlanA(');
+  // `diaCanonico` va pegada delante: `copiarPlanA` la usa para traducir
+  // el día que escribe el modelo al que entiende el editor.
+  const copiar = fn('function diaCanonico(') + '\n' +
+                 fn('function copiarPlanA(');
   const correr = new Function(
     'planEditando', 'leerEditorPlan', 'sbMetricas', 'iaLlamar', 'toast',
     'traducirError', 'prepararEditorPlan', 'juntarPorMomento', 'clavePlan',
     'document', 'sesion', 'pintarEditorComidas', 'escapar', 'DIAS_SEMANA',
+    'apuntarFallo',
     'var planComidas = [], planKcal = {}, planDia = null;\n' +
     copiar + ';\n' +
     'return { copiar: copiarPlanA, ver: function(){ return ' +
@@ -207,7 +218,7 @@ async function copiaDeVerdad(respuesta, deOrigen, notaEnPantalla) {
     () => {},
     (x) => x, (d, m) => (d || '') + '|' + m,
     { getElementById: caja }, { user: { id: 'yo' } }, () => {}, (t) => t,
-    ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']);
+    ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'], () => {});
   estado.copiar({ id: 'papa', nombre: 'Eduardo', correo: 'rarosan26@gmail.com' });
   await new Promise((r) => setTimeout(r, 40));
   return { v: estado.ver(), campos, pedido };
@@ -359,7 +370,10 @@ console.log('\nY el editor pasa a ser el de quien recibe');
      'y abrirlo desde fuera usa lo mismo',
      'dos copias de esta preparación se separan en cuanto alguien toque una');
 
-  const copiar = fn('function copiarPlanA(');
+  // `diaCanonico` va pegada delante: `copiarPlanA` la usa para traducir
+  // el día que escribe el modelo al que entiende el editor.
+  const copiar = fn('function diaCanonico(') + '\n' +
+                 fn('function copiarPlanA(');
   ok(copiar && /prepararEditorPlan\(/.test(copiar),
      'y al copiar se apunta a la persona que recibe ANTES de guardar',
      'si el editor se queda en la de origen, «Guardar» le pisa su propio plan ' +

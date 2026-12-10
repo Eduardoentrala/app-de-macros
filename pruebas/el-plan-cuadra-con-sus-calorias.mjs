@@ -182,11 +182,13 @@ console.log('\nY el número no llega a su plan');
   // mismo hueco, y de él depende con qué se arma `planKcal`.
   const desdeJuntar = LIMPIO.slice(LIMPIO.indexOf('function juntarPorMomento('));
   const juntarFn = desdeJuntar.slice(0, desdeJuntar.indexOf('\n  }') + 4);
+  // `dias` nulo: todos los días del viaje. Ver `volcarPlan`.
   const caja = new Function('r', 'planDia', 'DIAS_SEMANA', 'clavePlan', 'semana',
+    'dias',
     juntarFn + ';\n' +
     'var planComidas = [], planKcal = {};\n' +
     trozo + '; return { planComidas: planComidas, planKcal: planKcal };'
-  )(r, 'Miércoles', ['Lunes', 'Martes'], (d, m) => d + '|' + m, false);
+  )(r, 'Miércoles', ['Lunes', 'Martes'], (d, m) => d + '|' + m, false, null);
 
   ok(caja.planComidas.every((c) => c.kcal === undefined),
      'lo que se guarda no lleva la cuenta',
