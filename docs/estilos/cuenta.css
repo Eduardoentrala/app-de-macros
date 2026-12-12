@@ -69,6 +69,15 @@
 }
 .opt.active{background:var(--ink);color:var(--card-bg);border-color:var(--ink);}
 .tres-campos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+/* Día · mes · año del cumpleaños. El año se lleva más ancho porque son
+   cuatro dígitos y el día uno o dos. */
+.fecha-partes{display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:8px;margin-bottom:12px;}
+.fecha-partes select,.fecha-partes input{
+  width:100%;min-width:0;background:var(--app-bg);border:1.5px solid var(--line);
+  border-radius:12px;padding:12px 10px;font:800 16px/1 sans-serif;color:var(--ink);
+  outline:none;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none;
+}
+.fecha-partes input::placeholder{color:var(--ink-faint);font-weight:600;}
 .mini-field{
   display:flex;align-items:baseline;gap:4px;background:var(--app-bg);border:1.5px solid var(--line);
   border-radius:12px;padding:11px 10px;

@@ -3286,9 +3286,78 @@
       (anios != null ? ' · ' + anios + ' años' : '') + '<i>›</i>';
   }
 
+  // ---- EL CUMPLEAÑOS, EN TRES CAMPOS ----
+  //
+  //  Era un `<input type="date">`. Para una fecha de nacimiento, la rueda
+  //  del teléfono abre en el año de hoy y hay que girarla hacia atrás una
+  //  vez por cada año vivido. Nadie en esta casa puso la suya por eso, y
+  //  sin fecha la edad se teclea a mano —y una edad tecleada no envejece:
+  //  se queda en la del día que alguien la escribió, y con ella se calculan
+  //  las calorías para siempre.
+  //
+  //  El año se escribe (cuatro dígitos) y el día y el mes se eligen. El día
+  //  se rehace al cambiar de mes o de año, así que un 31 de febrero no se
+  //  puede ni elegir, y un 29 de febrero solo en año bisiesto.
+  function diasDelMes(mes, anio){
+    // Sin `new Date`: el día 0 del mes siguiente es el último del mes, y
+    // eso ya resuelve febrero y los bisiestos sin tabla ninguna.
+    if(!mes) return 31;
+    var a = (anio >= 1900 && anio <= 2100) ? anio : 2000;   // 2000 es bisiesto
+    return new Date(a, mes, 0).getDate();
+  }
+
+  function rehacerDiasCumple(){
+    var selD = document.getElementById('cumpleDia');
+    var mes = Number(document.getElementById('cumpleMes').value) || 0;
+    var anio = Number(document.getElementById('cumpleAnio').value) || 0;
+    var tope = diasDelMes(mes, anio);
+    var tenia = Number(selD.value) || 0;
+    var html = '<option value="">Día</option>';
+    for(var d = 1; d <= tope; d++) html += '<option value="' + d + '">' + d + '</option>';
+    selD.innerHTML = html;
+    // El 31 elegido en enero no se queda puesto al pasar a febrero: se
+    // cae al último que exista, que es lo que la persona querría.
+    selD.value = tenia ? String(Math.min(tenia, tope)) : '';
+  }
+
+  function prepararCumple(){
+    var selM = document.getElementById('cumpleMes');
+    if(selM && !selM.options.length){
+      var html = '<option value="">Mes</option>';
+      // `MESES_LARGO` y no `MESES`: en una lista desplegada cabe
+      // «septiembre» entero y se lee mejor que «sep».
+      for(var m = 0; m < 12; m++){
+        var nom = MESES_LARGO[m];
+        html += '<option value="' + (m + 1) + '">' +
+                nom.charAt(0).toUpperCase() + nom.slice(1) + '</option>';
+      }
+      selM.innerHTML = html;
+      selM.addEventListener('change', rehacerDiasCumple);
+      document.getElementById('cumpleAnio').addEventListener('input', rehacerDiasCumple);
+    }
+  }
+
+  function ponerCumple(iso){
+    prepararCumple();
+    var p = iso ? String(iso).slice(0, 10).split('-') : [];
+    document.getElementById('cumpleAnio').value = p[0] || '';
+    document.getElementById('cumpleMes').value = p[1] ? String(Number(p[1])) : '';
+    rehacerDiasCumple();
+    document.getElementById('cumpleDia').value = p[2] ? String(Number(p[2])) : '';
+  }
+
+  // Devuelve la fecha en el mismo formato que daba el `type="date"`, o ''
+  // si falta alguna de las tres piezas. Así lo de abajo no se entera.
+  function leerCumple(){
+    var d = Number(document.getElementById('cumpleDia').value) || 0;
+    var m = Number(document.getElementById('cumpleMes').value) || 0;
+    var a = Number(document.getElementById('cumpleAnio').value) || 0;
+    if(!d || !m || !a) return '';
+    return a + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
+
   document.getElementById('profCumpleBtn').addEventListener('click', function(){
-    document.getElementById('cumpleFecha').value =
-      (MI_PERFIL && MI_PERFIL.nacimiento) ? String(MI_PERFIL.nacimiento).slice(0, 10) : '';
+    ponerCumple((MI_PERFIL && MI_PERFIL.nacimiento) ? MI_PERFIL.nacimiento : '');
     cumpleSheet.classList.add('open');
   });
   function cerrarCumple(){ cumpleSheet.classList.remove('open'); }
@@ -3311,8 +3380,13 @@
   }
 
   document.getElementById('cumpleGuardar').addEventListener('click', function(){
-    var v = document.getElementById('cumpleFecha').value;
-    if(!v) return;
+    var v = leerCumple();
+    if(!v){
+      // Antes esto era un `return` mudo: con la fecha a medias el botón no
+      // hacía nada y no decía por qué.
+      toast('toastPeso', 'Falta el día, el mes o el año.');
+      return;
+    }
     // Una fecha futura o de hace dos siglos no es un cumpleaños. La base
     // rechaza lo imposible; esto evita el viaje y lo explica.
     var anio = Number(v.slice(0, 4));
