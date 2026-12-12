@@ -36,29 +36,72 @@ const check = (n, cond, extra = '') => {
 
 console.log('\n— El suelo cubre TODOS los caminos —');
 {
-  const i = APP.indexOf('var reserva = reservaDeHoy();');
-  const fn = APP.slice(i, i + 2200);
-  check('el trozo existe', i > 0);
+  // ESTAS COMPROBACIONES MIRABAN LA FORMA DEL CÓDIGO con expresiones
+  // regulares, porque el suelo vivía suelto dentro de `pintarTodo` —una
+  // función enorme atada al DOM— y no había manera de ejecutarlo.
+  //
+  // Ya la hay: el acotado se sacó a `acotarMeta` y el suelo a
+  // `sueloDelDia`, así que aquí se CORREN. Una regex pasa en verde con el
+  // código roto de mil maneras; esto no.
+  const saca = (cab) => {
+    const i = APP.indexOf(cab);
+    if (i < 0) throw new Error('no encuentro ' + cab);
+    let n = 0;
+    for (let j = APP.indexOf('{', i); j < APP.length; j++) {
+      if (APP[j] === '{') n++;
+      else if (APP[j] === '}') { n--; if (!n) return APP.slice(i, j + 1); }
+    }
+    throw new Error('sin cerrar ' + cab);
+  };
+  const L = APP.replace(/\r\n/g, '\n');
+  const { calDe, sueloDelDia, acotarMeta } = new Function(`
+    ${saca('function calDe(')}
+    ${saca('function sueloDelDia(')}
+    ${saca('function acotarMeta(')}
+    return { calDe, sueloDelDia, acotarMeta };`)();
 
-  // Antes se calculaba DENTRO del `if(reserva > 0)`, así que solo existía
-  // cuando había evento. Ahora se saca fuera y aplica siempre.
-  check('el suelo se calcula fuera del caso de evento',
-    fn.indexOf('var pisoDia =') < fn.indexOf('if(reserva > 0)'),
-    'dentro del if, solo protege cuando hay un evento apartando calorías');
-  check('y se aplica DESPUÉS de todo lo demás',
-    fn.indexOf('if(reserva > 0)') < fn.indexOf('if(calDe(metaHoy) < pisoDia)'),
-    'tiene que ser la última palabra, o un ajuste posterior lo puede hundir otra vez');
+  const META = { P: 150, C: 230, G: 70 };            // 2.150
+  const suelo = sueloDelDia(META.P, META.C, META.G);
 
   check('es 1.200 o el 65% de su meta, lo que sea mayor',
-    /Math\.max\(1200, calDe\(\{P:P, C:C, G:G\}\) \* 0\.65\)/.test(fn));
-  // La proteína es lo que se protege cuando hay que recortar.
-  check('la proteína se queda en su base', /\{ P: P, C: \(restoCal/.test(fn));
+    suelo === Math.max(1200, 2150 * 0.65), 'dio ' + suelo);
+  check('y con una meta pequeña mandan las 1.200',
+    sueloDelDia(90, 100, 40) === 1200, 'dio ' + sueloDelDia(90, 100, 40));
+
+  // Una meta hundida por la compensación: cero calorías.
+  const r = acotarMeta({ P: 0, C: 0, G: 0 }, META.P, META.C, META.G, suelo);
+  check('una meta por debajo del suelo se sube al suelo',
+    r.toco === 'suelo' && Math.round(calDe(r.meta)) === Math.round(suelo),
+    r.toco + ', ' + Math.round(calDe(r.meta)));
+  check('la proteína se queda en su base', r.meta.P === META.P,
+    'dio ' + r.meta.P + ' y su base es ' + META.P);
   check('y el resto se reparte como ya lo tenía',
-    /restoCal \* \(basC \/ baseCG\)/.test(fn) && /restoCal \* \(basG \/ baseCG\)/.test(fn));
-  // Sin macros base no hay proporción que aplicar: se cae a solo proteína
-  // en vez de dividir por cero.
+    Math.abs((r.meta.C * 4) / (r.meta.C * 4 + r.meta.G * 9) -
+             (META.C * 4) / (META.C * 4 + META.G * 9)) < 0.001,
+    'la proporción entre carbos y grasa tiene que ser la suya');
+
+  // Sin macros base no hay proporción que aplicar: solo proteína, en vez
+  // de dividir por cero.
+  const sinCG = acotarMeta({ P: 0, C: 0, G: 0 }, 150, 0, 0, 1200);
   check('sin carbos ni grasa base no se divide por cero',
-    /baseCG > 0[\s\S]{0,200}\{ P: P, C: 0, G: 0 \}/.test(fn));
+    sinCG.meta.C === 0 && sinCG.meta.G === 0 && isFinite(sinCG.meta.P),
+    JSON.stringify(sinCG.meta));
+
+  // Y una meta normal no se toca.
+  check('una meta sana no se acota',
+    acotarMeta({ P: 150, C: 230, G: 70 }, META.P, META.C, META.G, suelo).toco === null);
+
+  // ESTO SÍ SIGUE SIENDO ESTRUCTURAL, y tiene que serlo: el orden en que
+  // se llaman las cosas no se puede comprobar ejecutando una sola.
+  const i = L.indexOf('var reserva = reservaDeHoy();');
+  const tramo = L.slice(i, i + 1200);
+  check('el trozo existe', i > 0);
+  check('el suelo se calcula fuera del caso de evento',
+    tramo.indexOf('var pisoDia =') < tramo.indexOf('if(reserva > 0)'),
+    'dentro del if, solo protege cuando hay un evento apartando calorías');
+  check('y se aplica DESPUÉS de todo lo demás',
+    tramo.indexOf('if(reserva > 0)') < tramo.indexOf('acotarMeta(metaHoy'),
+    'tiene que ser la última palabra, o un ajuste posterior lo puede hundir otra vez');
 }
 
 console.log('\n— Y la cuenta, corrida de verdad —');
