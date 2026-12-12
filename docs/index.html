@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '7032ffa3da';
+    var SELLO = '1fbeb468eb';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -2359,9 +2359,31 @@
         <div class="sheet-backdrop" id="cumpleSheet">
           <div class="sheet">
             <h4>¿Cuándo es tu cumpleaños?</h4>
-            <p class="hint">Solo para felicitarte ese día. No se usa para
-              calcular nada y puedes quitarlo cuando quieras.</p>
-            <input class="big-input reg-input" id="cumpleFecha" type="date">
+            <!-- DECÍA QUE NO SE USABA PARA CALCULAR NADA, Y SÍ SE USA.
+                 De esta fecha sale la edad —el campo «Edad» se apaga solo
+                 en cuanto hay cumpleaños— y la edad entra en la fórmula de
+                 las calorías. Lo que cambia es que, puesta aquí, la edad
+                 sube sola cada año; tecleada a mano se queda congelada en
+                 la del día que alguien la escribió. -->
+            <p class="hint">Te felicita ese día y te va cumpliendo años sola:
+              la edad entra en el cálculo de tus calorías, y a mano se queda
+              congelada. Puedes quitarla cuando quieras.</p>
+            <!-- TRES CAMPOS Y NO UN `type="date"`.
+                 Para un cumpleaños, la rueda del teléfono abre en el año de
+                 hoy y hay que girarla hacia atrás una vez por año vivido:
+                 cincuenta y siete veces para alguien de 57. Es tanto rollo
+                 que en esta casa nadie puso su fecha, y sin fecha la edad se
+                 teclea y deja de envejecer.
+                 El año se ESCRIBE —cuatro dígitos y listo, que es lo más
+                 rápido que hay— y el día y el mes se eligen de una lista
+                 corta. El día se rehace al cambiar de mes, así que no se
+                 puede elegir un 31 de febrero. -->
+            <div class="fecha-partes">
+              <select id="cumpleDia" aria-label="Día"></select>
+              <select id="cumpleMes" aria-label="Mes"></select>
+              <input id="cumpleAnio" type="number" inputmode="numeric"
+                     min="1900" max="2100" placeholder="Año" aria-label="Año">
+            </div>
             <button class="btn-primary" id="cumpleGuardar">Guardar</button>
             <button class="btn-ghost-text" id="cumpleQuitar">Quitar mi fecha</button>
             <button class="btn-ghost-text" id="cumpleCancelar">Cancelar</button>
@@ -2789,7 +2811,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '7032ffa3da';
+    var SELLO = '1fbeb468eb';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
