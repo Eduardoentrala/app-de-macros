@@ -1129,10 +1129,40 @@
   // guarda por su cuenta, saltándose el retardo- y tocar algo antes de que
   // conteste el servidor. Por eso el turno se pide AQUÍ y no en el retardo:
   // hay dos puertas, y vigilar una sola no sirve de nada.
+  // ---- ¿LLEGÓ A CARGARSE SU RUTINA? ----
+  //
+  //  «No tiene rutina» y «no pude traer su rutina» se veían EXACTAMENTE
+  //  igual en pantalla: el «Día 1» de arranque que trae el HTML, vacío y
+  //  sin id. Y un día sin id, al guardar, se INSERTA.
+  //
+  //  Así que un bache de red en la carga y un toque después dejaban un
+  //  «Día 1» duplicado y vacío en la base, con el mismo orden que el de
+  //  verdad. Pasó el 11 de diciembre a las 15:29: su rutina de tres días
+  //  pasó a tener cuatro, uno de ellos sin un solo ejercicio.
+  //
+  //  Y no se queda en la pantalla de Rutina: `dias_previstos` sale de
+  //  contar estos días, así que el cierre del lunes juzga la semana
+  //  contra un día que nadie entrena. «Entrenó 3 de 4 que planea» cuando
+  //  planea tres y entrenó los tres.
+  //
+  //  La carga no tenía `catch`, así que el fallo no se veía por ninguna
+  //  parte. Ahora: si no cargó, no se inserta nada y se dice por qué.
+  var RUTINA_CARGADA = false;
+
   var colaRutina = Promise.resolve();
 
   function guardarDia(tab){
     if(!sesion || !sesion.user || !tab) return Promise.resolve();
+
+    // SIN SABER QUÉ HAY EN LA BASE NO SE CREA NADA. Un día ya guardado se
+    // puede actualizar -lleva su id y no hay duda de cuál es-, pero
+    // insertar uno nuevo mientras no sabemos si allá existe ya es como
+    // nace el día duplicado. Mejor decirlo que dejar basura.
+    if(!RUTINA_CARGADA && !tab.dataset.id){
+      return Promise.reject(new Error(
+        'No pude traer tu rutina, así que no la guardo encima: ' +
+        'recarga la app antes de cambiarla.'));
+    }
 
     // La pantalla se lee AHORA, no cuando le toque el turno. Para entonces
     // puede estar enseñando otro día -se cambió de pestaña mientras subía- y
@@ -1445,7 +1475,19 @@
     // sbCargarSesiones(): van en paralelo y gana la que termine después,
     // que es justo lo que hace falta para que estén las dos cosas -las
     // tarjetas y el historial- antes de emparejarlas.
-    .then(ponerReferencias);
+    .then(ponerReferencias)
+    // LLEGÓ. Vale tanto para quien tiene rutina como para quien no: lo que
+    // importa es que ya SABEMOS cuál de las dos cosas es.
+    .then(function(){ RUTINA_CARGADA = true; })
+    ['catch'](function(e){
+      // Y si no llegó, se dice. Antes esto era una promesa rota que no
+      // miraba nadie: la pantalla enseñaba el «Día 1» de arranque como si
+      // esa fuera su rutina, y el primer toque lo escribía en la base.
+      RUTINA_CARGADA = false;
+      toast('toastRutina', 'No pude traer tu rutina: ' + traducirError(e.message) +
+            ' No la cambies hasta que cargue, o se duplica.');
+      apuntarFallo('cargar_rutina', e);
+    });
   }
 
   // ---- Gráfica de progreso por ejercicio ----

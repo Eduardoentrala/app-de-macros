@@ -110,13 +110,21 @@ function montar(tarjetas, comoContesta) {
   tab.textContent = 'Empuje';
   dayTabs.hijos.push(tab);
 
+  // LA RUTINA YA CARGÓ, que es la única situación en la que se crea un día
+  // nuevo de verdad. Con la carga caída, `guardarDia` se niega a insertar
+  // —ahí nacía el «Día 1» duplicado— y eso tiene su propia prueba abajo.
   const caja = new Function('exList', 'dayTabs', 'sesion', 'sbFetch', 'Array', `
     ${FUENTE}
-    return { guardarDia: guardarDia, leer: leerEjerciciosDelDOM };`)(
+    // DESPUÉS del trozo, no antes: la declaración vive dentro de él y
+    // ponerla delante la pisa el \`var\` de app.js.
+    RUTINA_CARGADA = true;
+    return { guardarDia: guardarDia, leer: leerEjerciciosDelDOM,
+             caerLaCarga: function(){ RUTINA_CARGADA = false; } };`)(
     exList, dayTabs, { user: { id: 'yo' } }, sbFetch, Array);
 
   return {
     visto, tab, exList,
+    caerLaCarga: () => caja.caerLaCarga(),
     guardar: (t) => caja.guardarDia(t || tab),
     // Contesta todo lo que esté esperando, en oleadas.
     soltar: async () => {
@@ -261,6 +269,49 @@ console.log('\nY un guardado que falla no deja la fila rota para el siguiente');
   const m2 = montar([ejercicio('Press banca', [serie(10, 60)])]);
   const p = m2.guardar(); await m2.soltar(); await p;
   ok(m2.posts('routine_days') === 1, 'y el siguiente guardado sigue funcionando');
+}
+
+// ------------------------------------------------------------------
+console.log('\nY si la rutina NO llegó a cargar, no se escribe nada');
+{
+  // ASÍ NACIÓ EL «DÍA 1» DUPLICADO, el 11 de diciembre a las 15:29.
+  //
+  //  El HTML trae un «Día 1» de arranque, vacío y sin id, para que la
+  //  pantalla no salga en blanco. Cuando la carga de la rutina se cae
+  //  —un bache de red— ese día de mentira se queda ahí, y en pantalla
+  //  es idéntico a «todavía no tienes rutina».
+  //
+  //  Un día sin id, al guardar, se INSERTA. Así que un toque después
+  //  del bache metía en la base un segundo «Día 1», vacío y con el
+  //  mismo orden que el de verdad. Y de ahí sale `dias_previstos`: el
+  //  cierre del lunes juzgaba la semana contra un día que nadie entrena.
+  const m = montar([ejercicio('Press banca', [serie(10, 60)])]);
+  m.caerLaCarga();
+
+  let fallo = null;
+  const p = m.guardar().catch((e) => { fallo = e; });
+  await m.soltar();
+  await p;
+
+  ok(m.posts('routine_days') === 0,
+     'no se inserta un día nuevo sin saber qué hay en la base',
+     'mandó ' + m.posts('routine_days') + ' POST: cada uno es un día ' +
+     'duplicado en su rutina');
+  ok(fallo && /recarga/i.test(fallo.message),
+     'y se dice en voz alta, en vez de dejarlo pasar',
+     'salió: ' + (fallo ? fallo.message : 'no falló'));
+
+  // PERO UN DÍA QUE YA EXISTE SÍ SE GUARDA. Lleva su id, no hay duda de
+  // cuál es, y negarle el guardado a quien está en el gimnasio apuntando
+  // sus series sería un arreglo peor que el fallo.
+  const m2 = montar([ejercicio('Press banca', [serie(10, 60)])]);
+  m2.caerLaCarga();
+  m2.tab.dataset.id = 'dia-que-ya-existe';
+  const p2 = m2.guardar(); await m2.soltar(); await p2;
+  ok(m2.posts('routine_days') === 0 &&
+     m2.visto.peticiones.indexOf('PATCH /rest/v1/routine_days') >= 0,
+     'y el día que ya existe se actualiza igual',
+     JSON.stringify(m2.visto.peticiones.slice(0, 4)));
 }
 
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');
