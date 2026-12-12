@@ -240,7 +240,19 @@ console.log('\n— El porcentaje se mueve mientras entrenas —');
 
   // Los tres momentos en que las tarjetas se rehacen.
   check('al cambiar de día', /if\(typeof ponerReferencias === 'function'\) ponerReferencias\(\)/.test(APP));
-  check('al terminar de cargar la rutina', /\.then\(ponerReferencias\);/.test(APP));
+  // DENTRO de `sbCargarRutina`, y sin exigir el punto y coma: la cadena
+  // sigue después con la bandera de «cargó» y con su catch, así que
+  // atarse al `;` era atarse a que esa fuera la última línea.
+  const cargaRutina = APP.slice(APP.indexOf('function sbCargarRutina()'),
+                                APP.indexOf('// ---- Gráfica de progreso por ejercicio ----'));
+  check('al terminar de cargar la rutina',
+        /\.then\(ponerReferencias\)/.test(cargaRutina));
+  // Y LA CARGA TIENE CATCH. Sin él, un bache de red dejaba el «Día 1»
+  // de arranque en pantalla como si fuera su rutina, y el primer
+  // guardado lo insertaba duplicado en la base.
+  check('y si la carga falla, se dice y se marca que no cargó',
+        /\['catch'\]/.test(cargaRutina) &&
+        /RUTINA_CARGADA = false/.test(cargaRutina));
   // Las dos cargas van en paralelo: hace falta que las DOS llamen, porque
   // no se sabe cuál termina antes y hacen falta las tarjetas Y el historial.
   check('y al llegar el historial de sesiones',
