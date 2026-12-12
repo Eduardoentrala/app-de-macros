@@ -3534,6 +3534,57 @@
   //
   //  No tiene macro al que restarse, así que se resta como calorías con
   //  la regla de siempre: `quitarCalorias`.
+  // El suelo, con nombre porque hace falta en DOS sitios: aquí, para
+  // acotar el reparto, y antes, para que `apartarParaEvento` no deje días
+  // por debajo de lo sano al guardar calorías para una boda. Con la
+  // cuenta escrita dos veces, cambiar el 0.65 en uno y no en el otro deja
+  // la app contradiciéndose consigo misma sin que nada se queje.
+  //
+  // Las 1.200 son un mínimo absoluto, no proporcional: por debajo de ahí
+  // no se cubren micronutrientes por mucho que la fórmula de alguien sea
+  // pequeña.
+  function sueloDelDia(P, C, G){
+    return Math.max(1200, calDe({P:P, C:C, G:G}) * 0.65);
+  }
+
+  // EL SUELO Y EL TECHO DEL REPARTO, EN UN SITIO CON NOMBRE.
+  //
+  //  Vivían sueltos dentro de `pintarTodo`, que es una función enorme
+  //  atada al DOM y por tanto imposible de ejecutar en una prueba. La
+  //  consecuencia no era teórica: la prueba del techo tenía que RECALCULAR
+  //  el acotado por su cuenta, así que se podía aflojar el suelo en la app
+  //  y la prueba seguía en verde. Una prueba que no ejecuta el código no
+  //  prueba el código.
+  //
+  //  SUELO: compensar está bien; castigar no. Comiendo 1,5 veces la meta
+  //  cinco días seguidos, el día 5 salía 772 cal y el día 6 MENOS 579.
+  //
+  //  TECHO: la otra mitad de esa frase, que no estaba escrita. Compensar
+  //  hacia arriba sin límite tampoco está bien, y pasa MÁS, porque no hace
+  //  falta una Navidad: basta con apuntar a medias. Medido en una cuenta
+  //  real: 2.402 de meta, tres días apuntados a medias, y la app pedía
+  //  4.629 cal con 454 g de carbos. A un diabético tipo 2.
+  //
+  //  En los dos casos la proteína se queda en su base. Al recortar es lo
+  //  que se protege; al subir, de más no aporta nada y es lo caro de
+  //  comer. Lo que sube o baja es lo que da energía, en la proporción que
+  //  ya tenía esta persona.
+  function acotarMeta(m, P, C, G, pisoDia){
+    var base = calDe({P:P, C:C, G:G});
+    var techoDia = base * 1.35;            // el espejo del 0.65 del suelo
+    var cal = calDe(m);
+    var tope = cal < pisoDia ? pisoDia : (cal > techoDia ? techoDia : null);
+    if(tope === null) return { meta: m, toco: null };
+    var resto = Math.max(0, tope - P * 4);
+    var bC = C * 4, bG = G * 9, cg = bC + bG;
+    return {
+      meta: cg > 0
+        ? { P: P, C: (resto * (bC / cg)) / 4, G: (resto * (bG / cg)) / 9 }
+        : { P: P, C: 0, G: 0 },
+      toco: tope === pisoDia ? 'suelo' : 'techo'
+    };
+  }
+
   function metaDelDia(meta, antes, diasCuenta, diasRestantes){
     var n = Math.max(1, diasRestantes);
     return quitarCalorias({
@@ -3587,7 +3638,7 @@
     // alguien ya viene compensando, el margen que queda es menor, y
     // apartar sobre un suelo inflado dejaría días por debajo de lo sano.
     var reserva = reservaDeHoy();
-    var pisoDia = Math.max(1200, calDe({P:P, C:C, G:G}) * 0.65);
+    var pisoDia = sueloDelDia(P, C, G);
     if(reserva > 0){
       var conEvento = apartarParaEvento(metaHoy, diasRestantes, reserva, pisoDia);
       metaHoy = { P: conEvento.P, C: conEvento.C, G: conEvento.G };
@@ -3610,18 +3661,10 @@
     //
     // Compensar está bien; castigar no. Lo que no cabe en la semana se
     // pierde, y se dice en voz alta más abajo.
-    var pisoTocado = false;
-    if(calDe(metaHoy) < pisoDia){
-      pisoTocado = true;
-      // La proteína se queda en su base: es lo que se protege cuando hay
-      // que recortar. El resto del suelo se reparte entre carbos y grasa
-      // en la misma proporción que ya tenía esta persona.
-      var restoCal = Math.max(0, pisoDia - P * 4);
-      var basC = C * 4, basG = G * 9, baseCG = basC + basG;
-      metaHoy = baseCG > 0
-        ? { P: P, C: (restoCal * (basC / baseCG)) / 4, G: (restoCal * (basG / baseCG)) / 9 }
-        : { P: P, C: 0, G: 0 };
-    }
+    var acotada = acotarMeta(metaHoy, P, C, G, pisoDia);
+    metaHoy = acotada.meta;
+    var pisoTocado = acotada.toco === 'suelo';
+    var techoTocado = acotada.toco === 'techo';
 
     pintarEventos();
     var calHoyMeta = calDe(metaHoy);
@@ -3684,7 +3727,14 @@
     // Nota que explica por qué la meta de hoy cambió
     var nota = document.getElementById('ajusteNota');
     var dif = Math.round(calHoyMeta - calDia);
-    if(pisoTocado){
+    if(techoTocado){
+      // Igual que el suelo, esta gana a «ya se enseñó hoy»: sin ella,
+      // alguien ve una meta de 3.200 y no sabe si la app se volvió loca.
+      nota.className = 'ajuste-nota debe';
+      nota.textContent = 'Te quedaste corto varios días. Hoy te subo a ' +
+        mil(calHoyMeta) + ' cal y no más: recuperarlo de golpe no sirve. ' +
+        'Si fue que no apuntaste, apúntalo y esto se recoloca solo.';
+    } else if(pisoTocado){
       // Esta gana a todas las demás, incluso a "ya se enseñó hoy": no es un
       // ajuste, es que la compensación se paró en el mínimo. Callarlo
       // dejaría a alguien pensando que hoy le tocan 1.200 porque sí.
