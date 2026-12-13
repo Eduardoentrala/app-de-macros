@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '89d38d3468';
+    var SELLO = '54fbd29718';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -384,22 +384,10 @@
             <div class="felicita-tit" id="felicitaTit">Felicidades</div>
             <p class="felicita-txt" id="felicitaTxt">—</p>
           </div>
-          <!-- EL CHEQUEO DE LA SEMANA.
-               Va aquí arriba y no en una ventana que salta al abrir. La
-               ventana ya falló una vez: se cerró sin contestar, se dio por
-               vista, y esa semana no se le pudo ajustar nada.
-               No lleva × a propósito. Se va cuando se contesta y no antes.
-               Es un <button> y no un div con onclick: así se alcanza con
-               teclado y un lector de pantalla lo anuncia como pulsable. -->
-          <button class="chq-pend" id="chequeoPend" hidden>
-            <span class="cp-ico"><svg><use href="#i-portapapeles"/></svg></span>
-            <span class="cp-texto">
-              <b>Tu semana nueva está lista</b>
-              <span>Contesta tres cosas y te doy tus calorías. Un minuto.</span>
-            </span>
-            <span class="cp-flecha" aria-hidden="true">›</span>
-          </button>
-
+          <!-- LA PREGUNTA VA ENCIMA DEL CHEQUEO, y no por importancia: es
+               que contestarla después de cerrar la semana no sirve de nada.
+               Los números que se le mandan a la IA se calculan en el
+               momento de tocar el bloque del cierre. -->
           <!-- UN DÍA A MEDIO APUNTAR NO ES UN DÍA DE AYUNO.
                La app no sabe distinguirlos: en la base se escriben igual.
                Y dándolo por bueno le regala a los días que quedan un hueco
@@ -417,6 +405,22 @@
               <button type="button" class="dm-no" id="dmNo">Me faltó apuntar</button>
             </span>
           </div>
+
+          <!-- EL CHEQUEO DE LA SEMANA.
+               Va aquí arriba y no en una ventana que salta al abrir. La
+               ventana ya falló una vez: se cerró sin contestar, se dio por
+               vista, y esa semana no se le pudo ajustar nada.
+               No lleva × a propósito. Se va cuando se contesta y no antes.
+               Es un <button> y no un div con onclick: así se alcanza con
+               teclado y un lector de pantalla lo anuncia como pulsable. -->
+          <button class="chq-pend" id="chequeoPend" hidden>
+            <span class="cp-ico"><svg><use href="#i-portapapeles"/></svg></span>
+            <span class="cp-texto">
+              <b>Tu semana nueva está lista</b>
+              <span>Contesta tres cosas y te doy tus calorías. Un minuto.</span>
+            </span>
+            <span class="cp-flecha" aria-hidden="true">›</span>
+          </button>
 
           <div class="tabrow">
             <button class="tab-hoy active" data-tab="hoy">Hoy</button>
@@ -2829,7 +2833,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '89d38d3468';
+    var SELLO = '54fbd29718';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
