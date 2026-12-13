@@ -17713,6 +17713,18 @@
     // hasta el siguiente repintado y el aviso volveria solo.
     if(MIS_LLAVES && MIS_LLAVES.semanal === false) pendiente = false;
     if(b) b.hidden = !pendiente;
+
+    // Y SE REPINTA EL DIARIO, que es lo que faltaba. La pregunta de «¿eso
+    // fue todo?» mira la semana que se va a cerrar SOLO cuando este bloque
+    // está a la vista, y quién lo pone a la vista es una consulta que
+    // responde tarde: al abrir la app el lunes, el diario ya se pintó con
+    // el bloque todavía escondido, y nadie lo volvía a pintar. La tarjeta
+    // no habría salido hasta apuntar la primera comida del día... que es
+    // después de la hora a la que uno toca el bloque negro.
+    //
+    // `actualizarMetas` ya corre en cada tecla, así que una vez más aquí
+    // no cuesta nada, y es la única que sabe leer el objetivo del día.
+    actualizarMetas();
   }
 
   // ---- LA FILA DE LA SEMANA SE GUARDA AUNQUE LA IA ESTÉ APAGADA ----

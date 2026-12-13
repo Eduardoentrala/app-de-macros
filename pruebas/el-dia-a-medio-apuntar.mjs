@@ -388,6 +388,47 @@ console.log('\nEl día del cierre pregunta por la semana que se juzga');
 }
 
 // ------------------------------------------------------------------
+console.log('\nY quien enciende el bloque del cierre repinta el Diario');
+{
+  // El bloque del cierre lo enciende una consulta que responde tarde. Al
+  // abrir la app el lunes, el Diario ya se pintó con el bloque escondido
+  // -o sea, sin mirar la semana que se va a juzgar- y nadie lo volvía a
+  // pintar: la tarjeta no salía hasta apuntar la primera comida del día,
+  // que es después de la hora a la que uno toca el bloque negro.
+  const pintados = [];
+  const bloque = { hidden: true };
+  const api = new Function('elementos', 'pintados', 'MIS_LLAVES', `
+    var document = { getElementById: function(id){ return elementos[id] || null; } };
+    function actualizarMetas(){ pintados.push(elementos.chequeoPend.hidden); }
+    ${fn('function pintarChequeoPendiente(')}
+    return { pintarChequeoPendiente: pintarChequeoPendiente };`
+  )({ chequeoPend: bloque }, pintados, null);
+
+  api.pintarChequeoPendiente(true);
+  ok(pintados.length === 1, 'encender el bloque repinta el Diario',
+     'repintó ' + pintados.length + ' veces');
+  ok(pintados[0] === false,
+     'y lo repinta DESPUÉS de encenderlo, no antes',
+     'el bloque estaba hidden=' + pintados[0] + ' al repintar');
+
+  api.pintarChequeoPendiente(false);
+  ok(pintados.length === 2 && pintados[1] === true,
+     'y al apagarlo también, para que la tarjeta deje de mirar atrás');
+
+  // Con la IA semanal apagada no hay bloque, pero el repintado tiene que
+  // seguir ocurriendo: si no, la tarjeta se quedaría como estuviera.
+  const api2 = new Function('elementos', 'pintados', 'MIS_LLAVES', `
+    var document = { getElementById: function(id){ return elementos[id] || null; } };
+    function actualizarMetas(){ pintados.push(elementos.chequeoPend.hidden); }
+    ${fn('function pintarChequeoPendiente(')}
+    return { pintarChequeoPendiente: pintarChequeoPendiente };`
+  )({ chequeoPend: { hidden: false } }, pintados, { semanal: false });
+  api2.pintarChequeoPendiente(true);
+  ok(pintados.length === 3 && pintados[2] === true,
+     'con la IA semanal apagada, el bloque se esconde y se repinta igual');
+}
+
+// ------------------------------------------------------------------
 console.log('\nY el techo sigue puesto por si nadie contesta');
 {
   const m = mundo({ REGISTRO: { ...SEMANA } });
