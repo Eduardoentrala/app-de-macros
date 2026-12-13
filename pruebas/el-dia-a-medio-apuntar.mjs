@@ -49,10 +49,13 @@ function trozo(re) {
 // esto (`leerMetas` y `cambiosDeMetaEn`). Todo lo demás sale de app.js.
 function mundo({ REGISTRO = {}, PESOS = {}, meta = { P:170, C:179, G:56 },
                  hoy = '2026-12-13', ancla = '2026-12-07', guardado = {},
-                 quien = 'cuenta-de-ella' } = {}) {
+                 quien = 'cuenta-de-ella', cierre = false } = {}) {
   const elementos = {};
   const crear = () => ({ textContent: '', hidden: true, dataset: {} });
   for (const id of ['diaMedias', 'dmTitulo', 'dmDetalle']) elementos[id] = crear();
+  // El bloque negro del cierre: visible (hidden:false) cuando hay una
+  // semana esperando a que la contesten.
+  elementos.chequeoPend = { ...crear(), hidden: !cierre };
 
   const api = new Function('guardado', 'elementos', 'REGISTRO', 'PESOS', 'META', 'HOY', 'ANCLA', 'sesion', `
     var localStorage = {
@@ -82,6 +85,7 @@ function mundo({ REGISTRO = {}, PESOS = {}, meta = { P:170, C:179, G:56 },
     ${fn('function diaIncompleto(')}
     ${fn('function diaSospechoso(')}
     ${fn('function diasPrevios(')}
+    ${fn('function cierrePendiente(')}
     ${fn('function pintarDiaAMedias(')}
     ${fn('function datosDeLaSemana(')}
     return { respuestasMedias: respuestasMedias, responderMedias: responderMedias,
@@ -332,6 +336,55 @@ console.log('\nLa pregunta que se ve en pantalla');
   m5.pintarDiaAMedias(META.P, META.C, META.G);
   ok(m5.elementos.diaMedias.hidden === true,
      'con la semana bien apuntada, no sale la pregunta');
+}
+
+// ------------------------------------------------------------------
+console.log('\nEl día del cierre pregunta por la semana que se juzga');
+{
+  // El lunes por la mañana el ancla ES el lunes, así que mirando solo la
+  // semana en curso el bucle no da ni una vuelta y no se pregunta nada.
+  // Y los días a medias están todos en la semana de atrás, que es justo
+  // la que se va a juzgar: la pregunta llegaba un día tarde para lo único
+  // que de verdad mueve las calorías.
+  const lunes = { REGISTRO: { ...SEMANA }, hoy: '2026-12-14', ancla: '2026-12-14' };
+
+  const sinCierre = mundo({ ...lunes, cierre: false });
+  sinCierre.pintarDiaAMedias(META.P, META.C, META.G);
+  ok(sinCierre.elementos.diaMedias.hidden === true,
+     'sin cierre esperando, el lunes no se pregunta por la semana vieja');
+
+  const conCierre = mundo({ ...lunes, cierre: true });
+  conCierre.pintarDiaAMedias(META.P, META.C, META.G);
+  ok(conCierre.elementos.diaMedias.hidden === false,
+     'con el cierre esperando, SÍ se pregunta');
+  ok(conCierre.elementos.diaMedias.dataset.dia === '2026-12-10',
+     'y por el jueves, que es el más antiguo de esa semana',
+     'preguntó por ' + conCierre.elementos.diaMedias.dataset.dia);
+
+  // Y NI UN DÍA MÁS ATRÁS. El domingo 6 cae en la semana de antes, que ya
+  // se juzgó en su cierre; preguntar por él no cambiaría ningún número
+  // -el cierre solo lee los siete días de su semana- y sería una pregunta
+  // para nada sobre algo que la persona ya no recuerda.
+  const unoDeMas = mundo({ hoy: '2026-12-14', ancla: '2026-12-14', cierre: true,
+    REGISTRO: { '2026-12-06': dia(400), '2026-12-09': dia(1850) } });
+  unoDeMas.pintarDiaAMedias(META.P, META.C, META.G);
+  ok(unoDeMas.elementos.diaMedias.hidden === true,
+     'y no se pregunta por un día de la semana anterior, ya juzgada',
+     'preguntó por ' + unoDeMas.elementos.diaMedias.dataset.dia);
+
+  // Y contestar ahí cambia lo que se le manda a la IA, que es el objeto
+  // de todo esto.
+  const antes = conCierre.datosDeLaSemana(true);
+  conCierre.responderMedias('2026-12-10', 'falto');
+  conCierre.responderMedias('2026-12-12', 'falto');
+  conCierre.responderMedias('2026-12-13', 'falto');
+  const despues = conCierre.datosDeLaSemana(true);
+  ok(antes.dias_apuntados === 5 && despues.dias_apuntados === 2,
+     'contestada, el cierre pasa de cinco días a dos',
+     antes.dias_apuntados + ' -> ' + despues.dias_apuntados);
+  ok(despues.media_cal === 1552,
+     'y la media deja de ser 1.072 para ser 1.552',
+     'salió ' + despues.media_cal);
 }
 
 // ------------------------------------------------------------------

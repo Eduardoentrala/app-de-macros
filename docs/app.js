@@ -3712,11 +3712,29 @@
   // Se pregunta por UNO, el más antiguo sin contestar. Tres preguntas a la
   // vez se contestan a lo que sea con tal de quitarlas, y cada una de
   // ellas mueve las calorías de la semana entera.
+  // Si hay un cierre esperando, el bloque negro está a la vista.
+  function cierrePendiente(){
+    var b = document.getElementById('chequeoPend');
+    return !!(b && !b.hidden);
+  }
+
   function pintarDiaAMedias(P, C, G){
     var caja = document.getElementById('diaMedias');
     if(!caja) return;
     var k = null, reg = null;
+    // DE DÓNDE SE EMPIEZA A MIRAR, que es donde esto se quedó corto al
+    // nacer. Mirando solo la semana en curso, el día del cierre no se
+    // pregunta NADA: el lunes el ancla es el lunes, el bucle no da ni una
+    // vuelta, y los días a medias están todos en la semana de atrás, que
+    // es justo la que se va a juzgar. La pregunta llegaba siempre un día
+    // tarde para lo único que de verdad mueve las calorías.
+    //
+    // Así que con un cierre esperando se mira también esa semana. Se
+    // pregunta por el más antiguo, que será uno de ellos, y la tarjeta va
+    // ENCIMA del bloque del cierre: contestar después de cerrar no sirve
+    // de nada, porque los números se calculan al tocarlo.
     var d = new Date(anclaSemana);
+    if(cierrePendiente()) d.setDate(d.getDate() - 7);
     while(d < HOY){
       var kk = iso(d);
       if(diaSospechoso(kk, REGISTRO[kk], P, C, G)){ k = kk; reg = REGISTRO[kk]; break; }
