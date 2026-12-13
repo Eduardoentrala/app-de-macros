@@ -297,8 +297,8 @@ console.log('\nLa pregunta que se ve en pantalla');
   // no. Aquel jueves fueron desayuno y comida, sin cena: otro día a medias.
   ok(caja.dataset.dia === '2026-12-10', 'y apunta al jueves, el más viejo',
      'apuntó a ' + caja.dataset.dia);
-  ok(m.elementos.dmTitulo.textContent.indexOf('jueves') >= 0,
-     'lo dice por su nombre, no por su fecha',
+  ok(m.elementos.dmTitulo.textContent.indexOf('jueves 10') >= 0,
+     'lo dice por su nombre Y con el día del mes',
      m.elementos.dmTitulo.textContent);
   ok(m.elementos.dmTitulo.textContent.indexOf('1,183') >= 0 ||
      m.elementos.dmTitulo.textContent.indexOf('1.183') >= 0,

@@ -3746,8 +3746,14 @@
     // Mediodía y no medianoche: con 'T00:00:00' un huso al oeste devuelve
     // el día de antes, y la pregunta señalaría al día equivocado.
     var f = new Date(k + 'T12:00:00');
+    // CON EL DÍA DEL MES, y esto se ve justo el día que más importa. El
+    // lunes del cierre la pregunta es por la semana de ATRÁS, así que «el
+    // jueves» a secas se lee como el jueves que viene: se está preguntando
+    // por algo de hace cuatro días y parece que por algo de dentro de tres.
+    // Con «el jueves 10» no hay dónde equivocarse.
     document.getElementById('dmTitulo').textContent =
-      'El ' + DIAS[f.getDay()] + ' solo hay ' + mil(Math.round(calDe(reg))) + ' cal apuntadas';
+      'El ' + DIAS[f.getDay()] + ' ' + f.getDate() + ' solo hay ' +
+      mil(Math.round(calDe(reg))) + ' cal apuntadas';
     document.getElementById('dmDetalle').textContent =
       '¿Comiste solo eso? Si comiste más y se te pasó apuntarlo, te estoy ' +
       'dando calorías de más el resto de la semana.';
