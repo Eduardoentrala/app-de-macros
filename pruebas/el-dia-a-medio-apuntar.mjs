@@ -48,12 +48,13 @@ function trozo(re) {
 // el DOM, y los dos colaboradores del cierre que no tienen que ver con
 // esto (`leerMetas` y `cambiosDeMetaEn`). Todo lo demás sale de app.js.
 function mundo({ REGISTRO = {}, PESOS = {}, meta = { P:170, C:179, G:56 },
-                 hoy = '2026-12-13', ancla = '2026-12-07', guardado = {} } = {}) {
+                 hoy = '2026-12-13', ancla = '2026-12-07', guardado = {},
+                 quien = 'cuenta-de-ella' } = {}) {
   const elementos = {};
   const crear = () => ({ textContent: '', hidden: true, dataset: {} });
   for (const id of ['diaMedias', 'dmTitulo', 'dmDetalle']) elementos[id] = crear();
 
-  const api = new Function('guardado', 'elementos', 'REGISTRO', 'PESOS', 'META', 'HOY', 'ANCLA', `
+  const api = new Function('guardado', 'elementos', 'REGISTRO', 'PESOS', 'META', 'HOY', 'ANCLA', 'sesion', `
     var localStorage = {
       getItem: function(k){ return Object.prototype.hasOwnProperty.call(guardado, k) ? guardado[k] : null; },
       setItem: function(k, v){ guardado[k] = String(v); },
@@ -74,6 +75,8 @@ function mundo({ REGISTRO = {}, PESOS = {}, meta = { P:170, C:179, G:56 },
     ${fn('function metaDelDia(')}
     ${trozo(/var CLAVE_MEDIAS = '[^']+';/)}
     ${trozo(/var MEDIAS = null;/)}
+    ${fn('function duenoDeLasMedias(')}
+    ${fn('function todasLasMedias(')}
     ${fn('function respuestasMedias(')}
     ${fn('function responderMedias(')}
     ${fn('function diaIncompleto(')}
@@ -88,7 +91,8 @@ function mundo({ REGISTRO = {}, PESOS = {}, meta = { P:170, C:179, G:56 },
              acotarMeta: acotarMeta, sueloDelDia: sueloDelDia, calDe: calDe,
              CLAVE: CLAVE_MEDIAS };`
   )(guardado, elementos, REGISTRO, PESOS, meta,
-    new Date(hoy + 'T12:00:00'), new Date(ancla + 'T12:00:00'));
+    new Date(hoy + 'T12:00:00'), new Date(ancla + 'T12:00:00'),
+    quien ? { user: { id: quien } } : null);
 
   return { ...api, elementos, guardado, REGISTRO, meta };
 }
@@ -126,12 +130,55 @@ console.log('\nLa respuesta se guarda, y solo «falto» salta el día');
 // ------------------------------------------------------------------
 console.log('\nLas respuestas viejas se tiran');
 {
-  const m = mundo({ guardado: { 'macros.diasAMedias':
-    JSON.stringify({ '2026-06-01': 'falto', '2026-12-12': 'falto' }) } });
+  const m = mundo({ quien: 'ella', guardado: { 'macros.diasAMedias':
+    JSON.stringify({ ella: { '2026-06-01': 'falto', '2026-12-12': 'falto' } }) } });
   m.responderMedias('2026-12-11', 'solo');
-  const r = JSON.parse(m.guardado[m.CLAVE]);
+  const r = JSON.parse(m.guardado[m.CLAVE]).ella;
   ok(r['2026-06-01'] === undefined, 'la de hace seis meses se borra');
   ok(r['2026-12-12'] === 'falto', 'la de esta semana se queda');
+
+  // Y lo que dejó la primera versión -fechas sueltas en la raíz, sin
+  // cuenta- se TIRA del almacén. Que no se herede ya lo impide el
+  // aislamiento por cuenta; lo que esto comprueba es que además se va, en
+  // vez de quedarse ahí para siempre: la poda de los 60 días solo entra
+  // dentro del mapa de cada uno y nunca pasaría por la raíz.
+  const telefonoViejo = { 'macros.diasAMedias':
+    JSON.stringify({ '2026-12-12': 'falto', ella: { '2026-12-11': 'falto' } }) };
+  const v = mundo({ quien: 'ella', guardado: telefonoViejo });
+  v.responderMedias('2026-12-09', 'solo');
+  const quedo = JSON.parse(telefonoViejo['macros.diasAMedias']);
+  ok(quedo['2026-12-12'] === undefined,
+     'la fecha suelta de la versión plana se borra del teléfono',
+     JSON.stringify(quedo));
+  ok(quedo.ella['2026-12-11'] === 'falto',
+     'y lo que sí tiene dueño sigue ahí');
+}
+
+// ------------------------------------------------------------------
+console.log('\nLa respuesta es de la CUENTA, no del teléfono');
+{
+  // Salir de la app NO la recarga, y la limpieza del cierre de sesión
+  // tampoco corre cuando la sesión caduca sola. Si estas respuestas
+  // fueran del aparato, la siguiente persona que entrara en el mismo
+  // teléfono se encontraría días fuera de su cuenta SIN VER LA TARJETA
+  // -el día ya constaría contestado- y con las calorías cambiadas sin
+  // nada en pantalla que lo explicara.
+  const telefono = {};
+  const ella = mundo({ guardado: telefono, quien: 'mama' });
+  ella.responderMedias('2026-12-12', 'falto');
+  ok(ella.diaIncompleto('2026-12-12') === true, 'ella contesta y a ella le vale');
+
+  const el = mundo({ guardado: telefono, quien: 'papa' });
+  ok(el.diaIncompleto('2026-12-12') === false,
+     'y al que entra después en el mismo teléfono no le afecta');
+  ok(el.diaSospechoso('2026-12-12', dia(485), META.P, META.C, META.G) === true,
+     'a él sí se le pregunta: es su día, no el de ella');
+
+  // Y contestar él no le pisa la respuesta a ella.
+  el.responderMedias('2026-12-12', 'solo');
+  const ella2 = mundo({ guardado: telefono, quien: 'mama' });
+  ok(ella2.diaIncompleto('2026-12-12') === true,
+     'y la respuesta de ella sigue en pie');
 }
 
 // ------------------------------------------------------------------
