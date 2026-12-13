@@ -3594,6 +3594,131 @@
     }, ((antes.A || 0) * 7) / n);
   }
 
+  // ---- UN DÍA A MEDIO APUNTAR NO ES UN DÍA DE AYUNO ----
+  //
+  //  El reparto de la semana se fía de que un día con registro es un día
+  //  entero. No siempre lo es: se apunta el desayuno, se sale de casa, y
+  //  la cena no se escribe nunca. Para la app ese día fueron 485
+  //  calorías, lee un hueco de mil y pico que nadie dejó, y se lo regala
+  //  a los días que quedan.
+  //
+  //  Medido con la semana real de una persona de 1.900: miércoles 1.627,
+  //  jueves 1.183, viernes 1.477 y sábado 485 de solo el desayuno. El
+  //  domingo le pedía 4.728 calorías. El techo de `acotarMeta` corta el
+  //  disparate -lo deja en 2.565-, pero no arregla el origen: la media
+  //  que se manda al cierre del lunes sigue siendo falsa.
+  //
+  //  Y LA APP NO PUEDE SABERLO SOLA. Un día de 485 calorías de verdad y
+  //  un día a medio apuntar se escriben igual en la base. Así que se
+  //  pregunta, igual que `datosQueFaltan()` pregunta por el perfil en vez
+  //  de rellenarlo: «¿eso fue todo?». Contestado que sí, el día cuenta y
+  //  no se vuelve a preguntar. Contestado que no, el día se salta ENTERO
+  //  -igual que uno sin registro-, que es lo único honesto que se puede
+  //  hacer con un dato que se sabe incompleto.
+  //
+  //  La respuesta vive en el teléfono y no en la base: lo único que sale
+  //  de aquí son cuentas que el teléfono ya hace y manda -`antes` y
+  //  `datosDeLaSemana()`-, así que no hace falta columna nueva ni volver
+  //  a desplegar la función del asistente.
+  var CLAVE_MEDIAS = 'macros.diasAMedias';
+  var MEDIAS = null;
+
+  function respuestasMedias(){
+    if(MEDIAS) return MEDIAS;
+    try{ MEDIAS = JSON.parse(localStorage.getItem(CLAVE_MEDIAS) || '{}') || {}; }
+    catch(e){ MEDIAS = {}; }
+    return MEDIAS;
+  }
+
+  function responderMedias(k, valor){
+    var r = respuestasMedias();
+    r[k] = valor;
+    // Se tiran las respuestas de hace más de dos meses: el diario solo se
+    // descarga de 60 días atrás, así que de más atrás no hay día al que
+    // puedan referirse. Sin esto la lista crece para siempre.
+    var corte = iso(new Date(HOY.getTime() - 60 * 86400000));
+    Object.keys(r).forEach(function(d){ if(d < corte) delete r[d]; });
+    MEDIAS = r;
+    try{ localStorage.setItem(CLAVE_MEDIAS, JSON.stringify(r)); }catch(e){}
+  }
+
+  // El día se salta SOLO cuando la persona dijo que le faltó apuntar. Sin
+  // respuesta cuenta, que es como se comportaba antes de preguntar nada:
+  // una pregunta no puede cambiar los números por su cuenta.
+  function diaIncompleto(k){
+    return respuestasMedias()[k] === 'falto';
+  }
+
+  // Sospechoso = por debajo de lo que la app le pediría comer NUNCA. El
+  // suelo ya es ese número y está probado; inventar aquí otro umbral
+  // sería una segunda verdad sobre lo mismo, y acabarían discrepando.
+  function diaSospechoso(k, reg, P, C, G){
+    if(!reg) return false;
+    if(respuestasMedias()[k]) return false;      // ya contestado, de un modo u otro
+    return calDe(reg) < sueloDelDia(P, C, G);
+  }
+
+  // Lo comido en los días de la semana ANTERIORES a hoy, y cuántos de
+  // ellos cuentan. Fuera del reparto para poder ejecutarlo en una prueba:
+  // de esta cuenta cuelga la meta de todos los días, y comprobarla
+  // mirando la forma del código no comprueba nada.
+  function diasPrevios(desde, hasta){
+    var antes = {P:0, C:0, G:0, A:0}, diasUsados = 0;
+    var d = new Date(desde);
+    while(d < hasta){
+      var k = iso(d);
+      var reg = REGISTRO[k];
+      if(reg && !diaIncompleto(k)){
+        antes.P += reg.P; antes.C += reg.C; antes.G += reg.G;
+        antes.A += (reg.A || 0);
+        diasUsados++;
+      }
+      d.setDate(d.getDate() + 1);
+    }
+    return { antes: antes, diasUsados: diasUsados };
+  }
+
+  // Se pregunta por UNO, el más antiguo sin contestar. Tres preguntas a la
+  // vez se contestan a lo que sea con tal de quitarlas, y cada una de
+  // ellas mueve las calorías de la semana entera.
+  function pintarDiaAMedias(P, C, G){
+    var caja = document.getElementById('diaMedias');
+    if(!caja) return;
+    var k = null, reg = null;
+    var d = new Date(anclaSemana);
+    while(d < HOY){
+      var kk = iso(d);
+      if(diaSospechoso(kk, REGISTRO[kk], P, C, G)){ k = kk; reg = REGISTRO[kk]; break; }
+      d.setDate(d.getDate() + 1);
+    }
+    caja.hidden = !k;
+    if(!k) return;
+    caja.dataset.dia = k;
+    // Mediodía y no medianoche: con 'T00:00:00' un huso al oeste devuelve
+    // el día de antes, y la pregunta señalaría al día equivocado.
+    var f = new Date(k + 'T12:00:00');
+    document.getElementById('dmTitulo').textContent =
+      'El ' + DIAS[f.getDay()] + ' solo hay ' + mil(Math.round(calDe(reg))) + ' cal apuntadas';
+    document.getElementById('dmDetalle').textContent =
+      '¿Comiste solo eso? Si comiste más y se te pasó apuntarlo, te estoy ' +
+      'dando calorías de más el resto de la semana.';
+  }
+
+  // Delegado en `document` y no en los botones: la tarjeta se pinta y se
+  // esconde, y un oyente puesto sobre un botón escondido al arrancar no
+  // se vuelve a poner cuando aparece.
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('#dmSi, #dmNo');
+    if(!b) return;
+    var caja = document.getElementById('diaMedias');
+    var k = caja && caja.dataset && caja.dataset.dia;
+    if(!k) return;
+    responderMedias(k, b.id === 'dmNo' ? 'falto' : 'solo');
+    // Vuelve a repartir la semana con el día ya dentro o ya fuera, y de
+    // paso busca el siguiente: puede haber más de un día a medias.
+    actualizarMetas();
+  });
+
   function actualizarMetas(){
     var P = num(goalP, 600), C = num(goalC, 900), G = num(goalG, 400);
     var calDia = P*4 + C*4 + G*9;
@@ -3606,14 +3731,11 @@
     // Sin piso mínimo: si te pasaste, el número queda bajo (o negativo) y así se muestra.
     var s = sumaSemana();
     var diasRestantes = Math.max(1, 8 - s.dia);      // en el día 7 queda 1: todo el saldo de golpe
-    var antes = {P:0, C:0, G:0, A:0};
-    var diasUsados = 0;                              // días ya pasados CON registro
-    var dd = new Date(anclaSemana);
-    while(dd < HOY){
-      var reg = REGISTRO[iso(dd)];
-      if(reg){ antes.P += reg.P; antes.C += reg.C; antes.G += reg.G; antes.A += (reg.A||0); diasUsados++; }
-      dd.setDate(dd.getDate() + 1);
-    }
+    // Los días que la persona dijo que se quedaron a medio apuntar se
+    // saltan aquí dentro, igual que los días sin registro.
+    var previos = diasPrevios(anclaSemana, HOY);
+    var antes = previos.antes;
+    var diasUsados = previos.diasUsados;             // días ya pasados CON registro
 
     // Solo cuentan los días que se usaron de verdad, no los siete.
     //
@@ -3665,6 +3787,11 @@
     metaHoy = acotada.meta;
     var pisoTocado = acotada.toco === 'suelo';
     var techoTocado = acotada.toco === 'techo';
+
+    // Aquí y no al cargar el diario: así la pregunta se repinta sola cada
+    // vez que se apunta algo, y desaparece en cuanto el día deja de estar
+    // por debajo del suelo porque se terminó de apuntar.
+    pintarDiaAMedias(P, C, G);
 
     pintarEventos();
     var calHoyMeta = calDe(metaHoy);
@@ -17713,7 +17840,12 @@
     for(var d = new Date(desde); d < hasta; d.setDate(d.getDate() + 1)){
       var k = isoDe(d);
       var r = REGISTRO[k];
-      if(r){
+      // Y UN DÍA A MEDIO APUNTAR TAMPOCO CUENTA AQUÍ. Si cuenta, la media
+      // que se le manda a la IA baja con un día que no se comió así, y el
+      // lunes le dice que lleva toda la semana corta cuando no es verdad.
+      // Medido: 1.072 de media contra 1.900 de meta, por dos desayunos
+      // sueltos de fin de semana.
+      if(r && !diaIncompleto(k)){
         dias++; suma += calDe(r);
         sP += Number(r.P) || 0; sC += Number(r.C) || 0; sG += Number(r.G) || 0;
       }
