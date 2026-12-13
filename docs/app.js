@@ -3623,23 +3623,54 @@
   var CLAVE_MEDIAS = 'macros.diasAMedias';
   var MEDIAS = null;
 
-  function respuestasMedias(){
+  //  GUARDADAS POR CUENTA, no por teléfono. Todas las demás claves de la
+  //  app son del aparato y se limpian al cerrar sesión -«no dejar la lista
+  //  de comidas de alguien en un teléfono que puede no ser suyo»-, pero esa
+  //  limpieza NO corre cuando la sesión caduca sola, y salir tampoco
+  //  recarga la app, así que la copia en memoria sobrevive igual. Fue justo
+  //  el fallo que tuvo el chat.
+  //
+  //  Y aquí arrastrarlo es peor que leer la conversación de otro: una
+  //  respuesta heredada saca un día de la cuenta de la siguiente persona
+  //  SIN ENSEÑARLE LA TARJETA, porque el día ya consta como contestado. Le
+  //  cambia las calorías y no hay nada en pantalla que lo explique.
+  //
+  //  Colgarlas del id de la cuenta lo cierra sin tocar el cierre de sesión:
+  //  quien entra después no tiene respuestas, venga de donde venga.
+  function duenoDeLasMedias(){
+    return (sesion && sesion.user && sesion.user.id) || '';
+  }
+  function todasLasMedias(){
     if(MEDIAS) return MEDIAS;
     try{ MEDIAS = JSON.parse(localStorage.getItem(CLAVE_MEDIAS) || '{}') || {}; }
     catch(e){ MEDIAS = {}; }
+    // La primera versión de esto guardaba las fechas sueltas en la raíz,
+    // sin cuenta de por medio, y estuvo publicada un rato. Lo que dejara en
+    // un teléfono se tira: no se sabe de quién es, y adivinarlo mal es
+    // exactamente el fallo que se viene a cerrar. Se vuelve a preguntar, y
+    // ya está.
+    Object.keys(MEDIAS).forEach(function(k){
+      if(/^\d{4}-\d{2}-\d{2}$/.test(k)) delete MEDIAS[k];
+    });
     return MEDIAS;
+  }
+  function respuestasMedias(){
+    var todas = todasLasMedias();
+    return todas[duenoDeLasMedias()] || {};
   }
 
   function responderMedias(k, valor){
-    var r = respuestasMedias();
+    var todas = todasLasMedias();
+    var yo = duenoDeLasMedias();
+    var r = todas[yo] || (todas[yo] = {});
     r[k] = valor;
     // Se tiran las respuestas de hace más de dos meses: el diario solo se
     // descarga de 60 días atrás, así que de más atrás no hay día al que
     // puedan referirse. Sin esto la lista crece para siempre.
     var corte = iso(new Date(HOY.getTime() - 60 * 86400000));
     Object.keys(r).forEach(function(d){ if(d < corte) delete r[d]; });
-    MEDIAS = r;
-    try{ localStorage.setItem(CLAVE_MEDIAS, JSON.stringify(r)); }catch(e){}
+    MEDIAS = todas;
+    try{ localStorage.setItem(CLAVE_MEDIAS, JSON.stringify(todas)); }catch(e){}
   }
 
   // El día se salta SOLO cuando la persona dijo que le faltó apuntar. Sin
