@@ -130,10 +130,25 @@ console.log('\nY el acumulador nace con los cuatro');
      'sin él, `tot.A += x` es `undefined + x`, o sea NaN, y `(m.A || 0)` lo ' +
      'tapa\n         en cero sin que nada reviente');
 
-  // Y el que ya lo tenía bien no se mueve: la compensación del día lee los
-  // días de antes con su propio acumulador.
-  ok(/var antes = \{P:0, C:0, G:0, A:0\};/.test(fn('function actualizarMetas(){')),
-     'y el de los días de antes sigue teniéndolo');
+  // Y el OTRO acumulador, el de los días de antes, igual. Vive en
+  // `diasPrevios()` desde que se sacó de `actualizarMetas` para poder
+  // ejecutarlo; antes esto era un `/var antes = \{P:0...\}/` sobre el
+  // texto de la función, que se rompió solo con mover el código de sitio
+  // sin que el alcohol tuviera nada que ver. Ejecutarlo dice la verdad.
+  const previos = new Function(`
+    var REGISTRO = { '2026-03-02': {P:100, C:200, G:60, A:30} };
+    function iso(d){
+      return d.getFullYear() + '-' +
+             String(d.getMonth()+1).padStart(2,'0') + '-' +
+             String(d.getDate()).padStart(2,'0');
+    }
+    function diaIncompleto(){ return false; }
+    ${fn('function diasPrevios(')}
+    return diasPrevios(new Date(2026,2,1,12), new Date(2026,2,3,12));`)();
+  ok(previos.antes.A === 30,
+     'y el de los días de antes también acumula el alcohol',
+     'salió ' + previos.antes.A + ', y un NaN aquí se convierte en cero ' +
+     'callado dentro de `calDe`');
 }
 
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');
