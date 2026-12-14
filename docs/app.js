@@ -18643,6 +18643,62 @@
   //  donde decidió es lo conservador. Y se dice, que es la otra mitad.
   var PASO_MAXIMO = 250;
 
+  // MOVER LAS CALORIAS DEL CIERRE SIN DILUIR LA PROTEINA.
+  //
+  //  Esto escalaba los tres macros por el mismo factor -`P * nuevas/antes`-,
+  //  asi que cada recorte del lunes recortaba tambien la proteina. Y es
+  //  justo lo que el prompt del cierre le PROHIBE a la IA: "no aprietes
+  //  nunca con la proteina corta, que eso es adelgazar perdiendo musculo".
+  //  La IA obedecia y el codigo se la quitaba despues, por aritmetica, sin
+  //  que nadie lo decidiera ni apareciera en ningun sitio.
+  //
+  //  Medido en una cuenta real el 14-dic-2026: de 2.253 a 2.046 calorias
+  //  en tres meses dejaron 162 g de proteina en 147 -de 2,0 g/kg a 1,79-
+  //  mientras la persona ganaba un kilo. Los otros tres perfiles seguian
+  //  clavados en 2,00 g/kg por la unica razon de que a ellos la IA no les
+  //  habia ajustado nada todavia.
+  //
+  //  La proteina se queda donde esta y el cambio entero va a carbo y
+  //  grasa, repartido por lo que cada uno aporta: a quien ya come poca
+  //  grasa no se le quita casi nada de ahi. Es la misma regla de
+  //  `quitarCalorias`, que ya protegia la proteina en el suelo del dia y
+  //  en la reserva de un evento; lo que faltaba era que valiera tambien
+  //  para el cierre, que es el unico de los tres que mueve la meta de
+  //  verdad.
+  //
+  //  Y NO SE RECALCULA DESDE EL PESO. Seria la otra forma de arreglarlo
+  //  -`peso * 2` otra vez- y pisaria los gramos que puso a mano un
+  //  entrenador, que es exactamente el tipo de decision que la 0047 se
+  //  puso a proteger. Lo que se arregla aqui es que el cierre la diluya,
+  //  no quien la eligio.
+  //
+  //  EL TOPE DE LA MITAD es el unico caso en que la proteina si cede: con
+  //  mas de la mitad de las calorias en proteina no queda sitio para la
+  //  grasa, y dejar a alguien sin grasa por proteger la proteina es
+  //  cambiar un problema por otro.
+  function repartirSinTocarProteina(m, nuevas){
+    var cal = Number(nuevas);
+    var P = Math.max(0, Math.round(Number(m && m.P) || 0));
+    var C = Math.max(0, Number(m && m.C) || 0);
+    var G = Math.max(0, Number(m && m.G) || 0);
+    if(!(cal > 0)) return { P: P, C: Math.round(C), G: Math.round(G) };
+
+    var tope = Math.floor((cal / 2) / 4);
+    if(P > tope) P = tope;
+
+    var resto = cal - P * 4;                 // lo que queda para carbo y grasa
+    var calC = C * 4, calG = G * 9, base = calC + calG;
+    // Sin carbo ni grasa de los que partir no hay proporcion que respetar,
+    // y hay que dejar la meta cuadrada: el resto entero se va a carbos.
+    if(base <= 0) return { P: P, C: Math.max(0, Math.round(resto / 4)), G: 0 };
+
+    return {
+      P: P,
+      C: Math.max(0, Math.round((resto * (calC / base)) / 4)),
+      G: Math.max(0, Math.round((resto * (calG / base)) / 9))
+    };
+  }
+
   // LOS TOPES DE LAS COLUMNAS DEL PERFIL: 0-600 de proteína, 0-900 de
   // carbohidrato, 0-400 de grasa, puestos desde la 0001.
   //
@@ -18725,8 +18781,9 @@
       toast('toastPeso', 'No te bajo de ' + mil(suelo) + ' cal: es lo que ' +
             'gastas en reposo. Por debajo de ahí, pregúntale a un profesional.');
     }
-    var f = nuevas / antes;
-    var P = Math.round(m.P * f), C = Math.round(m.C * f), G = Math.round(m.G * f);
+    // La proteina NO se escala con las calorias: ver `repartirSinTocarProteina`.
+    var rep = repartirSinTocarProteina(m, nuevas);
+    var P = rep.P, C = rep.C, G = rep.G;
 
     // LO QUE LA SALUD DECLARADA NO DEJA TOCAR.
     //

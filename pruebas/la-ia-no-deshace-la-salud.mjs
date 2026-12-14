@@ -161,6 +161,9 @@ console.log('\nY el cierre llama a la salud de verdad');
       // también: son los que impiden que de aquí salga una meta que la
       // base rechaza, y el orden importa —después de la salud, no antes—.
       ['var PASO_MAXIMO = ' + (APP.match(/var PASO_MAXIMO = (\d+);/) || [])[1] + ';',
+       // Y el reparto que protege la proteina, que es por donde pasan
+       // ahora los tres macros: sin el, `aplicarCaloriasNuevas` no corre.
+       sacar('function repartirSinTocarProteina('),
        sacar('function conTopesDeColumna('),
        sacar('function conPaso('),
        sacar('function sueloDeCalorias('),
@@ -223,9 +226,20 @@ console.log('\nY el cierre llama a la salud de verdad');
   const tras = Math.min(2000, antes + PASO);
   ok(tras === antes + PASO, 'el caso de abajo pide más de un paso',
      'si deja de pasarse del tope, esta comprobación ya no mide lo que cree');
-  ok(normal.P === Math.round(140 * (tras / antes)),
-     'y a quien no marcó nada se le aplica tal cual, como siempre',
-     'P' + normal.P + ', esperaba ' + Math.round(140 * (2000 / antes)));
+  // LA PROTEÍNA YA NO SE ESCALA. Aquí esta prueba pedía 163 g -los 140
+  // por la regla de tres- y eso era el fallo, no la regla: cada vez que el
+  // cierre movía las calorías movía la proteína con ellas, y hacia abajo
+  // eso es adelgazar perdiendo músculo. Se queda donde estaba y el cambio
+  // entero va a carbo y grasa. Ver `la-proteina-no-se-diluye`.
+  ok(normal.P === 140,
+     'y a quien no marcó nada no se le toca la proteína',
+     'P' + normal.P + ', esperaba 140');
+  ok(normal.C > 180 && normal.G > 49,
+     'las calorías que entran van a carbo y grasa',
+     'C' + normal.C + ' G' + normal.G);
+  ok(Math.abs((normal.P * 4 + normal.C * 4 + normal.G * 9) - tras) <= 8,
+     'y la meta sigue cuadrando con lo que dejó el tope de paso',
+     'son ' + (normal.P * 4 + normal.C * 4 + normal.G * 9) + ', esperaba ' + tras);
 }
 
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');
