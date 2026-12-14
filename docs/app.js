@@ -667,6 +667,225 @@
   // Va por NOMBRE y no por id de fila: así sobrevive a reordenar la rutina,
   // y si borras un ejercicio y lo vuelves a crear sigue comparando contra lo
   // que levantabas antes, que es lo que la persona espera.
+  // ---- QUE TOCA HOY EN CADA EJERCICIO ----
+  //
+  //  La app sabia decir si subiste. No sabia decir cuanto subir, que es lo
+  //  unico que de verdad hace falta cuando estas delante de la barra.
+  //
+  //  DOBLE PROGRESION, que es la regla que usa todo el mundo: primero se
+  //  suben repeticiones dentro de un rango, y solo al llegar arriba del
+  //  rango en TODAS las series se sube el peso y las repeticiones vuelven
+  //  abajo. Subir peso cada vez que cierras es demasiado para un lateral o
+  //  un curl, y es donde la gente se atasca.
+  //
+  //  EL RANGO NO SE GUARDA EN NINGUN SITIO, Y ESO ES A PROPOSITO.
+  //
+  //   La primera version anadia tres columnas a `routine_exercises` -reps
+  //   minimas, maximas y cuanto subir- y una hoja para editarlas. Tres
+  //   campos por ejercicio que nadie va a rellenar: exactamente el destino
+  //   de `rest_seconds`, que existe desde la 0001 y no usa nadie.
+  //
+  //   El rango se APRENDE de su propio historial. Cada vez que subio de
+  //   peso, las repeticiones que hizo justo despues son el suelo de su
+  //   rango y las que hacia justo antes son el techo. Eso es su rango de
+  //   verdad y no el que habria tecleado, y mejora solo cuanto mas entrena.
+  //   Sin historial suficiente se usa la forma de siempre: donde esta
+  //   ahora, y cuatro repeticiones mas arriba.
+  //
+  //  SOLO LAS SERIES MARCADAS, con el mismo respaldo que el volumen y el
+  //  peso maximo: si no hay ninguna marcada se cuentan todas, porque mucha
+  //  gente no usa las palomitas y dejarle el ejercicio sin consejo seria
+  //  peor que contarle una intencion.
+  function seriesQueCuentan(series){
+    var l = (series || []).filter(function(s){
+      return s && (Number(s.reps) || 0) > 0;
+    });
+    var hechas = l.filter(function(s){ return s.hecho; });
+    return hechas.length ? hechas : l;
+  }
+
+  // Como trabajo ese dia: el peso de arriba y las repeticiones que hizo en
+  // la PEOR de las series de ese peso. La peor y no la media: la doble
+  // progresion sube cuando se cierra el rango entero, y una serie que se
+  // quedo corta es el rango sin cerrar.
+  function comoTrabajo(series){
+    var l = seriesQueCuentan(series);
+    if(!l.length) return null;
+    var peso = l.reduce(function(m, s){ return Math.max(m, Number(s.peso) || 0); }, 0);
+    var deEsePeso = l.filter(function(s){ return (Number(s.peso) || 0) === peso; });
+    var reps = deEsePeso.reduce(function(m, s){
+      return Math.min(m, Number(s.reps) || 0);
+    }, Infinity);
+    return { peso: peso, reps: isFinite(reps) ? reps : 0, cuantas: deEsePeso.length };
+  }
+
+  // CUANTO SE SUBE, por el peso que ya mueve. Un disco de 2,5 en un lateral
+  // de 8 kg es un salto del 30%; en una sentadilla de 100 no se nota. No se
+  // le pregunta a nadie porque la respuesta se ve en el numero.
+  function cuantoSube(peso){
+    if(!(peso > 0)) return 0;              // sin lastre no hay peso que subir
+    if(peso < 20) return 1;
+    if(peso < 80) return 2.5;
+    return 5;
+  }
+
+  // El rango que ensena su propio historial. Se mira hacia atras hasta la
+  // ultima vez que subio de peso en ese ejercicio.
+  function rangoAprendido(dias){
+    for(var i = dias.length - 1; i > 0; i--){
+      var hoy = comoTrabajo(dias[i].series), ayer = comoTrabajo(dias[i-1].series);
+      if(!hoy || !ayer) continue;
+      if(hoy.peso > ayer.peso && hoy.reps > 0 && ayer.reps > hoy.reps){
+        return { suelo: hoy.reps, techo: ayer.reps };
+      }
+    }
+    return null;
+  }
+
+  // Cuantas semanas lleva sin subir de peso en ese ejercicio. Por semanas y
+  // no por sesiones: quien entrena pecho tres veces en siete dias no lleva
+  // tres semanas atorado, lleva una.
+  function semanasSinSubir(dias){
+    var ult = comoTrabajo(dias[dias.length - 1].series);
+    if(!ult) return 0;
+    for(var i = dias.length - 1; i > 0; i--){
+      var a = comoTrabajo(dias[i].series), b = comoTrabajo(dias[i-1].series);
+      if(a && b && a.peso > b.peso){
+        return Math.floor((fechaDe(dias[dias.length-1].fecha) - fechaDe(dias[i].fecha))
+                          / 604800000);
+      }
+    }
+    // Nunca subio: se cuenta desde el principio de lo que hay.
+    return Math.floor((fechaDe(dias[dias.length-1].fecha) - fechaDe(dias[0].fecha))
+                      / 604800000);
+  }
+
+  function fechaDe(f){ var d = new Date(String(f) + 'T12:00:00'); return isNaN(d) ? 0 : d; }
+
+  // LO QUE SE LE DICE. Devuelve null cuando no hay nada que decir, que es
+  // la mitad de las veces y es la respuesta correcta: una app que siempre
+  // tiene un consejo deja de tener ninguno.
+  function queTocaHoy(dias){
+    if(!Array.isArray(dias) || !dias.length) return null;
+    var ult = comoTrabajo(dias[dias.length - 1].series);
+    if(!ult || !(ult.reps > 0)) return null;
+
+    // SIN RANGO APRENDIDO, la forma de siempre: donde esta y cuatro mas
+    // arriba. Hubo aqui un guardia que rehacia el rango cuando lo pasaba
+    // por arriba -"un rango que ya no lo contiene"- y estaba al reves:
+    // hacer 14 donde tu techo son 12 es justo la senal de que toca peso, y
+    // aquello le respondia "haz 15". Lo cazo una mutacion que no moria.
+    var r = rangoAprendido(dias) || { suelo: ult.reps, techo: ult.reps + 4 };
+
+    var paso = cuantoSube(ult.peso);
+
+    // LA DESCARGA, primero: si lleva tres semanas sin subir, el consejo no
+    // es apretar mas. Una semana al 90% y a la siguiente se retoma; es lo
+    // que rompe un atasco, y seguir empujando es lo que lo alarga.
+    //  Y SOLO SI SIGUE EN SU TECHO. Quien volvio con menos peso del que
+    //  movia ya se descargo solo -una lesion, un paron, un mal dia- y
+    //  bajarle otro 10% encima es mandarlo hacia atras dos veces. Se vio en
+    //  la prueba: de 60 a 40 por su cuenta, y esto le proponia 35.
+    var ultimos = dias.slice(-3).map(function(d){ return comoTrabajo(d.series); });
+    var techo = ultimos.reduce(function(m, x){
+      return x ? Math.max(m, x.peso) : m;
+    }, 0);
+    if(semanasSinSubir(dias) >= 3 && ult.peso > 0 && ult.peso >= techo){
+      var baja = Math.round((ult.peso * 0.9) / paso) * paso;
+      if(baja > 0 && baja < ult.peso){
+        return { tipo:'descarga', peso: baja, reps: ult.reps,
+                 antes: ult.peso, semanas: semanasSinSubir(dias) };
+      }
+    }
+
+    // Cerro el rango arriba en todas las series: toca peso.
+    if(ult.reps >= r.techo && paso > 0){
+      return { tipo:'peso', peso: ult.peso + paso, reps: r.suelo, antes: ult.peso };
+    }
+
+    // Si no, una repeticion mas al mismo peso.
+    //
+    //  Y SIN LASTRE, SIEMPRE. El rango tiene techo porque arriba del techo
+    //  esta el disco siguiente; en una dominada no hay disco siguiente, asi
+    //  que el techo no significa nada y lo unico que se puede hacer es otra
+    //  repeticion. Sin esto, quien llegaba a 12 dominadas se quedaba sin
+    //  consejo para siempre. Lo cazo una mutacion que resulto tener razon.
+    if(ult.reps < r.techo || paso === 0){
+      return { tipo:'reps', peso: ult.peso, reps: ult.reps + 1, antes: ult.reps };
+    }
+    return null;
+  }
+
+  // Los kilos, como los escribe la gente: 62,5 y no 62.50; 60 y no 60,0.
+  function kg(n){
+    var x = Math.round(Number(n) * 100) / 100;
+    return (x % 1 === 0 ? String(x) : x.toFixed(1).replace('.', ',')) + ' kg';
+  }
+
+  // UNA LINEA, NO UN PANEL. Es un consejo, no una orden, y vive debajo del
+  // nombre del ejercicio en gris: se lee de pasada y no pide nada. Tocarla
+  // la cumple. Sin consejo no hay nada que ver, que es la mitad de los
+  // ejercicios la mitad de las veces.
+  function pintarQueToca(card, nombre){
+    var el = card.querySelector('.ex-toca');
+    if(!el) return;
+    // Lo que se escribio HOY manda sobre el consejo: si ya tecleaste el
+    // peso de hoy, la linea sobra y estorba.
+    if(card.getAttribute('data-tocado')){ el.hidden = true; return; }
+
+    var r = queTocaHoy(SERIES_DE[nombre] || []);
+    if(!r){ el.hidden = true; return; }
+
+    var texto;
+    if(r.tipo === 'peso'){
+      texto = '\u2191 ' + kg(r.peso) + ' \u00b7 ' + r.reps + ' reps';
+    }else if(r.tipo === 'reps'){
+      // Sin lastre no se nombra un peso que no hay.
+      texto = '\u2191 ' + r.reps + ' reps' + (r.peso > 0 ? ' \u00b7 ' + kg(r.peso) : '');
+    }else{
+      texto = 'descarga \u00b7 ' + kg(r.peso);
+    }
+    el.textContent = texto;
+    el.className = 'ex-toca' + (r.tipo === 'descarga' ? ' baja' : '');
+    el.title = r.tipo === 'descarga'
+      ? r.semanas + ' semanas sin subir de ' + kg(r.antes) + '. Una semana al 90% y se retoma.'
+      : 'Tocar para ponerlo en las series';
+    el.setAttribute('data-peso', r.peso);
+    el.setAttribute('data-reps', r.reps);
+    el.hidden = false;
+  }
+
+  // Y CUMPLIRLO ES UN TOQUE. Rellena las series y se quita de en medio: lo
+  // que queda en pantalla es la rutina de hoy, no el consejo sobre ella.
+  // Aparte del manejador para poder ejecutarla en una prueba sin inventarse
+  // un evento: lo que hay que comprobar es que RELLENA las series, y con el
+  // manejador dentro la prueba acabaria mirando como esta escrito.
+  function aplicarQueToca(card, b){
+    var peso = Number(b.getAttribute('data-peso')) || 0;
+    var reps = Number(b.getAttribute('data-reps')) || 0;
+    Array.from(card.querySelectorAll('.sets-table tr')).forEach(function(tr){
+      var ins = tr.querySelectorAll('.set-input');
+      if(ins.length < 2) return;
+      ins[0].value = reps;
+      ins[1].value = peso;
+    });
+    // Marcarla como tocada es lo que hace que el porcentaje en vivo vuelva
+    // a comparar, igual que al teclear a mano. Y quita la linea: lo que
+    // queda en pantalla es la rutina de hoy, no el consejo sobre ella.
+    card.setAttribute('data-tocado', '1');
+    b.hidden = true;
+  }
+
+  exList.addEventListener('click', function(e){
+    var b = e.target.closest('.ex-toca');
+    if(!b) return;
+    var card = b.closest('.exercise-card');
+    if(!card) return;
+    aplicarQueToca(card, b);
+    recalcCard(card);
+    programarGuardado();
+  });
+
   function ponerReferencias(){
     Array.from(exList.querySelectorAll('.exercise-card')).forEach(function(card){
       var el = card.querySelector('.ex-name');
@@ -675,6 +894,7 @@
       var hist = HISTORIAL[nombre];
       if(hist && hist.length) card.setAttribute('data-prev-vol', hist[hist.length - 1]);
       else card.removeAttribute('data-prev-vol');
+      pintarQueToca(card, nombre);
     });
     recalcAll();
   }
@@ -686,7 +906,7 @@
     card.className = 'exercise-card';
     card.innerHTML = '<div class="ex-head"><div class="ex-top">'+
       '<div><div class="ex-name">'+escapar(name)+' <span class="nota-badge" hidden title="Tiene notas" aria-label="Tiene notas"><svg><use href="#i-hoja"/></svg></span></div>'+
-      '<div class="nota-previa" hidden title="Toca «notas» para verla entera"></div><div class="ex-delta"></div></div>'+
+      '<div class="nota-previa" hidden title="Toca «notas» para verla entera"></div><div class="ex-delta"></div><button class="ex-toca" hidden></button></div>'+
       '<div class="ex-vol"><span class="rot">vol</span> <b class="vol-num">0</b><span class="prev"></span></div></div>'+
       '<div class="ex-pills">'+
       '<button class="chip" data-act="grafica"><svg><use href="#i-grafica"/></svg>gráfica</button>'+
@@ -1093,7 +1313,7 @@
       '<div class="ex-head"><div class="ex-top">' +
       '<div><div class="ex-name">' + escapar(ej.nombre) +
         ' <span class="nota-badge" hidden title="Tiene notas" aria-label="Tiene notas"><svg><use href="#i-hoja"/></svg></span></div>' +
-        '<div class="nota-previa" hidden title="Toca «notas» para verla entera"></div><div class="ex-delta"></div></div>' +
+        '<div class="nota-previa" hidden title="Toca «notas» para verla entera"></div><div class="ex-delta"></div><button class="ex-toca" hidden></button></div>' +
       '<div class="ex-vol"><span class="rot">vol</span> <b class="vol-num">0</b><span class="prev"></span></div></div>' +
       '<div class="ex-pills">' +
       '<button class="chip" data-act="grafica"><svg><use href="#i-grafica"/></svg>gráfica</button>' +
@@ -1389,6 +1609,7 @@
       .then(function(ss){
         Object.keys(SESIONES).forEach(function(k){ delete SESIONES[k]; });
         Object.keys(HISTORIAL).forEach(function(k){ delete HISTORIAL[k]; });
+        Object.keys(SERIES_DE).forEach(function(k){ delete SERIES_DE[k]; });
 
         (ss || []).forEach(function(s){
           SESIONES[s.session_date] = true;
@@ -1412,6 +1633,14 @@
 
             if(!(vol > 0)) return;
             (HISTORIAL[e.nombre] = HISTORIAL[e.nombre] || []).push(Math.round(vol));
+            (SERIES_DE[e.nombre] = SERIES_DE[e.nombre] || []).push({
+              fecha: s.session_date,
+              series: (Array.isArray(e.series) ? e.series : []).map(function(x){
+                return { reps: Number(x && x.reps) || 0,
+                         peso: Number(x && x.peso) || 0,
+                         hecho: !!(x && x.hecho) };
+              })
+            });
           });
         });
         pintarEjercicio();
@@ -1495,6 +1724,17 @@
   // Volumen de sesiones anteriores por ejercicio. Se llena al guardar
   // sesiones; hasta entonces la gráfica avisa de que faltan datos.
   var HISTORIAL = {};
+
+  // LAS SERIES, no solo el volumen. `HISTORIAL` guarda un numero por sesion
+  // -lo que pinta la grafica-, y de un numero no sale ningun consejo: para
+  // decir que peso toca hoy hay que saber a cuanto y a cuantas se trabajo.
+  // El dato YA venia en `workout_sessions.exercises[].series` desde
+  // siempre; se tiraba al reducirlo a volumen.
+  //
+  //  {nombre: [{fecha, series:[{reps, peso, hecho}]}, ...]} en orden de
+  //  fecha, igual que `HISTORIAL`, y por NOMBRE por lo mismo: sobrevive a
+  //  reordenar la rutina y a borrar y recrear un ejercicio.
+  var SERIES_DE = {};
   function abrirGrafica(card, nombre){
     var hist = (HISTORIAL[nombre] || []).slice();
     var volHoy = 0;
@@ -6337,6 +6577,11 @@
       if(vol > 0){
         if(!HISTORIAL[nombre]) HISTORIAL[nombre] = [];
         HISTORIAL[nombre].push(vol);
+        // Y sus series, para que el consejo de la proxima vez cuente con
+        // hoy sin esperar a recargar la app.
+        (SERIES_DE[nombre] = SERIES_DE[nombre] || []).push({
+          fecha: fecha, series: series.slice()
+        });
 
         // El porcentaje se apaga: la sesión ya está hecha. Vuelve a salir
         // la próxima vez, en cuanto se cambien reps o peso, comparado
@@ -6529,6 +6774,7 @@
       if(!habiaSesion) delete SESIONES[fecha];
       detalle.forEach(function(d){
         if(HISTORIAL[d.nombre]) HISTORIAL[d.nombre].pop();
+        if(SERIES_DE[d.nombre]) SERIES_DE[d.nombre].pop();
       });
       // Y lo que se VE, que era lo que faltaba por deshacer.
       palomitasAntes.forEach(function(v){ v.classList.add('done'); });

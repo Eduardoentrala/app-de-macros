@@ -137,7 +137,7 @@ console.log('\nEl cronómetro de hoy no se le cuelga a la sesión de ayer');
       (sel === '.exercise-card' ? [card] : []), querySelector: () => null };
 
     const api = new Function(
-      'exList', 'SESIONES', 'HISTORIAL', 'iso', 'HOY', 'volumenDeSerie',
+      'exList', 'SESIONES', 'HISTORIAL', 'SERIES_DE', 'iso', 'HOY', 'volumenDeSerie',
       'saveCurrentDay', 'pintarEjercicio', 'recalcAll', 'toast', 'sesion',
       'activeTab', 'programarGuardado', 'sbFetch', 'pararCrono',
       'volverAHoyLaSesion', 'mil', 'sesionInicio', 'DIA_SESION', `
@@ -145,7 +145,7 @@ console.log('\nEl cronómetro de hoy no se le cuelga a la sesión de ayer');
       function diaDeLaSesion(){ return DIA_SESION || HOY; }
       ${sinC(f)}
       return guardarSesionAhora;
-    `)(exList, {}, {}, (d) => d.iso, { iso: '2026-11-20' }, (r, p) => r * p,
+    `)(exList, {}, {}, {}, (d) => d.iso, { iso: '2026-11-20' }, (r, p) => r * p,
        () => {}, () => {}, () => {}, () => {}, { user: { id: 'u1' } },
        () => null, () => {},
        (ruta, op) => { enviado.push({ ruta, op }); return Promise.resolve([]); },
