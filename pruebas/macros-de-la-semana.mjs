@@ -48,16 +48,13 @@ const isoDe = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2
                      '-' + String(d.getDate()).padStart(2, '0');
 const calDe = (m) => m.P * 4 + m.C * 4 + m.G * 9;
 
-// `diaIncompleto` es el día que la persona dijo que se quedó a medio
-// apuntar; aquí no hay ninguno, así que siempre dice que no. Lo suyo se
-// prueba en `el-dia-a-medio-apuntar`: esta prueba es de las medias.
-function correr(REGISTRO, meta, ancla, hoy, aMedias = {}) {
+function correr(REGISTRO, meta, ancla, hoy) {
   const f = new Function(
     'REGISTRO', 'leerMetas', 'anclaSemana', 'HOY', 'isoDe', 'calDe', 'PESOS',
-    'cambiosDeMetaEn', 'Date', 'diaIncompleto',
+    'cambiosDeMetaEn', 'Date',
     sacar('function datosDeLaSemana(anterior){') + '; return datosDeLaSemana(true);');
   return f(REGISTRO, () => meta, ancla, hoy, isoDe, calDe, {},
-           () => null, Date, (k) => aMedias[k] === 'falto');
+           () => null, Date);
 }
 
 // Una semana cerrada: siete días apuntados, corto de proteína y de carbos.
