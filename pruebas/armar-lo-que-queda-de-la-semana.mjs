@@ -217,5 +217,67 @@ console.log('\n5. Y EL ICONO DEL BOTÓN YA NO SE BORRA');
 ok(/if\(!huecos\.length\) return siguiente\(\);/.test(APP.replace(/\r/g, '')),
    'y la puerta sigue siendo un `if`, no un paso de largo');
 
+
+// ------------------------------------------------------------------
+console.log('\n6. Y NINGÚN BOTÓN CON ICONO SE LO DEJA BORRAR');
+{
+  // El fallo del <svg> no era solo del botón de armar. Se buscaron todos
+  // los `<button id="x"><svg>` del index y se miró cuál recibía
+  // `textContent = algo`. Salieron cuatro: los dos de armar, el de copiar
+  // un plan y el de analizar una foto.
+  //
+  //  Esta prueba es la que impide que vuelva a pasar con el quinto. No
+  //  comprueba los cuatro de memoria: LEE EL INDEX, saca los botones que
+  //  empiezan por <svg> y exige que a ninguno se le escriba el texto a lo
+  //  bruto. Un botón nuevo con icono entra solo en la lista.
+  const HTML = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+  const conIcono = [...HTML.matchAll(/<button[^>]*id="([a-zA-Z0-9_]+)"[^>]*>\s*<svg/g)]
+    .map((m) => m[1]);
+  ok(conIcono.length >= 4, 'se encuentran los botones con icono en el index',
+     conIcono.join(', '));
+
+  // Por id directo.
+  const porId = conIcono.filter((id) =>
+    new RegExp("getElementById\\('" + id + "'\\)\\.textContent\\s*=").test(APP));
+  ok(porId.length === 0, 'a ninguno se le escribe `textContent` por su id',
+     porId.join(', '));
+
+  // Y por variable: los sitios donde se guarda el botón en una variable y
+  // luego se le pisa el texto. Se mira la función entera de cada uno.
+  const sospechas = [];
+  for (const id of conIcono) {
+    const re = new RegExp("(?:var|const|let)\\s+(\\w+)\\s*=\\s*(?:document\\.)?getElementById\\('" + id + "'\\)", 'g');
+    for (const m of APP.matchAll(re)) {
+      const trozo = APP.slice(m.index, m.index + 3000);
+      if (new RegExp("\\b" + m[1] + "\\.textContent\\s*=").test(trozo))
+        sospechas.push(id + ' (' + m[1] + ')');
+    }
+  }
+  ok(sospechas.length === 0,
+     'ni guardándolo en una variable y pisándolo después',
+     sospechas.join(', '));
+
+  // Y EL CASO QUE SE ESCAPÓ A LAS DOS DE ARRIBA. `fcAnalizar` coge su
+  // botón con `var btn = this` dentro del manejador, no con un
+  // `getElementById`, así que un barrido por variables declaradas no lo
+  // veía. Lo cazó una mutación, no el ojo.
+  //
+  //  Así que esto mira LA ZONA de cada botón con icono: desde donde se le
+  //  nombra, unas líneas de código, buscando cualquier `.textContent =`
+  //  sobre `btn`, `b` o `this`. Más amplio de la cuenta a propósito: es un
+  //  guardia, y prefiere molestar a dejar pasar.
+  const crudas = [];
+  for (const id of conIcono) {
+    for (const m of APP.matchAll(new RegExp("'" + id + "'", 'g'))) {
+      const zona = APP.slice(m.index, m.index + 2500);
+      const mal = zona.match(/\b(?:btn|b|this)\.textContent\s*=/);
+      if (mal) crudas.push(id + ': ' + mal[0]);
+    }
+  }
+  ok(crudas.length === 0,
+     'ni cogiéndolo con `this` dentro del manejador',
+     crudas.join(' | '));
+}
+
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');
 process.exit(fallan ? 1 : 0);

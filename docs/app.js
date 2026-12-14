@@ -13732,8 +13732,8 @@
     var notaOrigen = (document.getElementById('peNota') || {}).value || '';
     var btn = document.getElementById('peCopiar');
     var antes = btn ? btn.textContent : '';
-    if(btn){ btn.disabled = true; btn.textContent = 'Copiando…'; }
-    var soltar = function(){ if(btn){ btn.disabled = false; btn.textContent = antes; } };
+    if(btn){ btn.disabled = true; textoDeBoton(btn, 'Copiando…'); }
+    var soltar = function(){ if(btn){ btn.disabled = false; textoDeBoton(btn, antes); } };
 
     // LA COPIA TAMBIÉN VA A TROZOS.
     //
@@ -13778,7 +13778,7 @@
         if(paso >= trozos.length) return Promise.resolve();
         var dias = trozos[paso++];
         if(btn && trozos.length > 1){
-          btn.textContent = 'Copiando… ' + paso + ' de ' + trozos.length;
+          textoDeBoton(btn, 'Copiando… ' + paso + ' de ' + trozos.length);
         }
         return iaLlamar({
           accion: 'plan',
@@ -15484,7 +15484,7 @@
     if(!fichaDe || !sesion) return;
     if(!METRICAS){ toast('toastCliente', 'Espera a que lleguen sus números'); return; }
     var btn = this, antes = btn.textContent;
-    btn.disabled = true; btn.textContent = 'Pensando…';
+    btn.disabled = true; textoDeBoton(btn, 'Pensando…');
 
     // El id va aparte de los numeros: el servidor comprueba con el que
     // quien pide el analisis puede ver a esa persona. Fiarse solo de los
@@ -15513,7 +15513,7 @@
         });
       })
       ['catch'](function(e){ toast('toastCliente', traducirError(e.message)); })
-      .then(function(){ btn.disabled = false; btn.textContent = antes; });
+      .then(function(){ btn.disabled = false; textoDeBoton(btn, antes); });
   });
 
   // ---- Los paneles, con datos reales ----

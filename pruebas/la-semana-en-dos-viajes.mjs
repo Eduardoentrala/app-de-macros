@@ -373,7 +373,7 @@ console.log('\nY el editor abre en el día de hoy');
 //  «No se pudo copiar: El asistente tardó demasiado».
 // ------------------------------------------------------------------
 function copiar(fuente, contesta) {
-  const btn = { textContent: 'Copiar a otra persona', disabled: false };
+  const btn = botonFalso('Copiar a otra persona');
   const campos = {
     peCopiar: btn, peNota: { value: 'sin pescado' }, peNombre: { value: '' },
     peMetas: { innerHTML: '' }
@@ -402,6 +402,7 @@ function copiar(fuente, contesta) {
     // Igual que el volcado: la copia traduce el día del modelo con
     // `diaCanonico` antes de colocarlo.
     sinC(fn('function diaCanonico(')) + ';' +
+    sinC(fn('function textoDeBoton(')) + ';' +
     sinC(fn('function copiarPlanA(destino){')) + ';' +
     'return function(){ return copiarPlanA({ id: 9, nombre: "Mamá" }); };'
   )(
