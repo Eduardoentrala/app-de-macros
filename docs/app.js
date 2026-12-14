@@ -16200,6 +16200,15 @@
         PESO_CINTURA_LISTOS = true;
         // Con los pesajes de verdad delante, el perfil se pone al día.
         ponerPesoDeLaBascula();
+        // JUSTO DESPUES DEL PESO Y NO ANTES: el suelo es `peso * 2`, y el
+        // peso que vale es el que acaba de traer la bascula. Al reves se
+        // calcularia sobre el cuerpo de la semana pasada.
+        //
+        //  Y aqui y no solo en el cierre, porque el cierre es semanal y
+        //  puede no tocar nada en un mes. Esto no mueve nada salvo que
+        //  haya algo que arreglar, asi que el dia que esta bien —que son
+        //  casi todos— no hace nada.
+        try{ cuidarLaProteina(); }catch(e){ apuntarFallo('suelo_proteina', e); }
         pintarCintura();
         // Se declara AQUÍ y no arriba. Antes venía del bloque del diario,
         // que compartía este `hoy`; al sacar ese bloque a `llenarDiario()`
@@ -19076,6 +19085,11 @@
       caja.textContent = r.mensaje || '';
 
       if(r.ajusto && r.cal_nueva) aplicarCaloriasNuevas(r.cal_nueva);
+      // Y DESPUES, siempre: ajustara o no las calorias, la proteina tiene
+      // su suelo. Si fuera solo cuando ajusta, a quien no se le mueve la
+      // meta en un mes no se le arregla nunca — y es justo a quien lleva
+      // mas tiempo con el numero viejo.
+      try{ cuidarLaProteina(); }catch(e){ apuntarFallo('suelo_proteina', e); }
       guardarChequeo(r, laFoto);
 
       // LO QUE EL CIERRE APRENDIÓ DE ESTA PERSONA.
@@ -19229,6 +19243,77 @@
       C: Math.max(0, Math.round((resto * (calC / base)) / 4)),
       G: Math.max(0, Math.round((resto * (calG / base)) / 9))
     };
+  }
+
+  // DOS GRAMOS POR KILO ES UNA PROMESA, NO LA CUENTA DE UN DÍA.
+  //
+  //  `macrosPara` pone `peso * 2` al darse de alta y nadie lo vuelve a
+  //  mirar jamás. El peso SÍ se actualiza solo —`ponerPesoDeLaBascula` lo
+  //  trae de la media de siete días—, y el basal y el suelo de calorías
+  //  van con él; la proteína se queda en el número de aquel día.
+  //
+  //  Y encima, hasta `repartirSinTocarProteina`, el cierre la escalaba con
+  //  las calorías, así que además bajaba. El caso real: 147 g con 82 kg,
+  //  o sea 1,79 g/kg, cuando la app había prometido 2. Aquel arreglo paró
+  //  la hemorragia; no devolvió lo perdido, porque conservar no es reparar.
+  //
+  //  ESTO ES UN SUELO, NO UNA CIFRA. Recalcular `peso * 2` cada lunes
+  //  pisaría los gramos que puso a mano un entrenador —lo que la 0047 se
+  //  puso a proteger— y movería el número cada semana por moverlo. Un
+  //  suelo solo actúa cuando hay algo que arreglar: si la proteína ya está
+  //  por encima no se toca nada, y entonces esto no escribe nada.
+  //
+  //  Y LAS CALORÍAS NO SE MUEVEN. Los gramos salen de carbohidrato y grasa
+  //  con la misma regla de siempre, repartidos por lo que cada uno aporta.
+  //  Subir la proteína no es comer más: es comer lo mismo, mejor repartido.
+  function cuidarLaProteina(){
+    var m = leerMetas(), cal = calDe(m);
+    if(!(cal > 0)) return false;
+    var b = gastoEstimado();
+    if(!b) return false;
+
+    // El peso lo mantiene al día la báscula: ver `ponerPesoDeLaBascula`.
+    // Sin peso esto sale NaN y lo para el `if` de abajo, que es el mismo
+    // que para a quien ya está por encima.
+    var suelo = Math.round(b.peso * 2);
+
+    // Aquí había un `Math.min` con la mitad de las calorías. Sobraba:
+    // `repartirSinTocarProteina` ya aplica ese tope, es su regla y tiene
+    // su prueba. Se quitó porque ninguna mutación lo mataba — dos sitios
+    // con la misma regla es el sitio donde una se queda vieja.
+
+    // El tope renal manda sobre los 2 g/kg, aquí igual que al darse de
+    // alta: quien sabe de eso es `ajustarPorSalud`, no esta función.
+    var conds = condicionesElegidas();
+    if(conds.length){
+      suelo = Math.min(suelo, ajustarPorSalud(
+        { cal: cal, P: suelo, C: m.C, G: m.G, gasto: b.gasto, peso: b.peso },
+        conds, { soloTopes: true }).P);
+    }
+
+    var rep = repartirSinTocarProteina({ P: suelo, C: m.C, G: m.G }, cal);
+    var t = conTopesDeColumna(rep.P, rep.C, rep.G);
+
+    // UN SOLO GUARDIA, Y AL FINAL. Aquí hubo dos más —«ya está por encima»
+    // y el tope de la mitad de las calorías— y ninguna mutación los
+    // mataba: lo que decidían ya lo decide esta línea. Un suelo que no
+    // sube nada no es un suelo, así que no se escribe.
+    //
+    //  Y mirando el número DE SALIDA y no el de entrada, se cubre todo de
+    //  una vez: quien ya estaba por encima, el tope renal, el tope de la
+    //  mitad, los topes de columna, y el perfil a medias —sin peso esto
+    //  sale 0 y 0 no es mayor que nada—. Un sitio donde mirar.
+    if(!(t.P > Number(m.P))) return false;
+
+    escribirMetas(t);
+    metasVigentes = leerMetas();       // no se le pregunta: no lo eligió él
+    actualizarMetas();
+    if(sesion && sesion.user){
+      sbActualizarPerfil({
+        goal_protein_g: t.P, goal_carbs_g: t.C, goal_fat_g: t.G
+      })['catch'](function(e){ apuntarFallo('suelo_proteina', e); });
+    }
+    return true;
   }
 
   // LOS TOPES DE LAS COLUMNAS DEL PERFIL: 0-600 de proteína, 0-900 de
