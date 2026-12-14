@@ -52,6 +52,12 @@ function correr(REGISTRO, meta, ancla, hoy) {
   const f = new Function(
     'REGISTRO', 'leerMetas', 'anclaSemana', 'HOY', 'isoDe', 'calDe', 'PESOS',
     'cambiosDeMetaEn', 'Date',
+    // `sueloDeDiaCreible` tambien de verdad, con un basal de 1738 -el suyo-,
+    // para que el liston que aplique sea el que aplica la app y no uno mio.
+    // Los dias de estas pruebas estan todos muy por encima de 869, asi que
+    // el filtro no cambia ninguno: lo que se mide aqui son los macros.
+    'function gastoEstimado(){ return { tmb: 1738 }; }\n' +
+    sacar('function sueloDeDiaCreible(') + '\n' +
     sacar('function datosDeLaSemana(anterior){') + '; return datosDeLaSemana(true);');
   return f(REGISTRO, () => meta, ancla, hoy, isoDe, calDe, {},
            () => null, Date);
