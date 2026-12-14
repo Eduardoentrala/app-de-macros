@@ -21,6 +21,7 @@
 // cuando vuelve de pedir el plan guardado. Aquí faltaba.
 
 import { readFileSync } from 'node:fs';
+import { botonFalso, documentoFalso } from './_boton-falso.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,8 +51,8 @@ function montar() {
   const campos = {
     peNombre: { value: 'Plan de Beto' },
     peNota:   { value: 'sin cacahuate' },
-    peGenerar:       { textContent: 'Que lo arme la IA', disabled: false },
-    peGenerarSemana: { textContent: 'Armar la semana',   disabled: false },
+    peGenerar:       botonFalso('Que lo arme la IA'),
+    peGenerarSemana: botonFalso('Armar la semana'),
   };
   const ctx = {
     campos,
@@ -59,7 +60,7 @@ function montar() {
     perfiles: { ana: { goal_protein_g: 170, goal_carbs_g: 240, goal_fat_g: 75 },
                 beto: { goal_protein_g: 150, goal_carbs_g: 200, goal_fat_g: 60 } },
     llamadas: [],
-    document: { getElementById: (id) => campos[id] || null },
+    document: documentoFalso(campos),
     toast: (id, t) => ctx.avisos.push(t),
     traducirError: (m) => m,
     ponerDiaALosViejos: () => {},
@@ -87,6 +88,9 @@ function preparar(ctx, { tardaLaIA = 0 } = {}) {
     // ejercitaba una llamada a una función que no existe.
     sacar('function diaCanonico(') + '\n' +
     sacar('function volcarPlan(') + '\n' +
+    // `textoDeBoton` va de verdad: es quien le cambia el rótulo al botón
+    // sin llevarse el <svg> por delante. Con un doble no se probaría nada.
+    sacar('function textoDeBoton(') + '\n' +
     sacar('function generarPlan(semana){') + '\n' +
     'return {\n' +
     '  generar: function(s){ return generarPlan(s); },\n' +

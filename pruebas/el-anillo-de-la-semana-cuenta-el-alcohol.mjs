@@ -132,7 +132,10 @@ console.log('\nY el acumulador nace con los cuatro');
 
   // Y el que ya lo tenía bien no se mueve: la compensación del día lee los
   // días de antes con su propio acumulador.
-  ok(/var antes = \{P:0, C:0, G:0, A:0\};/.test(fn('function actualizarMetas(){')),
+  // Vive en `metaCompensada` y no en `actualizarMetas`: se sacó cuando el
+  // plan de comidas pasó a necesitar la misma cuenta. Lo que importa es que
+  // el acumulador siga arrancando con `A:0`, esté donde esté.
+  ok(/var antes = \{P:0, C:0, G:0, A:0\};/.test(fn('function metaCompensada(')),
      'y el de los días de antes sigue teniéndolo');
 }
 

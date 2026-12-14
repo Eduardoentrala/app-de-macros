@@ -4171,13 +4171,19 @@
     }, ((antes.A || 0) * 7) / n);
   }
 
-  function actualizarMetas(){
-    var P = num(goalP, 600), C = num(goalC, 900), G = num(goalG, 400);
-    var calDia = P*4 + C*4 + G*9;
-    var calSem = calDia * 7;   // lo sigue usando el anillo de la semana
-
-    document.getElementById('calDay').textContent = mil(calDia);
-
+  // LA META DE HOY, EN UN SOLO SITIO.
+  //
+  //  Esto vivia dentro de `actualizarMetas`, que es quien pinta el Diario.
+  //  Se saca porque ahora hay un SEGUNDO lector: armar el plan de lo que
+  //  queda de semana necesita exactamente esta cuenta. Con una copia, el
+  //  anillo diria 1.797 y el plan escribiria comida para 2.047 —las dos
+  //  mitades de la app contradiciendose, que es justo el fallo que se
+  //  venia a arreglar—.
+  //
+  //  Devuelve `diasRestantes` porque el aviso del Diario lo nombra («entre
+  //  los 4 dias que faltan»), y los dos topes porque cada uno tiene su
+  //  mensaje.
+  function metaCompensada(P, C, G){
     // ---- Balance semanal: lo que sobró o faltó se reparte entre los días que quedan ----
     // Meta de hoy = (meta de la semana − lo consumido antes de hoy) ÷ días que faltan (incluido hoy).
     // Sin piso mínimo: si te pasaste, el número queda bajo (o negativo) y así se muestra.
@@ -4240,8 +4246,28 @@
     // pierde, y se dice en voz alta más abajo.
     var acotada = acotarMeta(metaHoy, P, C, G, pisoDia);
     metaHoy = acotada.meta;
-    var pisoTocado = acotada.toco === 'suelo';
-    var techoTocado = acotada.toco === 'techo';
+    return {
+      meta: metaHoy,
+      diasRestantes: diasRestantes,
+      pisoTocado: acotada.toco === 'suelo',
+      techoTocado: acotada.toco === 'techo'
+    };
+  }
+
+  function actualizarMetas(){
+    var P = num(goalP, 600), C = num(goalC, 900), G = num(goalG, 400);
+    var calDia = P*4 + C*4 + G*9;
+    var calSem = calDia * 7;   // lo sigue usando el anillo de la semana
+
+    document.getElementById('calDay').textContent = mil(calDia);
+
+    // La cuenta vive en `metaCompensada`: aqui solo se lee.
+    var s = sumaSemana();                 // el resto de la pantalla usa `s.total`
+    var comp = metaCompensada(P, C, G);
+    var metaHoy = comp.meta;
+    var diasRestantes = comp.diasRestantes;
+    var pisoTocado = comp.pisoTocado;
+    var techoTocado = comp.techoTocado;
 
     pintarEventos();
     var calHoyMeta = calDe(metaHoy);
@@ -12582,8 +12608,55 @@
   //  aunque existan: no se guardan con el plan a propósito —el texto se
   //  puede reescribir y el número sobreviviría al texto— así que fiarse
   //  de ellas sería apuntar la cuenta de una comida que ya no es esa.
-  function diaDeHoy(){
-    return ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][new Date().getDay()];
+  var NOMBRE_DIA = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  function diaDeHoy(){ return NOMBRE_DIA[new Date().getDay()]; }
+
+  // QUÉ DÍAS QUEDAN DE TU SEMANA, POR SU NOMBRE.
+  //
+  //  Del ancla de la semana se sacan los siete días; se devuelven los que
+  //  van de hoy al final. En lunes son los siete —o sea, lo de siempre—; un
+  //  miércoles son cinco.
+  //
+  //  Por fecha y no contando desde `DIAS_SEMANA[0]`: el ancla no tiene por
+  //  qué ser lunes. Cuando no lo es, contar posiciones devolvería los
+  //  nombres corridos y el plan se escribiría en los días equivocados.
+  function diasQueQuedan(){
+    var fin = new Date(anclaSemana);
+    fin.setDate(fin.getDate() + 7);
+    var out = [], d = new Date(HOY);
+    while(d < fin){
+      out.push(NOMBRE_DIA[d.getDay()]);
+      d.setDate(d.getDate() + 1);
+    }
+    return out.length ? out : DIAS_SEMANA.slice();
+  }
+
+  // ¿HAY HUECOS EN LO QUE YA PASÓ DE ESTA SEMANA?
+  //
+  //  El anillo del Diario se recalcula cada vez que apuntas algo: si el
+  //  martes cenas tarde y lo apuntas a las once, el número de hoy se
+  //  recoloca solo. UN PLAN ESCRITO NO. Se congela en el momento de
+  //  pulsar el botón.
+  //
+  //  Así que si se arma el miércoles sin haber apuntado la cena del martes,
+  //  la app cree que sobran calorías y escribe los días que quedan más
+  //  cargados de lo que tocan —y eso se queda así toda la semana, en
+  //  comida, no en un número que se pueda corregir mirando—.
+  //
+  //  El listón es el mismo que usa el cierre de la semana para descartar
+  //  días imposibles: medio basal. Un día por debajo de eso no es un día de
+  //  comer, es un día a medio apuntar.
+  //
+  //  Devuelve los nombres de los días flojos, vacío si está limpio.
+  function huecosDeLaSemana(){
+    var suelo = sueloDeDiaCreible();
+    var out = [], d = new Date(anclaSemana);
+    while(d < HOY){
+      var r = REGISTRO[iso(d)];
+      if(!r || (suelo > 0 && calDe(r) < suelo)) out.push(NOMBRE_DIA[d.getDay()]);
+      d.setDate(d.getDate() + 1);
+    }
+    return out;
   }
 
   // QUÉ MOMENTOS SE PUEDEN APUNTAR. Los del diario, que son tres: la base
@@ -13525,6 +13598,7 @@
     // a la misma persona, con el suyo elegido a suertes entre los dos.
     planEditando = { userId: cliente.id, nombre: cliente.nombre, plan: null, cargado: false };
     pintarBotonCopiar();
+    pintarBotonArmar();
 
     sbPlanDe(cliente.id).then(function(p){
       if(!planEditando || planEditando.userId !== cliente.id) return;
@@ -13589,6 +13663,40 @@
   function otrosClientes(){
     var yo = planEditando && planEditando.userId;
     return (PLAN_CLIENTES || []).filter(function(c){ return c.id && c.id !== yo; });
+  }
+
+  // CAMBIARLE EL TEXTO A UN BOTÓN SIN BORRARLE EL ICONO.
+  //
+  //  Los botones de armar son `<button><svg/>Armar la semana</button>`, y
+  //  `textContent = x` REEMPLAZA TODOS LOS HIJOS: se lleva por delante el
+  //  <svg>. Armar un plan ponía «Armando la semana…» y al terminar devolvía
+  //  el texto, así que la chispa desaparecía y no volvía hasta recargar.
+  //
+  //  Estaba así desde que existe el botón. Se vio al escribir
+  //  `pintarBotonArmar`, que necesitaba el mismo nodo de texto.
+  function textoDeBoton(b, txt){
+    if(!b) return;
+    var nodo = b.lastChild;
+    if(nodo && nodo.nodeType === 3) nodo.nodeValue = txt;
+    else b.appendChild(document.createTextNode(txt));
+  }
+
+  // EL BOTÓN DICE CUÁNTOS DÍAS VA A ARMAR.
+  //
+  //  Dejarlo en «Armar la semana» a mitad de semana sería mentir a medias:
+  //  pulsa el miércoles y le arma cinco días, no siete. Y como el precio va
+  //  por día, el número importa.
+  //
+  //  Solo cambia en el plan de uno mismo. Los de los demás se arman enteros
+  //  —no hay diario suyo con el que saber por dónde van—, así que ahí el
+  //  botón sigue diciendo lo de siempre.
+  function pintarBotonArmar(){
+    var b = document.getElementById('peGenerarSemana');
+    if(!b) return;
+    var mios = sesion && planEditando && planEditando.userId === sesion.user.id;
+    var n = mios ? diasQueQuedan().length : 7;
+    textoDeBoton(b, n >= 7 ? 'Armar la semana'
+                           : 'Armar los ' + n + ' días que quedan');
   }
 
   function pintarBotonCopiar(){
@@ -14058,7 +14166,7 @@
     var btn = document.getElementById(semana ? 'peGenerarSemana' : 'peGenerar');
     var textoOriginal = btn.textContent;
     btn.disabled = true;
-    btn.textContent = semana ? 'Armando la semana…' : 'Pensando…';
+    textoDeBoton(btn, semana ? 'Armando la semana…' : 'Pensando…');
 
     // Se DEVUELVE la cadena: quien llame puede esperarla —y las pruebas,
     // que si no miran el resultado antes de que exista.
@@ -14091,6 +14199,37 @@
 
         if(!semana) return iaLlamar(base).then(function(r){ volcarPlan(r, quien, semana, null); });
 
+        // ---- QUÉ DÍAS SE ARMAN, Y CON CUÁNTAS CALORÍAS ----
+        //
+        //  Armar la semana entera a mitad de semana no sirve de nada: el
+        //  lunes y el martes ya te los comiste. Se arma LO QUE QUEDA. En
+        //  lunes son los siete, o sea lo de siempre.
+        //
+        //  Y con la meta compensada, que es la novedad de verdad. Hasta
+        //  ahora el anillo del Diario decía «hoy te tocan 1.797» y el plan
+        //  escribía comida para 2.047: las dos mitades de la app
+        //  contradiciéndose, y quien seguía el plan no compensaba nada.
+        //  Ahora las dos leen `metaCompensada`.
+        //
+        //  SOLO PARA EL PLAN DE UNO MISMO. `REGISTRO` y `anclaSemana` son
+        //  de quien tiene la sesión abierta, no de la persona a la que se le
+        //  escribe: compensar el plan de mamá con el diario de su hijo sería
+        //  inventarse sus calorías. Para los demás, los siete días y sus
+        //  macros de perfil, como siempre.
+        var aArmar = DIAS_SEMANA.slice();
+        var compensa = null;
+        if(sesion && quien === sesion.user.id){
+          aArmar = diasQueQuedan();
+          var mc = metaCompensada(p.goal_protein_g, p.goal_carbs_g, p.goal_fat_g);
+          if(Math.round(calDe(mc.meta)) !== cal){
+            compensa = mc;
+            base.proteina = Math.round(mc.meta.P);
+            base.carbos   = Math.round(mc.meta.C);
+            base.grasas   = Math.round(mc.meta.G);
+            base.calorias = Math.round(calDe(mc.meta));
+          }
+        }
+
         // ---- LA SEMANA, EN DOS VIAJES ----
         //
         //  Pedir los siete días de una sentada tardaba más de dos minutos,
@@ -14107,13 +14246,17 @@
         //  Y se le manda lo que ya puso: sin eso, cada mitad es el plan más
         //  razonable por su cuenta y juntas son pollo a la plancha cuatro
         //  veces.
-        var trozos = [DIAS_SEMANA.slice(0, 4), DIAS_SEMANA.slice(4)];
+        //  Y ya no son siempre los siete: `aArmar` dice cuáles. Se parten
+        //  de cuatro en cuatro, que es lo que cabe en un viaje.
+        var trozos = [];
+        for(var ti = 0; ti < aArmar.length; ti += 4) trozos.push(aArmar.slice(ti, ti + 4));
         var hechas = [], paso = 0;
+        var huecos = compensa ? huecosDeLaSemana() : [];
 
         var siguiente = function(){
           if(paso >= trozos.length) return Promise.resolve();
           var dias = trozos[paso++];
-          btn.textContent = 'Armando… ' + paso + ' de ' + trozos.length;
+          textoDeBoton(btn, 'Armando… ' + paso + ' de ' + trozos.length);
           return iaLlamar(Object.assign({}, base, {
             dias: dias,
             ya: hechas.length ? hechas : undefined
@@ -14131,7 +14274,35 @@
         // un fallo del segundo viaje pasaba por el `catch` del segundo Y por
         // el del primero, y la frase salía dos veces pegada, traducida sobre
         // sí misma. Lo vio la prueba, no el ojo.
-        return siguiente()['catch'](function(e){
+        // EL GUARDIA DE LOS HUECOS, Y ES LO ÚLTIMO ANTES DE GASTAR.
+        //
+        //  Compensar sale del diario. Si a esta semana le falta un día por
+        //  apuntar, la app cree que sobran calorías y escribe los días que
+        //  quedan más cargados de lo que tocan. Y un plan escrito NO SE
+        //  RECOLOCA SOLO: el anillo del Diario sí —apuntas la cena del
+        //  martes a las once y el número de hoy cambia—, pero la comida
+        //  escrita se queda como salió.
+        //
+        //  Así que se pregunta antes, no después. Y se puede seguir: a veces
+        //  un día bajo es un día bajo de verdad.
+        var arrancar = function(){
+          if(!huecos.length) return siguiente();
+          return preguntar(
+            huecos.length === 1 ? 'El ' + huecos[0] + ' está sin apuntar'
+                                : 'Hay ' + huecos.length + ' días sin apuntar',
+            'Voy a repartir lo que llevas de la semana entre los días que ' +
+            'quedan, y eso sale de tu diario. ' +
+            (huecos.length === 1
+              ? 'El ' + huecos[0] + ' casi no tiene nada apuntado'
+              : huecos.join(', ') + ' casi no tienen nada apuntado') +
+            ', así que te escribiría comida de más creyendo que te sobran ' +
+            'calorías. Si te faltó apuntar algo, apúntalo primero: el plan ' +
+            'queda escrito y no se recoloca solo.',
+            'Armar igual'
+          ).then(function(si){ return si ? siguiente() : 'cancelado'; });
+        };
+
+        return arrancar()['catch'](function(e){
           if(hechas.length){
             e.message = traducirError(e.message) + ' Lo que ya salió se ' +
                         'quedó puesto: vuelve a pulsar para el resto.';
@@ -14142,7 +14313,8 @@
           throw e;
         });
       })
-      .then(function(){
+      .then(function(r){
+        if(r === 'cancelado') return;       // dijo que no: ni toast ni fallo
         toast('toastPlan', semana
           ? 'Semana lista — revísala día por día y guarda'
           : 'Listo — revísalo y guarda');
@@ -14156,7 +14328,7 @@
       })
       .then(function(){
         btn.disabled = false;
-        btn.textContent = textoOriginal;
+        textoDeBoton(btn, textoOriginal);
       });
   }
 
