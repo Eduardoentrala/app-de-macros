@@ -292,5 +292,74 @@ console.log('\nY llega de verdad a la IA');
      'el nombre del ejercicio va recortado, como todo lo que escribe la persona');
 }
 
+// ------------------------------------------------------------------
+// SUBIR NO ES SOLO PONER DISCO, tambien aqui.
+//
+//  Esta cuenta miraba solo el peso tope de la semana. En una liga o en
+//  una dominada el peso no cambia nunca -se sube de repeticiones-, asi
+//  que esos ejercicios salian atorados desde el primer dia. Y como esta
+//  lista se ordena por `semanas_sin_subir * 15` y solo caben ocho, los
+//  falsos atorados echaban de la lista del lunes a los de verdad.
+//
+//  Mismo fallo que tenia `semanasSinSubir` en la rutina, en otro sitio.
+{
+  const serie = (reps, peso, n = 3) =>
+    Array.from({ length: n }, () => ({ reps, peso, hecho: true }));
+
+  const filas = [
+    // La liga: siempre a 140, y de 12 a 15 repeticiones en la ultima.
+    { session_date: dia(0),  exercises: [{ nombre: 'Face pull', volumen: 100, series: serie(12, 140) }] },
+    { session_date: dia(7),  exercises: [{ nombre: 'Face pull', volumen: 100, series: serie(12, 140) }] },
+    { session_date: dia(14), exercises: [{ nombre: 'Face pull', volumen: 100, series: serie(12, 140) }] },
+    { session_date: dia(21), exercises: [{ nombre: 'Face pull', volumen: 100, series: serie(15, 140) }] },
+    // Y el que de verdad no mueve nada, para que la descarga no se apague.
+    { session_date: dia(0),  exercises: [{ nombre: 'Femoral', volumen: 100, series: serie(12, 60) }] },
+    { session_date: dia(7),  exercises: [{ nombre: 'Femoral', volumen: 100, series: serie(12, 60) }] },
+    { session_date: dia(14), exercises: [{ nombre: 'Femoral', volumen: 100, series: serie(12, 60) }] },
+    { session_date: dia(21), exercises: [{ nombre: 'Femoral', volumen: 100, series: serie(12, 60) }] }
+  ];
+  const r = calcular(filas, ANCLA, iso);
+  const fp = r.find((x) => x.nombre === 'Face pull');
+  const fe = r.find((x) => x.nombre === 'Femoral');
+
+  ok(!!fp && fp.semanas_sin_subir === 0,
+     'subir de 12 a 15 reps con la misma liga cuenta como subir',
+     fp && fp.semanas_sin_subir);
+  ok(!!fe && fe.semanas_sin_subir === 3,
+     'y el que no mueve ni peso ni reps sigue saliendo atorado',
+     fe && fe.semanas_sin_subir);
+
+  // La PEOR serie del peso tope, no la primera: la misma regla que usa
+  // la rutina. Si la ultima serie se cae, no has subido.
+  const caida = calcular([
+    { session_date: dia(0),  exercises: [{ nombre: 'Curl', volumen: 100, series: serie(10, 20) }] },
+    { session_date: dia(7),  exercises: [{ nombre: 'Curl', volumen: 100, series: serie(10, 20) }] },
+    { session_date: dia(14), exercises: [{ nombre: 'Curl', volumen: 100, series: serie(10, 20) }] },
+    { session_date: dia(21), exercises: [{ nombre: 'Curl', volumen: 100, series:
+      [{ reps: 14, peso: 20, hecho: true }, { reps: 10, peso: 20, hecho: true },
+       { reps: 8,  peso: 20, hecho: true }] }] }
+  ], ANCLA, iso).find((x) => x.nombre === 'Curl');
+  ok(!!caida && caida.semanas_sin_subir === 3,
+     'una primera serie de 14 no tapa una ultima de 8',
+     caida && caida.semanas_sin_subir);
+
+  // UNA FILA CON PESO Y SIN REPETICIONES NO ES UNA SERIE. Es la de
+  // «para la proxima»: se teclea el disco y ahi se queda. Contandola,
+  // una intencion se vuelve un record — es la misma razon por la que
+  // arriba solo cuentan las series marcadas. La rutina ya la descarta
+  // (`seriesQueCuentan`); el cierre tiene que descartarla igual, o los
+  // dos sitios diran cosas distintas del mismo dia.
+  const intencion = calcular([
+    { session_date: dia(21), exercises: [{ nombre: 'Sentadilla', volumen: 100, series: [
+      { reps: 10, peso: 60, hecho: true },
+      { reps: 10, peso: 60, hecho: true },
+      { reps: 0,  peso: 80, hecho: true }   // el disco de la proxima
+    ] }] }
+  ], ANCLA, iso).find((x) => x.nombre === 'Sentadilla');
+  ok(!!intencion && intencion.peso === 60,
+     'un peso tecleado sin repeticiones no se cuenta como levantado',
+     intencion && intencion.peso);
+}
+
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');
 process.exit(fallan ? 1 : 0);

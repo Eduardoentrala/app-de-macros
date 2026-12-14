@@ -319,13 +319,17 @@ malos = M.diasMalos(conMalDia);
 ok(malos[lunes(3)] === true, 'ese lunes fue malo');
 const limpio = M.sinDiasMalos(conMalDia['Peso muerto'], malos);
 ok(limpio.length === 3, 'al peso muerto se le quita');
-// SIN LIMPIAR, el dano es doble y las dos mitades son malas:
+// SIN LIMPIAR, el consejo sale del dia malo en vez de salir de lo que
+// venia haciendo: le pide SIETE repeticiones a quien lleva tres semanas
+// subiendo hasta doce. No es una descarga -subir de reps cuenta como
+// subir, asi que no lleva tres semanas atorado-, pero es mandarlo cinco
+// repeticiones hacia atras por una tarde mala.
 r = M.queTocaHoy(conMalDia['Peso muerto']);
-ok(r && r.tipo === 'descarga',
-   'sin limpiar, un mal dia le manda a una DESCARGA que no toca',
+ok(r && r.tipo === 'reps' && r.reps === 7,
+   'sin limpiar, le pide 7 reps a quien venia haciendo 12',
    JSON.stringify(r));
-ok(r.peso === 70,
-   'le bajaria de 80 a 70 por un dia en que se cayo todo',
+ok(r.peso === 80,
+   'y ni siquiera baja el peso: el dano es ir hacia atras en reps',
    'dice ' + (r && r.peso));
 
 // Y limpiando, lo que de verdad le toca: seguir donde estaba.
@@ -339,6 +343,55 @@ ok(M.sinDiasMalos([dia(lunes(0), 4, 10, 60)], { [lunes(0)]: true }).length === 1
    'si todo lo que hay es un mal dia, se usa igual: mudo es peor');
 ok(M.sinDiasMalos([], {}).length === 0, 'y sin nada, nada');
 ok(M.sinDiasMalos(TODO['Press'], null).length === 2, 'sin malos, no toca nada');
+
+console.log('\nSUBIR NO ES SOLO PONER DISCO');
+// MEDIA RUTINA SUYA NO LLEVA DISCOS: ligas, dominadas, mancuernas que se
+// acaban. Ahi se progresa de repeticiones y el peso no se mueve jamas.
+// Contando solo el peso, esos ejercicios acumulaban semanas sin subir
+// desde el primer dia y acababan en descarga permanente, justo despues
+// de una subida. Se vio con el historial de verdad: 13 de 32 pedian
+// descarga a la vez. Ninguna prueba lo cazaba porque todas subian peso.
+
+// El face pull real: liga a 140, cuatro meses sin tocarla, y de 12 a 15
+// repeticiones hace tres semanas.
+const liga = ['2026-08-06','2026-09-11','2026-10-15','2026-11-07','2026-11-20']
+  .map(f => dia(f, 3, 12, 140))
+  .concat(['2026-11-26','2026-12-02','2026-12-08'].map(f => dia(f, 3, 15, 140)));
+
+ok(M.semanasSinSubir(liga) < 3,
+   'subir de 12 a 15 reps cuenta como subir',
+   'dice ' + M.semanasSinSubir(liga) + ' semanas');
+r = M.queTocaHoy(liga);
+ok(r && r.tipo !== 'descarga',
+   'y por tanto no le manda una descarga recien subido',
+   JSON.stringify(r));
+
+// Pero atorado DE VERDAD -ni peso ni reps en cuatro meses- sigue siendo
+// atorado. El arreglo afina la descarga, no la apaga.
+const plano = ['2026-08-04','2026-09-10','2026-10-11','2026-11-10','2026-12-09']
+  .map(f => dia(f, 3, 12, 60));
+ok(M.semanasSinSubir(plano) >= 3,
+   'y el que no mueve NI peso NI reps sigue contando como atorado',
+   'dice ' + M.semanasSinSubir(plano) + ' semanas');
+ok(M.queTocaHoy(plano).tipo === 'descarga', 'ese si se lleva su descarga');
+
+// Bajar de reps al mismo peso no es subir, aunque cambie el numero.
+const atras = [dia('2026-10-11', 3, 12, 60), dia('2026-11-10', 3, 10, 60),
+               dia('2026-12-09', 3, 10, 60)];
+ok(M.semanasSinSubir(atras) >= 3,
+   'bajar de reps no reinicia la cuenta',
+   'dice ' + M.semanasSinSubir(atras) + ' semanas');
+
+// Y mas reps a MENOS peso tampoco: es otro ejercicio, mas facil. El
+// cambio va en la ULTIMA sesion a proposito: contarlo como subida
+// reiniciaria la cuenta a una semana, y la diferencia se ve en el numero.
+// Con un >= 3 a secas no se veia, porque las dos lecturas pasaban.
+const menos = [dia('2026-08-04', 3, 10, 60), dia('2026-09-10', 3, 10, 60),
+               dia('2026-10-11', 3, 10, 60), dia('2026-12-02', 3, 12, 50),
+               dia('2026-12-09', 3, 12, 50)];
+ok(M.semanasSinSubir(menos) >= 10,
+   'mas reps con menos peso no cuenta como subir: la cuenta no se reinicia',
+   'dice ' + M.semanasSinSubir(menos) + ' semanas, y sin el peso serian 1');
 
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');
 process.exit(fallan ? 1 : 0);
