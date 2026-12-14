@@ -39,8 +39,15 @@ const M = new Function(`
   ${fn('function rangoAprendido(')}
   ${fn('function semanasSinSubir(')}
   ${fn('function fechaDe(')}
+  ${fn('function bajoRespectoA(')}
+  ${fn('function subioRespectoA(')}
+  ${fn('function diasMalos(')}
+  ${fn('function sinDiasMalos(')}
+  ${fn('function caidaDe(')}
+  ${fn('function arrancaPesado(')}
   ${fn('function queTocaHoy(')}
-  return { queTocaHoy, comoTrabajo, cuantoSube, rangoAprendido, semanasSinSubir };`)();
+  return { queTocaHoy, comoTrabajo, cuantoSube, rangoAprendido, semanasSinSubir,
+           diasMalos, sinDiasMalos, caidaDe, arrancaPesado };`)();
 
 // Un dia de entreno: n series iguales, todas marcadas.
 const dia = (fecha, n, reps, peso, hecho = true) => ({
@@ -208,6 +215,130 @@ const vuelta = conRango.concat([dia(lunes(5), 4, 8, 40)]);
 r = M.queTocaHoy(vuelta);
 ok(r && r.tipo === 'reps' && r.peso === 40,
    'se le sigue el paso donde esta, no donde estaba', JSON.stringify(r));
+
+// ---------------------------------------------------------------
+console.log('\nLa forma de las series: arrancar demasiado pesado');
+// Series desiguales: 12, 10, 8, 6 al mismo peso.
+const desplome = (fecha, reps, peso) => ({
+  fecha, series: reps.map((r) => ({ reps: r, peso, hecho: true }))
+});
+ok(M.caidaDe(desplome('x', [12, 10, 8, 6], 60).series) === 6,
+   'la caida es de la primera serie a la ultima',
+   String(M.caidaDe(desplome('x', [12, 10, 8, 6], 60).series)));
+ok(M.caidaDe(desplome('x', [12, 12, 12, 12], 60).series) === 0,
+   'cuatro series iguales no caen nada');
+ok(M.caidaDe(desplome('x', [12, 10], 60).series) === 0,
+   'con dos series no hay caida que medir: seria la diferencia y ya');
+
+const pesado = [
+  desplome(lunes(0), [12, 10, 8, 6], 60),
+  desplome(lunes(1), [12, 10, 9, 7], 60),
+  desplome(lunes(2), [11, 10, 8, 7], 60)
+];
+ok(M.arrancaPesado(pesado) === true, 'tres sesiones desplomandose es un patron');
+ok(M.arrancaPesado(pesado.slice(0, 2)) === false,
+   'dos no: un mal dia le pasa a cualquiera');
+ok(M.arrancaPesado([
+     desplome(lunes(0), [12, 10, 8, 6], 60),
+     desplome(lunes(1), [12, 12, 12, 11], 60),
+     desplome(lunes(2), [12, 10, 8, 7], 60)
+   ]) === false,
+   'ni dos con una buena en medio');
+// Y SON LAS TRES ULTIMAS, no las dos ultimas: empezar a desplomarse hace
+// dos semanas todavia no es el patron de alguien que arranca pesado.
+ok(M.arrancaPesado([
+     desplome(lunes(0), [12, 12, 12, 12], 60),
+     desplome(lunes(1), [12, 10, 8, 7], 60),
+     desplome(lunes(2), [12, 10, 8, 6], 60)
+   ]) === false,
+   'con la tercera hacia atras limpia, todavia no');
+
+// LA CAIDA SE MIDE ENTRE SERIES DEL MISMO PESO, y hacen falta tres de
+// ese peso. Aqui hay cuatro series pero solo dos a 60: la diferencia
+// entre dos series no es una caida, es una diferencia.
+const dosArriba = (fecha) => ({ fecha, series: [
+  { reps: 14, peso: 60, hecho: true }, { reps: 9, peso: 60, hecho: true },
+  { reps: 12, peso: 50, hecho: true }, { reps: 12, peso: 50, hecho: true }
+]});
+ok(M.caidaDe(dosArriba('x').series) === 0,
+   'dos series al peso de arriba no dan caida',
+   String(M.caidaDe(dosArriba('x').series)));
+ok(M.arrancaPesado([dosArriba(lunes(0)), dosArriba(lunes(1)), dosArriba(lunes(2))]) === false,
+   'ni tres semanas de lo mismo');
+
+r = M.queTocaHoy(pesado);
+ok(r && r.tipo === 'pesado', 'y el consejo es BAJAR, no aguantar', JSON.stringify(r));
+ok(r.peso === 57.5, 'un paso menos: 57,5', 'dice ' + (r && r.peso));
+ok(r.reps === 11, 'sosteniendo lo de la primera serie', 'dice ' + (r && r.reps));
+
+const parejo = [
+  desplome(lunes(0), [10, 10, 10, 10], 60),
+  desplome(lunes(1), [11, 11, 11, 11], 60),
+  desplome(lunes(2), [12, 12, 11, 11], 60)
+];
+ok(M.queTocaHoy(parejo).tipo !== 'pesado',
+   'a quien le aguantan las series no se le baja nada',
+   JSON.stringify(M.queTocaHoy(parejo)));
+
+// ---------------------------------------------------------------
+console.log('\nUn mal dia no son cinco ejercicios atorados');
+const TODO = {
+  'Press':      [dia(lunes(0), 4, 10, 60), dia(lunes(1), 4,  8, 60)],
+  'Remo':       [dia(lunes(0), 4, 10, 50), dia(lunes(1), 4,  7, 50)],
+  'Sentadilla': [dia(lunes(0), 4, 10, 90), dia(lunes(1), 4,  6, 90)],
+  'Curl':       [dia(lunes(0), 3, 10, 12), dia(lunes(1), 3, 12, 12)]
+};
+let malos = M.diasMalos(TODO);
+ok(malos[lunes(1)] === true, 'tres de cuatro cayeron: fue un mal dia',
+   JSON.stringify(malos));
+ok(!malos[lunes(0)], 'y el primero no, que no tenia con que compararse');
+
+console.log('\nY se quita de en medio solo donde estorba');
+ok(M.sinDiasMalos(TODO['Press'], malos).length === 1,
+   'al press se le borra ese dia: no estaba atorado, fue el dia');
+ok(M.sinDiasMalos(TODO['Curl'], malos).length === 2,
+   'pero el curl SUBIO ese dia y se lo queda: se lo gano',
+   String(M.sinDiasMalos(TODO['Curl'], malos).length));
+
+console.log('\nCon pocos ejercicios, "la mayoria" es ruido');
+ok(!M.diasMalos({
+     'Press': [dia(lunes(0), 4, 10, 60), dia(lunes(1), 4, 8, 60)],
+     'Remo':  [dia(lunes(0), 4, 10, 50), dia(lunes(1), 4, 7, 50)]
+   })[lunes(1)],
+   'dos ejercicios caidos no hacen un mal dia');
+
+console.log('\nY un mal dia no manda a una descarga que no toca');
+const conMalDia = {
+  'Peso muerto': [dia(lunes(0), 4, 10, 80), dia(lunes(1), 4, 11, 80),
+                  dia(lunes(2), 4, 12, 80), dia(lunes(3), 4,  6, 80)],
+  'Press':       [dia(lunes(2), 4, 10, 60), dia(lunes(3), 4,  6, 60)],
+  'Remo':        [dia(lunes(2), 4, 10, 50), dia(lunes(3), 4,  5, 50)],
+  'Curl':        [dia(lunes(2), 3, 10, 12), dia(lunes(3), 3,  5, 12)]
+};
+malos = M.diasMalos(conMalDia);
+ok(malos[lunes(3)] === true, 'ese lunes fue malo');
+const limpio = M.sinDiasMalos(conMalDia['Peso muerto'], malos);
+ok(limpio.length === 3, 'al peso muerto se le quita');
+// SIN LIMPIAR, el dano es doble y las dos mitades son malas:
+r = M.queTocaHoy(conMalDia['Peso muerto']);
+ok(r && r.tipo === 'descarga',
+   'sin limpiar, un mal dia le manda a una DESCARGA que no toca',
+   JSON.stringify(r));
+ok(r.peso === 70,
+   'le bajaria de 80 a 70 por un dia en que se cayo todo',
+   'dice ' + (r && r.peso));
+
+// Y limpiando, lo que de verdad le toca: seguir donde estaba.
+r = M.queTocaHoy(limpio);
+ok(r && r.tipo === 'reps' && r.peso === 80 && r.reps === 13,
+   'limpio, sigue en sus 80 y pidiendo una repeticion mas',
+   JSON.stringify(r));
+
+console.log('\nY nunca se queda sin nada que mirar');
+ok(M.sinDiasMalos([dia(lunes(0), 4, 10, 60)], { [lunes(0)]: true }).length === 1,
+   'si todo lo que hay es un mal dia, se usa igual: mudo es peor');
+ok(M.sinDiasMalos([], {}).length === 0, 'y sin nada, nada');
+ok(M.sinDiasMalos(TODO['Press'], null).length === 2, 'sin malos, no toca nada');
 
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');
 process.exit(fallan ? 1 : 0);
