@@ -766,6 +766,30 @@
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
 }
 .ex-delta{font:700 12.5px/1 sans-serif;margin-top:4px;display:none;}
+/* QUE TOCA HOY. Una linea gris debajo del nombre, no un boton con borde:
+   es un consejo y tiene que leerse de pasada. El unico color es el de la
+   flecha, y la descarga va en ambar porque dice lo contrario que las
+   demas -bajar el peso una semana- y confundirlas seria caro.
+
+   Sin fondo, sin marco y sin sombra a proposito: lo unico que lo separa
+   del texto de al lado es que al tocarlo se hunde. Esa es toda la
+   affordance que hace falta en una fila que ya es tactil entera. */
+.ex-toca{
+  display:block;appearance:none;-webkit-appearance:none;
+  background:none;border:0;padding:4px 0 0;margin:0;
+  font:600 12.5px/1 sans-serif;color:var(--ink-soft);
+  letter-spacing:-.01em;text-align:left;cursor:pointer;
+  transition:transform .18s cubic-bezier(.32,.72,0,1), opacity .22s cubic-bezier(.32,.72,0,1);
+}
+.ex-toca::first-letter{color:var(--green);}
+.ex-toca.baja{color:var(--amber);}
+.ex-toca.baja::first-letter{color:inherit;}
+.ex-toca:active{transform:scale(.96);opacity:.55;}
+.ex-toca[hidden]{display:none;}
+@media (prefers-reduced-motion:reduce){
+  .ex-toca{transition:none;}
+  .ex-toca:active{transform:none;}
+}
 .ex-delta.show{display:block;}
 .ex-delta.up{color:var(--green);}
 .ex-delta.down{color:var(--red);}

@@ -104,7 +104,7 @@ function montar({ filasQueYaHay = [], fallaLaConsulta = false,
 
   const ctx = {
     exList,
-    SESIONES: {}, HISTORIAL: {},
+    SESIONES: {}, HISTORIAL: {}, SERIES_DE: {},
     sesion: { user: { id: 'u1' } },
     HOY: new Date('2026-08-25T12:00:00'),
     iso: (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +

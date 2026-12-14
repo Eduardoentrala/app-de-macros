@@ -382,7 +382,10 @@ console.log('\n— Las palomitas se apagan al guardar la sesión —');
   // para siempre". Si sobreviven, la próxima sesión empieza con todo dado
   // por hecho y dejan de significar nada.
   const i = APP.indexOf("getElementById('saveSessionBtn')");
-  const f = APP.slice(i, i + 5400);
+  // La ventana se mide a ojo sobre una funcion larga, asi que crece con
+  // ella: al meterle el guardado de las series se quedo corta y las tres
+  // comprobaciones de orden de abajo fallaron sin que nada estuviera mal.
+  const f = APP.slice(i, i + 6400);
   check('se quitan al guardar', /querySelectorAll\('\.set-check\.done'\)[\s\S]{0,120}classList\.remove\('done'\)/.test(f));
 
   // El orden importa en los dos sentidos.
