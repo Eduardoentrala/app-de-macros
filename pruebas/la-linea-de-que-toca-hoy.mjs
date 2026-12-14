@@ -57,18 +57,24 @@ function tarjeta(nSeries) {
 }
 
 const SERIES_DE = {};
-const ctx = new Function('SERIES_DE', `
+const SEMANAS = [];            // se le mete una fila cuando toca probarlo
+let GASTO = 2500, META = 2600; // sin deficit por defecto
+const ctx = new Function('SERIES_DE', 'SEMANAS', 'HOY', 'gastoEstimado',
+                         'calDe', 'leerMetas', `
   ${fn('function seriesQueCuentan(')}
   ${fn('function comoTrabajo(')}
   ${fn('function cuantoSube(')}
   ${fn('function rangoAprendido(')}
   ${fn('function semanasSinSubir(')}
   ${fn('function fechaDe(')}
+  ${fn('function semanaDeAguante(')}
   ${fn('function queTocaHoy(')}
   ${fn('function kg(')}
   ${fn('function pintarQueToca(')}
   ${fn('function aplicarQueToca(')}
-  return { pintarQueToca, aplicarQueToca, kg };`)(SERIES_DE);
+  return { pintarQueToca, aplicarQueToca, kg };`)(
+  SERIES_DE, SEMANAS, new Date('2026-12-16T12:00:00'),
+  () => ({ gasto: GASTO }), () => META, () => ({}));
 
 const dia = (fecha, n, reps, peso) => ({
   fecha, series: Array.from({ length: n }, () => ({ reps, peso, hecho: true }))
@@ -157,6 +163,90 @@ ctx.pintarQueToca(c, 'Uno que no existe');
 ok(c.linea.hidden === true, 'y uno que no esta en el historial, tampoco');
 
 // ---------------------------------------------------------------
+// ---------------------------------------------------------------
+console.log('\nUna semana mala no es semana de subir peso');
+// El cierre del lunes 14, contestado "energia baja". Hoy es miercoles 16.
+const cierre = (campos) => {
+  SEMANAS.length = 0;
+  SEMANAS.push(Object.assign({ semana: '2026-12-14', hambre: 3, energia: 3, sueno: 3 }, campos));
+};
+poner('Press banca', [
+  dia(lunes(0), 4, 11, 55), dia(lunes(1), 4, 12, 55),
+  dia(lunes(2), 4,  8, 60), dia(lunes(3), 4, 12, 60)
+]);
+
+cierre({ energia: 2 });
+c = tarjeta(4);
+ctx.pintarQueToca(c, 'Press banca');
+ok(/^= /.test(c.linea.textContent), 'con energia baja no le pone el disco',
+   c.linea.textContent);
+ok(/60 kg/.test(c.linea.textContent) && !/62,5/.test(c.linea.textContent),
+   'repite los 60 de la semana pasada', c.linea.textContent);
+ok(/\bigual\b/.test(c.linea.className),
+   'y no se pinta ni como subida ni como descarga', c.linea.className);
+ok(/62,5 kg/.test(c.linea.title) && /energia baja/.test(c.linea.title),
+   'pero dice lo que le tocaba y por que no', c.linea.title);
+
+cierre({ sueno: 1 });
+c = tarjeta(4);
+ctx.pintarQueToca(c, 'Press banca');
+ok(/^= /.test(c.linea.textContent), 'dormir muy mal frena igual', c.linea.textContent);
+ok(/dormiste mal/.test(c.linea.title), 'y lo dice', c.linea.title);
+
+console.log('\nY una semana buena no frena nada');
+cierre({ energia: 4, sueno: 5, hambre: 2 });
+c = tarjeta(4);
+ctx.pintarQueToca(c, 'Press banca');
+ok(/62,5 kg/.test(c.linea.textContent), 'con todo bien, disco',
+   c.linea.textContent);
+
+console.log('\nEl hambre sola solo frena a quien esta recortando');
+cierre({ hambre: 5 });
+META = 2600; GASTO = 2500;                 // comiendo por encima del gasto
+c = tarjeta(4);
+ctx.pintarQueToca(c, 'Press banca');
+ok(/62,5 kg/.test(c.linea.textContent),
+   'hambre alta sin deficit no frena: es otra cosa', c.linea.textContent);
+META = 2000; GASTO = 2500;                 // y ahora si, 500 por debajo
+c = tarjeta(4);
+ctx.pintarQueToca(c, 'Press banca');
+ok(/^= /.test(c.linea.textContent),
+   'hambre alta EN deficit si frena', c.linea.textContent);
+ok(/deficit/.test(c.linea.title), 'y lo dice', c.linea.title);
+META = 2600; GASTO = 2500;
+
+console.log('\nUn cierre viejo no habla de esta semana');
+cierre({ semana: '2026-11-30', energia: 1 });
+c = tarjeta(4);
+ctx.pintarQueToca(c, 'Press banca');
+ok(/62,5 kg/.test(c.linea.textContent),
+   'una mala semana de hace dos semanas ya no frena nada', c.linea.textContent);
+SEMANAS.length = 0;
+
+console.log('\nY el freno NO se come la descarga');
+// Tres semanas atorado Y una semana mala: lo que toca es bajar, no repetir.
+poner('Sentadilla', [
+  dia(lunes(0), 4, 10, 100), dia(lunes(1), 4, 10, 100),
+  dia(lunes(2), 4, 10, 100), dia(lunes(3), 4, 10, 100)
+]);
+cierre({ energia: 1, sueno: 1 });
+c = tarjeta(4);
+ctx.pintarQueToca(c, 'Sentadilla');
+ok(/descarga/.test(c.linea.textContent),
+   'tres semanas atorado manda sobre el freno de la semana',
+   c.linea.textContent);
+SEMANAS.length = 0;
+
+console.log('\nY sin cierres no frena nada');
+poner('Press banca', [
+  dia(lunes(0), 4, 11, 55), dia(lunes(1), 4, 12, 55),
+  dia(lunes(2), 4,  8, 60), dia(lunes(3), 4, 12, 60)
+]);
+c = tarjeta(4);
+ctx.pintarQueToca(c, 'Press banca');
+ok(/62,5 kg/.test(c.linea.textContent),
+   'quien nunca ha hecho un cierre progresa igual', c.linea.textContent);
+
 console.log('\nY que siga enchufado donde importa');
 ok(/pintarQueToca\(card, nombre\);/.test(APP),
    'ponerReferencias lo pinta: es lo que corre al abrir la app y al cargar');

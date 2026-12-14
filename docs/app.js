@@ -762,10 +762,51 @@
 
   function fechaDe(f){ var d = new Date(String(f) + 'T12:00:00'); return isNaN(d) ? 0 : d; }
 
+  // ---- UNA SEMANA MALA NO ES SEMANA DE SUBIR PESO ----
+  //
+  //  La progresion de arriba mira el gimnasio y nada mas: si cerraste el
+  //  rango, disco. Pero cerrar el rango durmiendo cinco horas y en deficit
+  //  no es lo mismo que cerrarlo descansado, y el disco siguiente con el
+  //  cuerpo a medias es donde se tuercen las cosas.
+  //
+  //  Y NO SE PREGUNTA NADA NUEVO. El lunes ya contesta hambre, energia y
+  //  sueno en el cierre, y eso se guarda en `chequeos_semanales` y lo lee
+  //  la IA. Aqui se vuelve a leer, que es gratis: cero toques de mas, que
+  //  es la unica forma de que esto no acabe sin usar.
+  //
+  //  SOLO FRENA EL DISCO. Una repeticion mas se puede intentar cualquier
+  //  semana; subir de peso, no. Y la descarga manda por encima de esto: si
+  //  lleva tres semanas atorado, aguantar es justo lo que no toca.
+  //
+  //  Las escalas van como las ensena la pantalla, y es lo que habia que
+  //  mirar antes de escribir esto: energia 1 es "muy baja" y 5 "muy
+  //  buena"; sueno 1 es "muy mal"; hambre 5 es "mucha". Invertir una
+  //  sola dejaria el freno puesto justo las semanas buenas.
+  function semanaDeAguante(s, enDeficit, hoy){
+    if(!s) return null;
+    // Un cierre viejo no habla de esta semana. Nueve dias y no siete: el
+    // cierre es manual y mucha gente lo contesta el martes o el miercoles.
+    var d = new Date(String(s.semana) + 'T12:00:00');
+    if(isNaN(d)) return null;
+    var dias = (hoy - d) / 86400000;
+    if(!(dias >= 0) || dias > 9) return null;
+
+    var energia = Number(s.energia) || 0;
+    var sueno   = Number(s.sueno) || 0;
+    var hambre  = Number(s.hambre) || 0;
+
+    if(energia > 0 && energia <= 2) return 'dijiste que andabas de energia baja';
+    if(sueno > 0 && sueno <= 2)     return 'dijiste que dormiste mal';
+    // El hambre sola no frena nada a quien no esta recortando: tener
+    // hambre comiendo de mantenimiento es otra cosa.
+    if(enDeficit && hambre >= 4)    return 'dijiste que pasabas hambre, y vas en deficit';
+    return null;
+  }
+
   // LO QUE SE LE DICE. Devuelve null cuando no hay nada que decir, que es
   // la mitad de las veces y es la respuesta correcta: una app que siempre
   // tiene un consejo deja de tener ninguno.
-  function queTocaHoy(dias){
+  function queTocaHoy(dias, aguanta){
     if(!Array.isArray(dias) || !dias.length) return null;
     var ult = comoTrabajo(dias[dias.length - 1].series);
     if(!ult || !(ult.reps > 0)) return null;
@@ -798,8 +839,14 @@
       }
     }
 
-    // Cerro el rango arriba en todas las series: toca peso.
+    // Cerro el rango arriba en todas las series: toca peso. Salvo que la
+    // semana no acompane -ver `semanaDeAguante`-, y entonces se repite lo
+    // de la semana pasada y se dice por que.
     if(ult.reps >= r.techo && paso > 0){
+      if(aguanta){
+        return { tipo:'aguanta', peso: ult.peso, reps: ult.reps,
+                 porque: aguanta, seria: ult.peso + paso };
+      }
       return { tipo:'peso', peso: ult.peso + paso, reps: r.suelo, antes: ult.peso };
     }
 
@@ -833,7 +880,17 @@
     // peso de hoy, la linea sobra y estorba.
     if(card.getAttribute('data-tocado')){ el.hidden = true; return; }
 
-    var r = queTocaHoy(SERIES_DE[nombre] || []);
+    // EL DEFICIT, DE VERDAD Y NO DEL OBJETIVO QUE ELIGIO: lo que cuenta es
+    // si come por debajo de lo que gasta, y eso son los dos numeros que ya
+    // hay. Un 5% de margen para no llamar deficit a un redondeo.
+    var enDeficit = false;
+    try{
+      var b = gastoEstimado(), meta = calDe(leerMetas());
+      enDeficit = !!(b && b.gasto > 0 && meta > 0 && meta < b.gasto * 0.95);
+    }catch(e){}
+
+    var r = queTocaHoy(SERIES_DE[nombre] || [],
+                       semanaDeAguante(SEMANAS && SEMANAS[0], enDeficit, HOY));
     if(!r){ el.hidden = true; return; }
 
     var texto;
@@ -842,13 +899,19 @@
     }else if(r.tipo === 'reps'){
       // Sin lastre no se nombra un peso que no hay.
       texto = '\u2191 ' + r.reps + ' reps' + (r.peso > 0 ? ' \u00b7 ' + kg(r.peso) : '');
+    }else if(r.tipo === 'aguanta'){
+      texto = '= ' + kg(r.peso) + ' \u00b7 ' + r.reps + ' reps';
     }else{
       texto = 'descarga \u00b7 ' + kg(r.peso);
     }
     el.textContent = texto;
-    el.className = 'ex-toca' + (r.tipo === 'descarga' ? ' baja' : '');
+    el.className = 'ex-toca' +
+      (r.tipo === 'descarga' ? ' baja' : r.tipo === 'aguanta' ? ' igual' : '');
     el.title = r.tipo === 'descarga'
       ? r.semanas + ' semanas sin subir de ' + kg(r.antes) + '. Una semana al 90% y se retoma.'
+      : r.tipo === 'aguanta'
+      ? 'Te tocaba ' + kg(r.seria) + ', pero el lunes ' + r.porque +
+        '. Repite la carga esta semana y subes la que viene.'
       : 'Tocar para ponerlo en las series';
     el.setAttribute('data-peso', r.peso);
     el.setAttribute('data-reps', r.reps);
@@ -15767,7 +15830,14 @@
         refrescarPestanaPlan();
 
         // Y el historial de semanas, que es con lo que se mide el gasto.
-        if(Array.isArray(res[8]) && res[8].length) SEMANAS = res[8];
+        if(Array.isArray(res[8]) && res[8].length){
+          SEMANAS = res[8];
+          // La rutina pudo pintarse antes que esto -son dos cargas en
+          // paralelo-, y el freno de la semana mala sale de aqui. Sin
+          // repintar, el consejo saldria sin el freno justo el dia en que
+          // hace falta. `ponerReferencias` es idempotente a proposito.
+          try{ ponerReferencias(); }catch(e){}
+        }
 
         // ---- Eventos ----
         // Antes que nada: el balance del día se calcula con esto, así que
