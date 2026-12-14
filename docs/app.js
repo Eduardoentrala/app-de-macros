@@ -18268,6 +18268,52 @@
   //
   // `anterior` existe para poder seguir preguntando por la semana en curso
   // desde otros sitios sin repetir el recorrido.
+  // UN DIA DE 265 CALORIAS NO ES UN DIA DE COMER.
+  //
+  //  El cierre mide el gasto con la media de lo apuntado, y divide entre
+  //  los DIAS APUNTADOS y no entre siete -eso ya esta bien pensado: a quien
+  //  apunto cuatro dias no le inventa un ayuno-. Pero entonces un dia
+  //  apuntado A MEDIAS cuenta como un dia entero de comer poco, y la media
+  //  se va al suelo con el.
+  //
+  //  Medido en su historial, doce semanas: TRES salen torcidas unos 250
+  //  calorias cada una, un 12%. Y lo que hace la app con eso no es inocente:
+  //  si la media dice 1.700 y el peso no baja, concluye que su gasto son
+  //  1.700 y le recorta la meta. Un recorte por un hueco de apuntes, no por
+  //  su cuerpo. El tope de cordura que podria frenarlo se ENSANCHA con el
+  //  historial -25% con tres semanas, 40% con doce-, asi que cuanto mas
+  //  tiempo lleva usando la app, mas dispuesta esta a creerse el error.
+  //
+  //  EL LISTON ES MEDIO BASAL, y es a proposito que sea tan bajo. Por debajo
+  //  de la mitad de lo que gasta un cuerpo tumbado no hay dia de dieta que
+  //  valga: eso es un dia sin terminar de apuntar. Por encima no se toca
+  //  nada, aunque sea bajo -su semana del 30 de noviembre tiene media 1.611
+  //  y se queda entera, porque su peor dia fue 1.049 y 1.049 es poco, no
+  //  imposible-. Esto caza lo absurdo, no el apuntar flojo, y esa raya tiene
+  //  que quedar donde esta: descartar dias bajos de verdad seria la app
+  //  decidiendo que alguien comio mas de lo que dijo.
+  //
+  //  El dia SIGUE EN SU DIARIO, con sus alimentos y su anillo. Lo unico que
+  //  no hace es mover sus calorias.
+  //
+  //  Sin un basal creible -perfil a medias, campos vacios- devuelve 0 y no
+  //  se descarta nada: antes de tirar un dia de alguien hay que estar
+  //  seguro, y ahi no se esta.
+  //
+  //  Y SE MIRAN LOS TRES CAMPOS, no solo el numero que sale. `gastoEstimado`
+  //  no valida cuando lee de la pantalla: con la EDAD vacia, la formula
+  //  pierde su unico termino negativo y el basal sale MAS ALTO, no mas bajo
+  //  -para el, 1.882 en vez de 1.738-. Un `tmb > 800` se lo traga tan ancho,
+  //  y el liston se iria a 941: tirandole dias de verdad entre 869 y 941.
+  //  Un numero creible no es un numero cierto.
+  function sueloDeDiaCreible(){
+    var e = null;
+    try{ e = gastoEstimado(); }catch(x){}
+    if(!e || !(e.peso > 0) || !(e.alt > 0) || !(e.edad > 0)) return 0;
+    var tmb = Number(e.tmb);
+    return tmb > 800 ? tmb / 2 : 0;
+  }
+
   function datosDeLaSemana(anterior){
     var meta = leerMetas();
     var desde = new Date(anclaSemana);
@@ -18285,10 +18331,11 @@
     // adelgazar quedándose corto de proteína es adelgazar perdiendo también
     // músculo, y la báscula baja igual en los dos casos.
     var dias = 0, suma = 0, sP = 0, sC = 0, sG = 0, pesados = 0;
+    var suelo = sueloDeDiaCreible();
     for(var d = new Date(desde); d < hasta; d.setDate(d.getDate() + 1)){
       var k = isoDe(d);
       var r = REGISTRO[k];
-      if(r){
+      if(r && calDe(r) >= suelo){
         dias++; suma += calDe(r);
         sP += Number(r.P) || 0; sC += Number(r.C) || 0; sG += Number(r.G) || 0;
       }
@@ -18357,6 +18404,7 @@
   // mes o de medio año, y esa diferencia lo cambia todo.
   function resumenDeSemanas(cuantas){
     var out = [];
+    var suelo = sueloDeDiaCreible();
     for(var i = cuantas; i >= 1; i--){
       var ini = new Date(anclaSemana); ini.setDate(ini.getDate() - 7 * i);
       var fin = new Date(ini);         fin.setDate(fin.getDate() + 7);   // exclusivo
@@ -18365,7 +18413,7 @@
       for(var d = new Date(ini); d < fin; d.setDate(d.getDate() + 1)){
         var k = isoDe(d);
         var r = REGISTRO[k];
-        if(r){ dias++; suma += calDe(r); }
+        if(r && calDe(r) >= suelo){ dias++; suma += calDe(r); }
         if(PESOS[k] != null) pesos.push(Number(PESOS[k]));
       }
       // El peso MEDIO de la semana, no el del día que se pesó: es lo que
