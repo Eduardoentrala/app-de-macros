@@ -48,7 +48,10 @@ const SIN_ALCOHOL = [
   // en la misma expresión, por `quitarCalorias`, que es la línea de
   // debajo. Si alguien le quita esa llamada, lo que cae es
   // `el-alcohol-de-ayer-tambien-se-compensa`, no esta prueba.
-  { trozo: 'P: (meta.P * diasCuenta - antes.P) / n',
+  //
+  // Desde que la proteína dejó de repartirse entre los días, esa línea es
+  // `P: meta.P,` a secas. El alcohol sigue entrando igual, por abajo.
+  { trozo: 'P: meta.P,\n      C: (meta.C * diasCuenta - antes.C) / n',
     por: 'la meta de hoy, que descuenta el alcohol como calorías' },
   // Y LOS DOS DE `quitarCalorias`, que es justo quien lo descuenta. El
   // que devuelve la meta intacta cuando no hay nada que quitar, y el que
