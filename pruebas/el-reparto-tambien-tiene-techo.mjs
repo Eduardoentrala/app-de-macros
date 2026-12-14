@@ -168,7 +168,11 @@ console.log('\nY está escrito en la app, no solo aquí');
 {
   ok(/var techoDia = base \* 1\.35;/.test(APP),
      'el techo existe en app.js y es el espejo del 0.65 del suelo');
-  ok(/var techoTocado = acotada\.toco === 'techo';/.test(APP),
+  // `metaCompensada` lo devuelve y `actualizarMetas` lo lee: la cuenta se
+  // sacó a su propia función cuando el plan de comidas pasó a necesitarla.
+  ok(/techoTocado: acotada\.toco === 'techo'/.test(APP),
+     'el reparto dice si tocó el techo');
+  ok(/var techoTocado = comp\.techoTocado;/.test(APP),
      'y la pantalla se entera de que se tocó');
   const i = APP.indexOf("if(techoTocado){");
   ok(i > 0 && /Te quedaste corto varios días/.test(APP.slice(i, i + 500)),

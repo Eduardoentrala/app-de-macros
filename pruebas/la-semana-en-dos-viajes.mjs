@@ -21,6 +21,7 @@
 // de la app— los cuatro primeros YA ESTÁN puestos en el editor.
 
 import { readFileSync } from 'node:fs';
+import { botonFalso, documentoFalso } from './_boton-falso.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -72,7 +73,7 @@ function volcar(partida, r, dias, semana = true) {
     '  return salio;' +
     '};'
   )(
-    { getElementById: (id) => campos[id] },
+    documentoFalso(campos),
     { userId: 1 }, DIAS, estado, 'Jueves'
   );
 
@@ -168,7 +169,7 @@ console.log('\nY un día suelto escribe en el día que se está mirando');
 // segundo se cae.
 // ------------------------------------------------------------------
 function armar(contesta) {
-  const btn = { textContent: 'Armar la semana', disabled: false };
+  const btn = botonFalso('Armar la semana');
   const campos = { peGenerarSemana: btn, peGenerar: btn,
                    peNombre: { value: '' }, peNota: { value: '' } };
   const visto = { viajes: [], toasts: [], fallos: [], comidas: [], rotulos: [] };
@@ -194,10 +195,11 @@ function armar(contesta) {
     // comida como uno de los días pedidos y la borra.
     sinC(fn('function diaCanonico(')) + ';' +
     sinC(fn('function volcarPlan(r, quien, semana, dias){')) + ';' +
+    sinC(fn('function textoDeBoton(')) + ';' +
     sinC(fn('function generarPlan(semana){')) + ';' +
     'return function(){ return generarPlan(true); };'
   )(
-    { getElementById: (id) => campos[id] },
+    documentoFalso(campos),
     { userId: 7, nombre: 'Papá' }, { user: { id: 1 } }, DIAS, visto, contesta
   );
 
@@ -354,7 +356,12 @@ console.log('\nY el editor abre en el día de hoy');
      'si contara, abriría en un lunes tan en blanco como el miércoles');
 
   // Y que `diaDeHoy` siga diciendo lo que esta pantalla espera.
-  const hoy = new Function(sinC(fn('function diaDeHoy(){')) + '; return diaDeHoy;')();
+  // `NOMBRE_DIA` sale de app.js, no se copia aquí: una copia probaría la
+  // copia. Si alguien le cambia el orden —y empieza en Domingo, que es lo
+  // que devuelve `getDay()`— esta prueba tiene que enterarse.
+  const hoy = new Function(
+    APP.match(/var NOMBRE_DIA = \[[^\]]*\];/)[0] + '\n' +
+    sinC(fn('function diaDeHoy(){')) + '; return diaDeHoy;')();
   ok(DIAS.indexOf(hoy()) >= 0,
      'y lo que devuelve `diaDeHoy` es uno de los siete que pinta el editor',
      'salió: ' + hoy());
@@ -398,7 +405,7 @@ function copiar(fuente, contesta) {
     sinC(fn('function copiarPlanA(destino){')) + ';' +
     'return function(){ return copiarPlanA({ id: 9, nombre: "Mamá" }); };'
   )(
-    { getElementById: (id) => campos[id] },
+    documentoFalso(campos),
     { userId: 7, nombre: 'Papá' }, { user: { id: 1 } }, DIAS, visto, contesta, fuente
   );
 
