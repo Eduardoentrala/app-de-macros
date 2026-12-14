@@ -634,36 +634,3 @@
   padding-left:2px;
 }
 .chq-pend:active{transform:scale(.985);}
-
-/* ---- EL DÍA A MEDIO APUNTAR ----
-   Gris y no negro como el chequeo: el chequeo es la semana entera y este
-   es una pregunta de un día. Si los dos gritan igual, se deja de leer el
-   que importa.
-   En columna y no en fila: dos botones de texto al lado de dos líneas no
-   caben en un teléfono sin partirse por el medio. */
-.dia-medias{
-  display:flex;flex-direction:column;gap:11px;width:calc(100% - 32px);
-  margin:2px 16px 12px;padding:14px 16px;border-radius:15px;
-  background:var(--card-bg);
-  border:1px solid color-mix(in srgb, var(--ink) 14%, transparent);
-  text-align:left;
-}
-.dm-texto b{display:block;font:800 15px/1.3 sans-serif;color:var(--ink);}
-.dm-texto span{
-  display:block;font:500 12.5px/1.45 sans-serif;margin-top:4px;
-  color:color-mix(in srgb, var(--ink) 62%, transparent);
-}
-.dm-botones{display:flex;gap:9px;}
-/* Los dos del mismo tamaño: cuando uno es más grande que el otro, el
-   grande se contesta solo, y aquí la respuesta falsa cambia los números
-   de toda la semana. */
-.dia-medias button{
-  flex:1;padding:11px 8px;border-radius:11px;cursor:pointer;
-  font:700 13.5px/1 sans-serif;
-}
-.dm-si{background:var(--ink);color:var(--card-bg);border:none;}
-.dm-no{
-  background:transparent;color:var(--ink);
-  border:1px solid color-mix(in srgb, var(--ink) 24%, transparent);
-}
-.dia-medias button:active{transform:scale(.97);}
