@@ -786,6 +786,35 @@
 /* "Aguanta": ni verde ni ambar. No es una subida y no es una descarga, es
    repetir lo de la semana pasada, asi que no se gana ningun color. */
 .ex-toca.igual::first-letter{color:inherit;}
+/* LA PREGUNTA. Sale en el hueco de la linea y solo el dia que la
+   respuesta cambia la decision, asi que puede permitirse dos botones
+   donde el resto de la app no: no vive en la pantalla, pasa por ella.
+
+   Las dos respuestas pesan lo mismo a proposito. Destacar "si" seria
+   empujar hacia el disco, y lo que se esta preguntando es justo eso. */
+.ex-pregunta{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:5px;
+  font:600 12.5px/1 sans-serif;color:var(--ink-soft);letter-spacing:-.01em;
+}
+/* DOS RENGLONES A PROPOSITO. En 375 px la pregunta y los dos botones no
+   caben en una linea, y dejarlo al wrap mandaba "al limite" solo a la
+   segunda fila con el "si" colgando al final de la primera. Partirlo
+   donde toca -el texto arriba, las dos respuestas abajo- cuesta lo mismo
+   de alto y parece hecho queriendo, que es la diferencia. */
+.ex-pregunta>span{flex:0 0 100%;padding-bottom:5px;}
+.ex-pregunta[hidden]{display:none;}
+.ex-pregunta button{
+  appearance:none;-webkit-appearance:none;border:0;cursor:pointer;
+  background:var(--pill-bg);color:var(--pill-ink);
+  font:650 12.5px/1 sans-serif;letter-spacing:-.01em;
+  padding:6px 11px;border-radius:999px;
+  transition:transform .18s cubic-bezier(.32,.72,0,1), opacity .22s cubic-bezier(.32,.72,0,1);
+}
+.ex-pregunta button:active{transform:scale(.95);opacity:.6;}
+@media (prefers-reduced-motion:reduce){
+  .ex-pregunta button{transition:none;}
+  .ex-pregunta button:active{transform:none;}
+}
 .ex-toca.baja::first-letter{color:inherit;}
 .ex-toca:active{transform:scale(.96);opacity:.55;}
 .ex-toca[hidden]{display:none;}

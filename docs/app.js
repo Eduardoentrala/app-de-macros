@@ -762,6 +762,92 @@
 
   function fechaDe(f){ var d = new Date(String(f) + 'T12:00:00'); return isNaN(d) ? 0 : d; }
 
+  // ---- UN MAL DIA NO ES UN EJERCICIO ATORADO ----
+  //
+  //  El motor miraba cada ejercicio por su cuenta, asi que un dia en que
+  //  se cayo TODO -tres horas de sueno, entrenar malo, ir con prisa- se
+  //  leia como cinco ejercicios atorados a la vez. De ahi salen descargas
+  //  que no tocan y, peor, un suelo falso: la semana siguiente se compara
+  //  contra lo que no se pudo hacer.
+  //
+  //  Un dia es malo cuando BAJO LA MAYORIA de lo que se pudo comparar.
+  //  Tres ejercicios comparables como minimo: con uno o dos, "la mayoria"
+  //  es ruido y cualquier dia flojo seria un mal dia.
+  function bajoRespectoA(hoy, antes){
+    if(!hoy || !antes) return false;
+    if(hoy.peso < antes.peso) return true;
+    return hoy.peso === antes.peso && hoy.reps < antes.reps;
+  }
+
+  function subioRespectoA(hoy, antes){
+    if(!hoy || !antes) return false;
+    if(hoy.peso > antes.peso) return true;
+    return hoy.peso === antes.peso && hoy.reps > antes.reps;
+  }
+
+  function diasMalos(todo){
+    var porFecha = {};
+    Object.keys(todo || {}).forEach(function(nombre){
+      var l = todo[nombre];
+      if(!Array.isArray(l)) return;
+      for(var i = 1; i < l.length; i++){
+        var f = l[i].fecha;
+        if(!f) continue;
+        var hoy = comoTrabajo(l[i].series), antes = comoTrabajo(l[i-1].series);
+        if(!hoy || !antes) continue;
+        var c = porFecha[f] || (porFecha[f] = { total: 0, bajaron: 0 });
+        c.total++;
+        if(bajoRespectoA(hoy, antes)) c.bajaron++;
+      }
+    });
+    var malos = {};
+    Object.keys(porFecha).forEach(function(f){
+      var c = porFecha[f];
+      if(c.total >= 3 && c.bajaron / c.total > 0.6) malos[f] = true;
+    });
+    return malos;
+  }
+
+  // Y SE QUITAN DE EN MEDIO, pero solo donde estorban: el ejercicio que SI
+  // subio ese dia se lo gano, y borrarselo porque a los demas les fue mal
+  // seria castigarle lo unico que salio bien.
+  function sinDiasMalos(dias, malos){
+    if(!malos) return dias || [];
+    var fuera = [];
+    (dias || []).forEach(function(d, i){
+      if(!malos[d.fecha]){ fuera.push(d); return; }
+      var antes = i > 0 ? comoTrabajo(dias[i-1].series) : null;
+      if(subioRespectoA(comoTrabajo(d.series), antes)) fuera.push(d);
+    });
+    // Nunca se devuelve vacio: sin nada que mirar no hay consejo, y es peor
+    // quedarse mudo que dar el de un dia regular.
+    return fuera.length ? fuera : (dias || []);
+  }
+
+  // ---- LA FORMA DE LAS SERIES: SI ARRANCA DEMASIADO PESADO ----
+  //
+  //  12 · 12 · 12 · 12 y 12 · 10 · 8 · 6 cuentan el mismo volumen y dicen
+  //  cosas opuestas. La segunda no es progreso con una serie floja: es un
+  //  peso de arranque que no aguanta cuatro series, y la cuenta de "la peor
+  //  serie" solo sabe decir que no toca subir -nunca que hay que bajar-.
+  //
+  //  Tres sesiones seguidas desplomandose es lo que lo convierte en un
+  //  patron y no en un mal dia. Y tres series minimo: con dos, la "caida"
+  //  es la diferencia entre la primera y la segunda y no significa nada.
+  function caidaDe(series){
+    var l = seriesQueCuentan(series);
+    if(l.length < 3) return 0;
+    var peso = l.reduce(function(m, s){ return Math.max(m, Number(s.peso) || 0); }, 0);
+    var deEse = l.filter(function(s){ return (Number(s.peso) || 0) === peso; });
+    if(deEse.length < 3) return 0;
+    return (Number(deEse[0].reps) || 0) - (Number(deEse[deEse.length - 1].reps) || 0);
+  }
+
+  function arrancaPesado(dias){
+    if(!Array.isArray(dias) || dias.length < 3) return false;
+    return dias.slice(-3).every(function(d){ return caidaDe(d.series) >= 3; });
+  }
+
   // ---- UNA SEMANA MALA NO ES SEMANA DE SUBIR PESO ----
   //
   //  La progresion de arriba mira el gimnasio y nada mas: si cerraste el
@@ -820,7 +906,17 @@
 
     var paso = cuantoSube(ult.peso);
 
-    // LA DESCARGA, primero: si lleva tres semanas sin subir, el consejo no
+    // ARRANCAR DEMASIADO PESADO VA PRIMERO, porque nombra la causa. Quien
+    // se desploma cada semana no esta "atorado": esta empezando mas arriba
+    // de lo que aguanta, y bajarle un paso le devuelve las cuatro series.
+    if(arrancaPesado(dias) && paso > 0 && ult.peso - paso > 0){
+      var primera = seriesQueCuentan(dias[dias.length - 1].series)[0];
+      return { tipo:'pesado', peso: ult.peso - paso,
+               reps: Number(primera && primera.reps) || ult.reps,
+               antes: ult.peso, caida: caidaDe(dias[dias.length - 1].series) };
+    }
+
+    // LA DESCARGA, despues: si lleva tres semanas sin subir, el consejo no
     // es apretar mas. Una semana al 90% y a la siguiente se retoma; es lo
     // que rompe un atasco, y seguir empujando es lo que lo alarga.
     //  Y SOLO SI SIGUE EN SU TECHO. Quien volvio con menos peso del que
@@ -873,8 +969,10 @@
   // nombre del ejercicio en gris: se lee de pasada y no pide nada. Tocarla
   // la cumple. Sin consejo no hay nada que ver, que es la mitad de los
   // ejercicios la mitad de las veces.
-  function pintarQueToca(card, nombre){
+  function pintarQueToca(card, nombre, malos){
     var el = card.querySelector('.ex-toca');
+    var pre = card.querySelector('.ex-pregunta');
+    if(pre) pre.hidden = true;
     if(!el) return;
     // Lo que se escribio HOY manda sobre el consejo: si ya tecleaste el
     // peso de hoy, la linea sobra y estorba.
@@ -889,9 +987,39 @@
       enDeficit = !!(b && b.gasto > 0 && meta > 0 && meta < b.gasto * 0.95);
     }catch(e){}
 
-    var r = queTocaHoy(SERIES_DE[nombre] || [],
+    var r = queTocaHoy(sinDiasMalos(SERIES_DE[nombre] || [], malos),
                        semanaDeAguante(SEMANAS && SEMANAS[0], enDeficit, HOY));
     if(!r){ el.hidden = true; return; }
+
+    // ANTES DE PONER UN DISCO, LO UNICO QUE LOS DATOS NO SABEN.
+    //
+    //  Cuatro series de doce comodas y cuatro de doce al fallo se guardan
+    //  exactamente igual, y piden cosas contrarias. La forma de las series
+    //  dice bastante -ver `arrancaPesado`- pero no distingue un 7 de un 10
+    //  de esfuerzo cuando no hay desplome.
+    //
+    //  Se pregunta SOLO aqui: el dia que la respuesta cambia la decision, y
+    //  nunca mas. No es un control que viva en la pantalla -eso seria lo
+    //  contrario de lo que esta app quiere ser-, es la misma linea
+    //  preguntando en vez de afirmando.
+    //
+    //  Y NO SE GUARDA EN NINGUN SITIO porque no hace falta: la respuesta se
+    //  gasta en el momento: lo que deja escrito es la serie de hoy, que si
+    //  se guarda. La semana que viene se vuelve a preguntar si vuelve a
+    //  hacer falta.
+    if(r.tipo === 'peso' && pre){
+      el.hidden = true;
+      pre.innerHTML = '<span>\u00bfte quedaron reps?</span>' +
+        '<button data-q="si">s\u00ed</button>' +
+        '<button data-q="no">al l\u00edmite</button>';
+      // Los dos caminos, ya resueltos: contestar es cumplirlo.
+      pre.setAttribute('data-si-peso', r.peso);
+      pre.setAttribute('data-si-reps', r.reps);
+      pre.setAttribute('data-no-peso', r.antes);
+      pre.setAttribute('data-no-reps', ult2(SERIES_DE[nombre], malos));
+      pre.hidden = false;
+      return;
+    }
 
     var texto;
     if(r.tipo === 'peso'){
@@ -899,6 +1027,8 @@
     }else if(r.tipo === 'reps'){
       // Sin lastre no se nombra un peso que no hay.
       texto = '\u2191 ' + r.reps + ' reps' + (r.peso > 0 ? ' \u00b7 ' + kg(r.peso) : '');
+    }else if(r.tipo === 'pesado'){
+      texto = '\u2193 ' + kg(r.peso) + ' \u00b7 ' + r.reps + ' reps';
     }else if(r.tipo === 'aguanta'){
       texto = '= ' + kg(r.peso) + ' \u00b7 ' + r.reps + ' reps';
     }else{
@@ -906,9 +1036,13 @@
     }
     el.textContent = texto;
     el.className = 'ex-toca' +
-      (r.tipo === 'descarga' ? ' baja' : r.tipo === 'aguanta' ? ' igual' : '');
+      (r.tipo === 'descarga' || r.tipo === 'pesado' ? ' baja'
+       : r.tipo === 'aguanta' ? ' igual' : '');
     el.title = r.tipo === 'descarga'
       ? r.semanas + ' semanas sin subir de ' + kg(r.antes) + '. Una semana al 90% y se retoma.'
+      : r.tipo === 'pesado'
+      ? 'Llevas tres semanas perdiendo ' + r.caida + ' reps de la primera serie ' +
+        'a la \u00faltima. Con ' + kg(r.peso) + ' te aguantan las cuatro.'
       : r.tipo === 'aguanta'
       ? 'Te tocaba ' + kg(r.seria) + ', pero el lunes ' + r.porque +
         '. Repite la carga esta semana y subes la que viene.'
@@ -916,6 +1050,14 @@
     el.setAttribute('data-peso', r.peso);
     el.setAttribute('data-reps', r.reps);
     el.hidden = false;
+  }
+
+  // Lo que hizo la ultima vez, para cuando contesta que fue al limite:
+  // repetirlo tal cual es la respuesta correcta a "no me quedaron reps".
+  function ult2(dias, malos){
+    var l = sinDiasMalos(dias || [], malos);
+    var u = l.length ? comoTrabajo(l[l.length - 1].series) : null;
+    return u ? u.reps : 0;
   }
 
   // Y CUMPLIRLO ES UN TOQUE. Rellena las series y se quita de en medio: lo
@@ -940,6 +1082,25 @@
   }
 
   exList.addEventListener('click', function(e){
+    var q = e.target.closest('.ex-pregunta button');
+    if(q){
+      var cardQ = q.closest('.exercise-card'), pre = q.closest('.ex-pregunta');
+      if(!cardQ || !pre) return;
+      var si = q.getAttribute('data-q') === 'si';
+      // Un objeto con la misma cara que la linea, para no escribir dos
+      // veces el relleno de las series.
+      aplicarQueToca(cardQ, {
+        getAttribute: function(k){
+          return pre.getAttribute(k === 'data-peso'
+            ? (si ? 'data-si-peso' : 'data-no-peso')
+            : (si ? 'data-si-reps' : 'data-no-reps'));
+        },
+        set hidden(v){ pre.hidden = v; }
+      });
+      recalcCard(cardQ);
+      programarGuardado();
+      return;
+    }
     var b = e.target.closest('.ex-toca');
     if(!b) return;
     var card = b.closest('.exercise-card');
@@ -949,7 +1110,31 @@
     programarGuardado();
   });
 
+  // EL CONSEJO ES UN EXTRA; LA RUTINA ES LA PANTALLA.
+  //
+  //  Esto corre en CADA pintado de la rutina, y lee sesiones guardadas
+  //  hace meses por versiones anteriores de la app. Una fila rara -series
+  //  sin `reps`, una fecha que no parsea, un `exercises` a medias- no
+  //  puede llevarse por delante la pantalla con la que se entrena.
+  //
+  //  Asi que si algo revienta aqui, se esconde el consejo y se sigue. El
+  //  fallo se apunta, que es como se entera uno; lo que no pasa es que
+  //  alguien se quede sin poder apuntar sus series en el gimnasio por un
+  //  numero de mas en una tarjeta.
+  function esconderConsejo(card){
+    var a = card.querySelector('.ex-toca'), b = card.querySelector('.ex-pregunta');
+    if(a) a.hidden = true;
+    if(b) b.hidden = true;
+  }
+
   function ponerReferencias(){
+    // Una vez por pasada y no una por tarjeta: mira TODOS los ejercicios
+    // para decidir si un dia fue malo, asi que el resultado es el mismo
+    // para las cinco.
+    var malos = {};
+    try{ malos = diasMalos(SERIES_DE) || {}; }
+    catch(e){ apuntarFallo('dias_malos', e); }
+
     Array.from(exList.querySelectorAll('.exercise-card')).forEach(function(card){
       var el = card.querySelector('.ex-name');
       if(!el) return;
@@ -957,7 +1142,8 @@
       var hist = HISTORIAL[nombre];
       if(hist && hist.length) card.setAttribute('data-prev-vol', hist[hist.length - 1]);
       else card.removeAttribute('data-prev-vol');
-      pintarQueToca(card, nombre);
+      try{ pintarQueToca(card, nombre, malos); }
+      catch(e){ esconderConsejo(card); apuntarFallo('que_toca_hoy', e); }
     });
     recalcAll();
   }
@@ -969,7 +1155,7 @@
     card.className = 'exercise-card';
     card.innerHTML = '<div class="ex-head"><div class="ex-top">'+
       '<div><div class="ex-name">'+escapar(name)+' <span class="nota-badge" hidden title="Tiene notas" aria-label="Tiene notas"><svg><use href="#i-hoja"/></svg></span></div>'+
-      '<div class="nota-previa" hidden title="Toca «notas» para verla entera"></div><div class="ex-delta"></div><button class="ex-toca" hidden></button></div>'+
+      '<div class="nota-previa" hidden title="Toca «notas» para verla entera"></div><div class="ex-delta"></div><button class="ex-toca" hidden></button><div class="ex-pregunta" hidden></div></div>'+
       '<div class="ex-vol"><span class="rot">vol</span> <b class="vol-num">0</b><span class="prev"></span></div></div>'+
       '<div class="ex-pills">'+
       '<button class="chip" data-act="grafica"><svg><use href="#i-grafica"/></svg>gráfica</button>'+
@@ -1376,7 +1562,7 @@
       '<div class="ex-head"><div class="ex-top">' +
       '<div><div class="ex-name">' + escapar(ej.nombre) +
         ' <span class="nota-badge" hidden title="Tiene notas" aria-label="Tiene notas"><svg><use href="#i-hoja"/></svg></span></div>' +
-        '<div class="nota-previa" hidden title="Toca «notas» para verla entera"></div><div class="ex-delta"></div><button class="ex-toca" hidden></button></div>' +
+        '<div class="nota-previa" hidden title="Toca «notas» para verla entera"></div><div class="ex-delta"></div><button class="ex-toca" hidden></button><div class="ex-pregunta" hidden></div></div>' +
       '<div class="ex-vol"><span class="rot">vol</span> <b class="vol-num">0</b><span class="prev"></span></div></div>' +
       '<div class="ex-pills">' +
       '<button class="chip" data-act="grafica"><svg><use href="#i-grafica"/></svg>gráfica</button>' +
