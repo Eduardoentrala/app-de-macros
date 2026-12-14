@@ -927,6 +927,7 @@
       var primera = seriesQueCuentan(dias[dias.length - 1].series)[0];
       return { tipo:'pesado', peso: ult.peso - paso,
                reps: Number(primera && primera.reps) || ult.reps,
+               series: ult.cuantas, desde: ult.peso,
                antes: ult.peso, caida: caidaDe(dias[dias.length - 1].series) };
     }
 
@@ -945,6 +946,7 @@
       var baja = Math.round((ult.peso * 0.9) / paso) * paso;
       if(baja > 0 && baja < ult.peso){
         return { tipo:'descarga', peso: baja, reps: ult.reps,
+                 series: ult.cuantas, desde: ult.peso,
                  antes: ult.peso, semanas: semanasSinSubir(dias) };
       }
     }
@@ -955,9 +957,11 @@
     if(ult.reps >= r.techo && paso > 0){
       if(aguanta){
         return { tipo:'aguanta', peso: ult.peso, reps: ult.reps,
+                 series: ult.cuantas, desde: ult.peso,
                  porque: aguanta, seria: ult.peso + paso };
       }
-      return { tipo:'peso', peso: ult.peso + paso, reps: r.suelo, antes: ult.peso };
+      return { tipo:'peso', peso: ult.peso + paso, reps: r.suelo,
+               series: ult.cuantas, desde: ult.peso, antes: ult.peso };
     }
 
     // Si no, una repeticion mas al mismo peso.
@@ -968,7 +972,8 @@
     //  repeticion. Sin esto, quien llegaba a 12 dominadas se quedaba sin
     //  consejo para siempre. Lo cazo una mutacion que resulto tener razon.
     if(ult.reps < r.techo || paso === 0){
-      return { tipo:'reps', peso: ult.peso, reps: ult.reps + 1, antes: ult.reps };
+      return { tipo:'reps', peso: ult.peso, reps: ult.reps + 1,
+               series: ult.cuantas, desde: ult.peso, antes: ult.reps };
     }
     return null;
   }
@@ -983,6 +988,23 @@
   // nombre del ejercicio en gris: se lee de pasada y no pide nada. Tocarla
   // la cumple. Sin consejo no hay nada que ver, que es la mitad de los
   // ejercicios la mitad de las veces.
+  // «12 reps» NO DICE EN CUÁNTAS SERIES.
+  //
+  //  Lo preguntó quien hizo la app, mirando su propia pantalla: «¿la
+  //  progresión es de un ejercicio o de los tres? ¿12 reps en las 3 o en
+  //  una?». Si él no lo sabe, no lo sabe nadie.
+  //
+  //  Siempre fueron todas. `comoTrabajo` mide la PEOR serie del peso tope
+  //  -lo que aguantas en las tres, no lo que te salió en la primera- y
+  //  tocar la línea rellena todas las filas. El código nunca tuvo dudas;
+  //  la pantalla no lo decía.
+  //
+  //  Y se dice en la notación del gimnasio, que es la que no hay que
+  //  explicar: 3×12. Ocupa menos que «12 reps» y dice más.
+  function serieX(n, reps){
+    return (n > 1 ? n + '\u00d7' + reps : reps + ' reps');
+  }
+
   function pintarQueToca(card, nombre, malos){
     var el = card.querySelector('.ex-toca');
     var pre = card.querySelector('.ex-pregunta');
@@ -1031,23 +1053,25 @@
       pre.setAttribute('data-si-reps', r.reps);
       pre.setAttribute('data-no-peso', r.antes);
       pre.setAttribute('data-no-reps', ult2(SERIES_DE[nombre], malos));
+      pre.setAttribute('data-desde', r.desde);
       pre.hidden = false;
       return;
     }
 
-    var texto;
+    var texto, ser = serieX(r.series, r.reps);
     if(r.tipo === 'peso'){
-      texto = '\u2191 ' + kg(r.peso) + ' \u00b7 ' + r.reps + ' reps';
+      texto = '\u2191 ' + kg(r.peso) + ' \u00b7 ' + ser;
     }else if(r.tipo === 'reps'){
       // Sin lastre no se nombra un peso que no hay.
-      texto = '\u2191 ' + r.reps + ' reps' + (r.peso > 0 ? ' \u00b7 ' + kg(r.peso) : '');
+      texto = '\u2191 ' + ser + (r.peso > 0 ? ' \u00b7 ' + kg(r.peso) : '');
     }else if(r.tipo === 'pesado'){
-      texto = '\u2193 ' + kg(r.peso) + ' \u00b7 ' + r.reps + ' reps';
+      texto = '\u2193 ' + kg(r.peso) + ' \u00b7 ' + ser;
     }else if(r.tipo === 'aguanta'){
-      texto = '= ' + kg(r.peso) + ' \u00b7 ' + r.reps + ' reps';
+      texto = '= ' + kg(r.peso) + ' \u00b7 ' + ser;
     }else{
       texto = 'descarga \u00b7 ' + kg(r.peso);
     }
+    el.setAttribute('data-desde', r.desde);
     el.textContent = texto;
     el.className = 'ex-toca' +
       (r.tipo === 'descarga' || r.tipo === 'pesado' ? ' baja'
@@ -1079,12 +1103,37 @@
   // Aparte del manejador para poder ejecutarla en una prueba sin inventarse
   // un evento: lo que hay que comprobar es que RELLENA las series, y con el
   // manejador dentro la prueba acabaria mirando como esta escrito.
+  // SOLO LAS SERIES DE LAS QUE HABLA.
+  //
+  //  Esto rellenaba las CUATRO filas. En un ejercicio de peso uniforme da
+  //  igual; en unas dominadas de 12x0, 15x0, 6x10, 6x10 no: el consejo
+  //  sale de las dos con lastre -`comoTrabajo` mira el peso tope- y
+  //  tocarlo le ponia 9 kg tambien a las dos de peso corporal, que es
+  //  cambiarle el ejercicio.
+  //
+  //  Lo vio quien usa la app, en el gimnasio, a mitad de serie: \u00abimagino
+  //  que solo bajo al que tiene kilos y las otras dos las mantengo igual\u00bb.
+  //  Imaginaba bien, y la app hacia lo otro.
+  //
+  //  `desde` es el peso del que sale el consejo: se rellenan las filas que
+  //  estan en ese peso y ninguna mas. Si no hay ninguna -se toquetearon los
+  //  pesos despues de pintar- se rellenan todas, que es lo de antes: con
+  //  peso uniforme es lo mismo, y es mejor que no hacer nada cuando alguien
+  //  acaba de tocar la linea a proposito.
   function aplicarQueToca(card, b){
     var peso = Number(b.getAttribute('data-peso')) || 0;
     var reps = Number(b.getAttribute('data-reps')) || 0;
-    Array.from(card.querySelectorAll('.sets-table tr')).forEach(function(tr){
+    var crudo = b.getAttribute('data-desde');
+    var desde = (crudo == null || crudo === '') ? null : Number(crudo);
+
+    var filas = Array.from(card.querySelectorAll('.sets-table tr')).filter(function(tr){
+      return tr.querySelectorAll('.set-input').length >= 2;
+    });
+    var suyas = desde == null ? filas : filas.filter(function(tr){
+      return (Number(tr.querySelectorAll('.set-input')[1].value) || 0) === desde;
+    });
+    (suyas.length ? suyas : filas).forEach(function(tr){
       var ins = tr.querySelectorAll('.set-input');
-      if(ins.length < 2) return;
       ins[0].value = reps;
       ins[1].value = peso;
     });
@@ -1105,6 +1154,7 @@
       // veces el relleno de las series.
       aplicarQueToca(cardQ, {
         getAttribute: function(k){
+          if(k === 'data-desde') return pre.getAttribute('data-desde');
           return pre.getAttribute(k === 'data-peso'
             ? (si ? 'data-si-peso' : 'data-no-peso')
             : (si ? 'data-si-reps' : 'data-no-reps'));

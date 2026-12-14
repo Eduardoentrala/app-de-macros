@@ -45,8 +45,14 @@ function tarjeta(nSeries) {
   const preg = elem('ex-pregunta');
   preg.hidden = true;
   preg.innerHTML = '';
-  const filas = Array.from({ length: nSeries }, () => {
+  // `nSeries` puede ser un numero -todas iguales- o una lista de
+  // [reps, peso] por fila, para los ejercicios de peso mezclado.
+  const def = Array.isArray(nSeries)
+    ? nSeries : Array.from({ length: nSeries }, () => [null, null]);
+  const filas = def.map(([reps, peso]) => {
     const a = elem('set-input'), b = elem('set-input');
+    if (reps != null) a.value = String(reps);
+    if (peso != null) b.value = String(peso);
     return { querySelectorAll: (s) => (s === '.set-input' ? [a, b] : []), _reps: a, _peso: b };
   });
   const at = {};
@@ -81,7 +87,8 @@ const ctx = new Function('SERIES_DE', 'SEMANAS', 'HOY', 'gastoEstimado',
   ${fn('function semanaDeAguante(')}
   ${fn('function queTocaHoy(')}
   ${fn('function kg(')}
-  ${fn('function pintarQueToca(')}
+  ${fn('function serieX(')}
+    ${fn('function pintarQueToca(')}
   ${fn('function aplicarQueToca(')}
   return { pintarQueToca, aplicarQueToca, kg };`)(
   SERIES_DE, SEMANAS, new Date('2026-12-16T12:00:00'),
@@ -160,15 +167,30 @@ console.log('\nUna repeticion mas');
 poner('Curl', [dia(lunes(0), 3, 9, 12), dia(lunes(1), 3, 10, 12)]);
 c = tarjeta(3);
 ctx.pintarQueToca(c, 'Curl', null);
-ok(/11 reps/.test(c.linea.textContent), 'dice once repeticiones', c.linea.textContent);
+// EN LAS TRES, Y QUE SE VEA. «11 reps» no decía en cuántas series, y lo
+// preguntó quien hizo la app mirando su propia pantalla. Siempre fueron
+// todas: `comoTrabajo` mide la peor serie y tocar la línea rellena todas
+// las filas. Ahora se dice en la notación del gimnasio.
+ok(/3\u00d711/.test(c.linea.textContent),
+   'dice 3\u00d711: once repeticiones en las TRES series', c.linea.textContent);
+ok(!/reps/.test(c.linea.textContent),
+   'y ya no dice «reps» a secas, que era lo ambiguo', c.linea.textContent);
 ok(/12 kg/.test(c.linea.textContent), 'al mismo peso', c.linea.textContent);
 
 console.log('\nSin lastre no se nombra un peso que no hay');
 poner('Dominadas', [dia(lunes(0), 4, 8, 0), dia(lunes(1), 4, 9, 0)]);
 c = tarjeta(4);
 ctx.pintarQueToca(c, 'Dominadas', null);
-ok(/10 reps/.test(c.linea.textContent), 'diez repeticiones', c.linea.textContent);
+ok(/4\u00d710/.test(c.linea.textContent),
+   'cuatro series de diez, porque cuatro son las que hace', c.linea.textContent);
 ok(!/kg/.test(c.linea.textContent), 'y ni una palabra de kilos', c.linea.textContent);
+
+// CON UNA SOLA SERIE NO SE ESCRIBE «1×10», que no lo dice nadie.
+poner('Plancha', [dia(lunes(0), 1, 9, 0), dia(lunes(1), 1, 10, 0)]);
+c = tarjeta(1);
+ctx.pintarQueToca(c, 'Plancha', null);
+ok(/11 reps/.test(c.linea.textContent) && !/\u00d7/.test(c.linea.textContent),
+   'con una sola serie se dice «11 reps» y no «1\u00d711»', c.linea.textContent);
 
 // ---------------------------------------------------------------
 console.log('\nArrancar demasiado pesado se ve en la tarjeta');
@@ -343,6 +365,102 @@ ok(/\.ex-toca\.baja\{/.test(CSS), 'y la descarga el suyo');
 ok(/\.ex-pregunta\{/.test(CSS), 'la pregunta tiene el suyo');
 ok(/prefers-reduced-motion/.test(CSS.slice(CSS.indexOf('.ex-toca{'))),
    'y respeta a quien pidio menos movimiento');
+
+console.log('\nSOLO LAS SERIES DE LAS QUE HABLA');
+// LAS DOMINADAS REALES DE ESTE SENOR: dos al peso del cuerpo y dos con
+// diez kilos de lastre. El consejo sale de las dos con lastre —
+// `comoTrabajo` mira el peso tope— y rellenar las cuatro le pondria peso
+// a las de peso corporal, que es cambiarle el ejercicio.
+//
+// Lo vio el en el gimnasio, a mitad de serie, y lo dijo exacto: «imagino
+// que solo bajo al que tiene kilos y las otras dos las mantengo igual».
+{
+  const seis = (f) => ({ fecha: f, series: [
+    { reps: 12, peso: 0,  hecho: true }, { reps: 15, peso: 0,  hecho: true },
+    { reps: 6,  peso: 10, hecho: true }, { reps: 6,  peso: 10, hecho: true }] });
+  poner('Dominadas', ['2026-08-27','2026-10-15','2026-11-12','2026-12-02','2026-12-08'].map(seis));
+  c = tarjeta([[12, 0], [15, 0], [6, 10], [6, 10]]);
+  ctx.pintarQueToca(c, 'Dominadas', null);
+  ok(/descarga/.test(c.linea.textContent),
+     'cinco sesiones clavadas: le toca descarga', c.linea.textContent);
+  ok(c.linea.getAttribute('data-desde') === '10',
+     'y la linea sabe que habla de las series de 10 kg',
+     c.linea.getAttribute('data-desde'));
+
+  ctx.aplicarQueToca(c, c.linea);
+  const tras = c.filas.map((f) => f._reps.value + 'x' + f._peso.value);
+  ok(tras[0] === '12x0' && tras[1] === '15x0',
+     'las dos de peso corporal se quedan como estaban: ' + tras.slice(0, 2).join(', '));
+  ok(tras[2] === tras[3] && /x9$/.test(tras[2]),
+     'y solo las dos con lastre bajan a 9 kg: ' + tras.slice(2).join(', '));
+}
+
+// Y LA PREGUNTA IGUAL, que es el otro camino por el que se rellenan
+// series. Contestar es cumplirlo, asi que si contestar le pone peso a las
+// series de peso corporal el fallo es el mismo por otra puerta.
+{
+  const mix = (f, reps, peso) => ({ fecha: f, series: [
+    { reps: 14, peso: 0, hecho: true },
+    { reps: reps, peso: peso, hecho: true },
+    { reps: reps, peso: peso, hecho: true }] });
+  // Sube de 50 a 60 y ahi aprende el rango (8 abajo, 12 arriba); al
+  // cerrarlo arriba toca disco, y entonces pregunta.
+  poner('Remo mixto', [mix(lunes(0), 12, 50), mix(lunes(1), 8, 60),
+                       mix(lunes(2), 10, 60), mix(lunes(3), 12, 60)]);
+  c = tarjeta([[14, 0], [12, 60], [12, 60]]);
+  ctx.pintarQueToca(c, 'Remo mixto', null);
+  ok(c.preg.hidden === false, 'cerro el rango: pregunta', c.linea.textContent);
+  ok(c.preg.getAttribute('data-desde') === '60',
+     'y la pregunta sabe de que peso habla', c.preg.getAttribute('data-desde'));
+
+  // Se contesta «si» por el mismo camino que el manejador de la app.
+  const si = {
+    getAttribute: (k) => (k === 'data-desde' ? c.preg.getAttribute('data-desde')
+                        : k === 'data-peso' ? c.preg.getAttribute('data-si-peso')
+                        : c.preg.getAttribute('data-si-reps')),
+    set hidden(v) { c.preg.hidden = v; }
+  };
+  ctx.aplicarQueToca(c, si);
+  ok(Number(c.filas[0]._peso.value) === 0 && Number(c.filas[0]._reps.value) === 14,
+     'la serie de peso corporal no se entera de la pregunta',
+     c.filas[0]._reps.value + 'x' + c.filas[0]._peso.value);
+  ok(Number(c.filas[1]._peso.value) === 62.5 && Number(c.filas[2]._peso.value) === 62.5,
+     'y las dos de 60 suben a 62,5',
+     c.filas.map((f) => f._reps.value + 'x' + f._peso.value).join(', '));
+
+  // Esto de arriba ejecuta `aplicarQueToca`, pero el objeto con cara de
+  // boton lo construye el manejador del click, que vive dentro de un
+  // addEventListener y no se puede sacar a trozos. Asi que ese eslabon se
+  // mira en el texto: es la unica linea del fichero que no se ejecuta aqui.
+  ok(/if\(k === 'data-desde'\) return pre\.getAttribute\('data-desde'\);/.test(APP),
+     'y el manejador del click le pasa el peso a la pregunta');
+}
+
+// Y con peso uniforme se rellena todo, que es lo de siempre.
+{
+  poner('Curl', [dia(lunes(0), 3, 9, 12), dia(lunes(1), 3, 10, 12)]);
+  c = tarjeta([[10, 12], [10, 12], [10, 12]]);
+  ctx.pintarQueToca(c, 'Curl', null);
+  ctx.aplicarQueToca(c, c.linea);
+  // Con `==` y no `===`: la app escribe numeros en `.value`, no texto.
+  ok(c.filas.every((f) => Number(f._reps.value) === 11 && Number(f._peso.value) === 12),
+     'las tres filas se rellenan igual cuando todas van al mismo peso',
+     c.filas.map((f) => f._reps.value + 'x' + f._peso.value).join(', '));
+}
+
+// Y si los pesos ya no cuadran —alguien los toco despues de pintar— se
+// rellenan todas, que es mejor que no hacer nada cuando acaban de tocar
+// la linea a proposito.
+{
+  poner('Remo', [dia(lunes(0), 3, 9, 20), dia(lunes(1), 3, 10, 20)]);
+  c = tarjeta([[10, 20], [10, 20], [10, 20]]);
+  ctx.pintarQueToca(c, 'Remo', null);
+  c.filas.forEach((f) => { f._peso.value = '33'; });   // los cambio a mano
+  ctx.aplicarQueToca(c, c.linea);
+  ok(c.filas.every((f) => Number(f._reps.value) === 11 && Number(f._peso.value) === 20),
+     'sin ninguna fila en ese peso se rellenan todas',
+     c.filas.map((f) => f._reps.value + 'x' + f._peso.value).join(', '));
+}
 
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');
 process.exit(fallan ? 1 : 0);

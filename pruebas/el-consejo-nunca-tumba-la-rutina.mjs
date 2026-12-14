@@ -83,6 +83,7 @@ function correr(SERIES_DE, nombre, masNombres) {
     ${fn('function queTocaHoy(')}
     ${fn('function kg(')}
     ${fn('function ult2(')}
+    ${fn('function serieX(')}
     ${fn('function pintarQueToca(')}
     ${fn('function esconderConsejo(')}
     ${fn('function ponerReferencias(')}
@@ -147,6 +148,8 @@ console.log('\nY un ejercicio roto no se lleva al de al lado');
   // 16: le toca una repeticion mas. El numero importa -no vale con que
   // "salga algo"-, porque lo que se comprueba es que el vecino roto no le
   // cambio el consejo, no solo que no lo borro.
+  // «13 reps» y no «1\u00d713»: el press sano de aqui arriba tiene UNA serie
+  // por sesion, y con una sola no se escribe el multiplicador.
   ok(cards[1].linea.hidden === false &&
      /13 reps/.test(cards[1].linea.textContent),
      'con el vecino roto (' + i + '), el press sigue aconsejando',
@@ -187,7 +190,7 @@ const conBasuraR = correr(conBasura, 'Peso muerto');
 ok(!/descarga/.test(conBasuraR.card.linea.textContent),
    'el mal dia se sigue detectando pese al ejercicio podrido',
    'dice "' + conBasuraR.card.linea.textContent + '"');
-ok(/13 reps/.test(conBasuraR.card.linea.textContent),
+ok(/4\u00d713/.test(conBasuraR.card.linea.textContent),
    'y el peso muerto sigue en sus 80, pidiendo una mas',
    'dice "' + conBasuraR.card.linea.textContent + '"');
 
