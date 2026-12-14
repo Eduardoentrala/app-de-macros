@@ -745,12 +745,26 @@
   // Cuantas semanas lleva sin subir de peso en ese ejercicio. Por semanas y
   // no por sesiones: quien entrena pecho tres veces en siete dias no lleva
   // tres semanas atorado, lleva una.
+  // SUBIR NO ES SOLO PONER DISCO.
+  //
+  //  Esto miraba unicamente `a.peso > b.peso`, y en una liga o en una
+  //  dominada el peso no cambia NUNCA: se sube de repeticiones. Asi que
+  //  esos ejercicios acumulaban "semanas sin subir" desde el primer dia y
+  //  acababan en descarga permanente, justo despues de una subida.
+  //
+  //  Se vio con el historial de verdad: 13 de 32 ejercicios pedian
+  //  descarga a la vez, y entre ellos el face pull que habia pasado de 12
+  //  a 15 reps tres semanas antes. Ninguna prueba lo cazo porque todas
+  //  subian de peso; la mitad de su rutina no lo hace.
+  //
+  //  `subioRespectoA` ya sabe lo que es progresar: mas peso, o las mismas
+  //  reps al mismo peso. Es la misma vara que usa el filtro de malos dias.
   function semanasSinSubir(dias){
     var ult = comoTrabajo(dias[dias.length - 1].series);
     if(!ult) return 0;
     for(var i = dias.length - 1; i > 0; i--){
       var a = comoTrabajo(dias[i].series), b = comoTrabajo(dias[i-1].series);
-      if(a && b && a.peso > b.peso){
+      if(a && b && subioRespectoA(a, b)){
         return Math.floor((fechaDe(dias[dias.length-1].fecha) - fechaDe(dias[i].fecha))
                           / 604800000);
       }
@@ -18836,7 +18850,7 @@
           (f.exercises || []).forEach(function(ej){
             if(!ej || !ej.nombre) return;
             var fila = porEj[ej.nombre] || (porEj[ej.nombre] =
-              [{p:0,v:0},{p:0,v:0},{p:0,v:0},{p:0,v:0}]);
+              [{p:0,r:0,v:0},{p:0,r:0,v:0},{p:0,r:0,v:0},{p:0,r:0,v:0}]);
             // El volumen tal cual se guardó, para que cuadre con el
             // `total_volume` que usa el resto de la app.
             fila[w].v += Number(ej.volumen) || 0;
@@ -18851,10 +18865,19 @@
             // Y si no hay NINGUNA marcada —mucha gente no usa las
             // palomitas— se cuentan todas: mejor eso que dejar el
             // ejercicio en cero y que desaparezca de la lista.
+            //
+            // Y LAS REPETICIONES DE ESE PESO, porque subir no es solo
+            // poner disco: en una liga o en una dominada el peso no se
+            // mueve nunca y se progresa de reps. Ver `semanasSinSubir`,
+            // que tuvo este mismo fallo. Se guarda la PEOR serie del peso
+            // tope, la misma regla que usa `comoTrabajo`: lo que aguantas
+            // en las cuatro, no lo que te salio en la primera.
             var hechas = (ej.series || []).filter(function(x){ return x.hecho; });
             (hechas.length ? hechas : (ej.series || [])).forEach(function(x){
-              var pe = Number(x.peso) || 0;
-              if(pe > fila[w].p) fila[w].p = pe;
+              var pe = Number(x.peso) || 0, re = Number(x.reps) || 0;
+              if(!(re > 0)) return;
+              if(pe > fila[w].p){ fila[w].p = pe; fila[w].r = re; }
+              else if(pe === fila[w].p && (!fila[w].r || re < fila[w].r)) fila[w].r = re;
             });
           });
         });
@@ -18874,10 +18897,17 @@
           // Semanas seguidas sin superar el mejor peso de antes. Las
           // semanas que no hizo el ejercicio no cuentan: no haberlo hecho
           // no es estar atorado.
-          var mejor = 0, sinSubir = 0;
+          // Y «superar» es mas peso, o las mismas reps al mismo peso. Con
+          // solo el peso, media rutina -ligas, dominadas- salia atorada
+          // desde siempre, y como esto ordena la lista de ocho que ve la
+          // IA (`semanas_sin_subir * 15`), los falsos atorados echaban de
+          // la lista a los de verdad.
+          var mejor = 0, mejorR = 0, sinSubir = 0;
           for(var j = 0; j < 4; j++){
             if(!w[j].p) continue;
-            if(w[j].p > mejor){ mejor = w[j].p; sinSubir = 0; }
+            if(w[j].p > mejor || (w[j].p === mejor && w[j].r > mejorR)){
+              mejor = w[j].p; mejorR = w[j].r; sinSubir = 0;
+            }
             else sinSubir++;
           }
 
