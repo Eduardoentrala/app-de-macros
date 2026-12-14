@@ -783,6 +783,9 @@
 }
 .ex-toca::first-letter{color:var(--green);}
 .ex-toca.baja{color:var(--amber);}
+/* "Aguanta": ni verde ni ambar. No es una subida y no es una descarga, es
+   repetir lo de la semana pasada, asi que no se gana ningun color. */
+.ex-toca.igual::first-letter{color:inherit;}
 .ex-toca.baja::first-letter{color:inherit;}
 .ex-toca:active{transform:scale(.96);opacity:.55;}
 .ex-toca[hidden]{display:none;}
