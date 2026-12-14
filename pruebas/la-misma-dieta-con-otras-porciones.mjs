@@ -31,6 +31,7 @@
 //     encima: se sale una vez, no dos.
 
 import { readFileSync } from 'node:fs';
+import { botonFalso } from './_boton-falso.mjs';
 import { stripTypeScriptTypes } from 'node:module';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -120,7 +121,10 @@ console.log('\nY se mandan los macros de QUIEN RECIBE');
 {
   // `diaCanonico` va pegada delante: `copiarPlanA` la usa para traducir
   // el día que escribe el modelo al que entiende el editor.
+  // Y `textoDeBoton`, que es quien le cambia el rótulo al botón de copiar
+  // sin llevarse su <svg> por delante.
   const copiar = fn('function diaCanonico(') + '\n' +
+                 fn('function textoDeBoton(') + '\n' +
                  fn('function copiarPlanA(');
   if (!copiar) {
     ok(false, 'existe `copiarPlanA`',
@@ -149,7 +153,10 @@ console.log('\nY se mandan los macros de QUIEN RECIBE');
       () => Promise.resolve({ meta_p: 156, meta_c: 250, meta_g: 68 }),
       (cuerpo) => { pedidos.push(cuerpo); return new Promise(() => {}); },
       () => {}, (e) => String(e), () => {}, (x) => x, (d, m) => d + '|' + m,
-      { getElementById: () => ({ value: '', textContent: '', disabled: false }) },
+      // El doble del botón imita al DOM —con <svg> e hijos de verdad—:
+      // `textoDeBoton` le toca el nodo de texto, no el `textContent`.
+      { getElementById: () => Object.assign(botonFalso(''), { value: '' }),
+        createTextNode: (v) => ({ nodeType: 3, nodeValue: String(v) }) },
       { user: { id: 'yo' } }, () => {},
       ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'], () => {},
     )({ id: 'papa', nombre: 'Eduardo' });
@@ -187,7 +194,10 @@ console.log('\nY se mandan los macros de QUIEN RECIBE');
 async function copiaDeVerdad(respuesta, deOrigen, notaEnPantalla) {
   // `diaCanonico` va pegada delante: `copiarPlanA` la usa para traducir
   // el día que escribe el modelo al que entiende el editor.
+  // Y `textoDeBoton`, que es quien le cambia el rótulo al botón de copiar
+  // sin llevarse su <svg> por delante.
   const copiar = fn('function diaCanonico(') + '\n' +
+                 fn('function textoDeBoton(') + '\n' +
                  fn('function copiarPlanA(');
   const correr = new Function(
     'planEditando', 'leerEditorPlan', 'sbMetricas', 'iaLlamar', 'toast',
@@ -200,8 +210,10 @@ async function copiaDeVerdad(respuesta, deOrigen, notaEnPantalla) {
     '{ comidas: planComidas, kcal: planKcal, dia: planDia }; } };');
 
   const campos = {};
-  const caja = (id) => (campos[id] = campos[id] || { value: '', innerHTML: '',
-                                                     textContent: '', disabled: false });
+  // Los campos imitan al DOM: `textoDeBoton` le toca el nodo de texto al
+  // botón y no su `textContent`, para no llevarse el <svg> por delante.
+  const caja = (id) => (campos[id] = campos[id] ||
+    Object.assign(botonFalso(''), { value: '', innerHTML: '' }));
   // La nota del plan de ORIGEN, que es la que estaba en pantalla cuando
   // se pulsó «copiar».
   if (notaEnPantalla) caja('peNota').value = notaEnPantalla;
@@ -217,7 +229,9 @@ async function copiaDeVerdad(respuesta, deOrigen, notaEnPantalla) {
     // dejar el día en blanco como lo deja `prepararEditorPlan`.
     () => {},
     (x) => x, (d, m) => (d || '') + '|' + m,
-    { getElementById: caja }, { user: { id: 'yo' } }, () => {}, (t) => t,
+    { getElementById: caja,
+      createTextNode: (v) => ({ nodeType: 3, nodeValue: String(v) }) },
+    { user: { id: 'yo' } }, () => {}, (t) => t,
     ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'], () => {});
   estado.copiar({ id: 'papa', nombre: 'Eduardo', correo: 'rarosan26@gmail.com' });
   await new Promise((r) => setTimeout(r, 40));
@@ -372,7 +386,10 @@ console.log('\nY el editor pasa a ser el de quien recibe');
 
   // `diaCanonico` va pegada delante: `copiarPlanA` la usa para traducir
   // el día que escribe el modelo al que entiende el editor.
+  // Y `textoDeBoton`, que es quien le cambia el rótulo al botón de copiar
+  // sin llevarse su <svg> por delante.
   const copiar = fn('function diaCanonico(') + '\n' +
+                 fn('function textoDeBoton(') + '\n' +
                  fn('function copiarPlanA(');
   ok(copiar && /prepararEditorPlan\(/.test(copiar),
      'y al copiar se apunta a la persona que recibe ANTES de guardar',
