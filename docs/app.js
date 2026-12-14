@@ -4138,10 +4138,34 @@
     };
   }
 
+  // LA PROTEINA NO SE COMPENSA, Y ES LA UNICA QUE NO.
+  //
+  //  El carbohidrato y la grasa son un presupuesto que se mueve entre dias:
+  //  lo que te pasaste el martes se descuenta del miercoles y la semana
+  //  cuadra. La proteina NO funciona asi. No se guarda: comer 195 gramos
+  //  hoy no deja treinta y dos en el banco para manana, y comer 50 ayer no
+  //  se recupera hoy comiendo el doble. Es un suelo DIARIO.
+  //
+  //  Esto la repartia como a las otras dos, y el resto de la app no:
+  //  `quitarCalorias` dice con esas palabras «la proteina no se recorta
+  //  nunca: es lo que se protege», `acotarMeta` se la devuelve entera
+  //  cuando el reparto toca el suelo, y `cuidarLaProteina` garantiza dos
+  //  gramos por kilo. Tres sitios la protegian y este se la gastaba —y este
+  //  es el que corre TODOS los dias—.
+  //
+  //  Medido con sus metas: tras una cena de pizza los dias de recuperar le
+  //  pedian entre 140 y 157 gramos en vez de 163. Entre 1,72 y 1,93 g/kg,
+  //  justo por debajo de los 2,00 que se le acababan de poner. Y en los dias
+  //  de comer menos, que es cuando la proteina sostiene el musculo.
+  //
+  //  Asi que la proteina se queda en su meta y el saldo de la semana lo
+  //  llevan carbo y grasa, que es de donde se puede sacar. La cuenta de
+  //  calorias sigue cuadrando: lo que no se recorta de proteina se recorta
+  //  de las otras dos, y si no cabe ahi, para eso esta el suelo.
   function metaDelDia(meta, antes, diasCuenta, diasRestantes){
     var n = Math.max(1, diasRestantes);
     return quitarCalorias({
-      P: (meta.P * diasCuenta - antes.P) / n,
+      P: meta.P,
       C: (meta.C * diasCuenta - antes.C) / n,
       G: (meta.G * diasCuenta - antes.G) / n
     }, ((antes.A || 0) * 7) / n);

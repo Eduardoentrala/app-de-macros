@@ -98,9 +98,42 @@ console.log('\nY el suelo sigue donde estaba');
     { P:147, C:257, G:90  },
     { P:175, C:246, G:51  },
   ], 2);
-  ok(r.toco === 'suelo', 'pasándose de verdad, se toca el suelo', 'tocó: ' + r.toco);
+  // ESTA SEMANA YA NO TOCA EL SUELO, y es correcto que no lo toque.
+  //
+  //  Comió 832 g de proteína en cinco días —166 al día contra una meta de
+  //  147—, y esa proteína de más NO SE RECUPERA: no se guarda para los
+  //  días que quedan. Antes el reparto se la descontaba igual que al
+  //  carbohidrato y el día salía en 1.301, por debajo del suelo. Ahora la
+  //  proteína se queda en su meta y solo carbo y grasa llevan el saldo, así
+  //  que salen 1.495 y el suelo no hace falta.
+  //
+  //  Sí, eso deja la semana unas 390 calorías por encima de lo que daría el
+  //  reparto puro. Es el precio correcto: lo que no se puede devolver, no
+  //  se devuelve.
+  ok(r.toco === null, 'con la proteína fuera del reparto ya no toca el suelo',
+     'tocó: ' + r.toco);
+  ok(r.cal === 1495, 'y el día sale en 1.495, no en 1.301', 'dio ' + r.cal);
+  ok(r.P === META.P, 'con la proteína entera, que es lo que no se compensa');
+}
+
+// ------------------------------------------------------------------
+console.log('\nY el suelo sigue ahí para quien se pasa de CARBO Y GRASA');
+{
+  // Lo mismo pero donde sí se puede recortar: cinco días cumpliendo la
+  // proteína y reventando el carbohidrato y la grasa. Ahí el reparto se
+  // queda sin sitio de verdad y el suelo tiene que aparecer.
+  const META = { P:147, C:216, G:66 };                 // 2046
+  const r = metaDeHoy(META, [
+    { P:147, C:300, G:95 },
+    { P:147, C:290, G:90 },
+    { P:147, C:280, G:85 },
+    { P:147, C:270, G:90 },
+    { P:147, C:260, G:80 },
+  ], 2);
+  ok(r.toco === 'suelo', 'pasándose de carbo y grasa sí se toca el suelo',
+     'tocó: ' + r.toco);
   ok(r.cal === 1330, 'y queda clavado en 1.330 (0.65 x 2.046)', 'dio ' + r.cal);
-  ok(r.P === META.P, 'con la proteína entera: es lo que se protege al recortar');
+  ok(r.P === META.P, 'y ahí también la proteína entera');
 }
 
 // ------------------------------------------------------------------
