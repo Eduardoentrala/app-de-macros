@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '706e99e1ab';
+const SELLO = '87070c72d7';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -2620,6 +2620,42 @@ Deno.serve(async (req) => {
 
       const hayMaterial = diasApuntados >= 4 && pesos.length >= 2 && pesoReciente;
 
+      // POR QUÉ no lo hay, y hay TRES motivos, no uno.
+      //
+      //  Abajo se le decía al modelo «¿Hay material?: NO» y se le explicaba
+      //  SOLO el caso de la báscula vieja. Los otros dos —pocos días
+      //  apuntados y pocos pesajes— salían como un «NO» pelado, y el
+      //  comentario de ahí abajo dice literalmente que sin el motivo «el
+      //  modelo se inventaba el motivo».
+      //
+      //  EL CASO QUE FALTABA ES EL QUE MÁS PESA. Quien se pesó hace nueve
+      //  días pasa `pesoReciente` pero tiene UN solo pesaje, y con uno no
+      //  hay hacia dónde: una tendencia necesita dos puntos. Ese es el
+      //  motivo más fácil de arreglar para la persona -súbete a la báscula-
+      //  y era justo el que no se le decía.
+      //
+      //  Van TODOS los que fallen, no el primero: a quien le falten las dos
+      //  cosas y solo se le pida una, la semana siguiente vuelve a quedarse
+      //  sin cierre y sin saber por qué.
+      const porQueNo: string[] = [];
+      if (diasApuntados < 4) {
+        porQueNo.push(
+          `solo apuntó la comida ${diasApuntados} ${diasApuntados === 1 ? 'día' : 'días'} ` +
+          `de los siete, y con menos de cuatro la media no significa nada`);
+      }
+      if (pesos.length < 2) {
+        porQueNo.push(
+          pesos.length === 0
+            ? `no tiene ni un pesaje en estas semanas`
+            : `solo tiene UN pesaje en estas semanas, y con uno no hay hacia ` +
+              `dónde: una tendencia necesita dos puntos`);
+      }
+      if (!pesoReciente) {
+        porQueNo.push(
+          `lleva ${diasSinPesarse} días sin pesarse: sin eso no se sabe hacia ` +
+          `dónde se movió el peso en los días que se están juzgando`);
+      }
+
       // ---- ¿Ya se las movió una persona esta semana? ----
       //
       //  Si su entrenador le bajó 200 calorías el miércoles y el lunes esto
@@ -2967,11 +3003,13 @@ Deno.serve(async (req) => {
         // POR QUÉ no lo hay. No es lo mismo no haber apuntado la comida que
         // no haberse pesado: el primero es «no sé qué comiste» y el segundo
         // «no sé qué pasó con tu peso», y lo que toca decirle es distinto.
-        // Sin esto el modelo se inventaba el motivo.
-        (!hayMaterial && !pesoReciente && diasApuntados >= 4
-          ? ` (apuntó bien la comida, pero lleva ${diasSinPesarse} días sin ` +
-            `pesarse: sin eso no se sabe hacia dónde se movió. Pídeselo con ` +
-            `calma, sin regañar, y no le toques las calorías)`
+        // Sin esto el modelo se inventaba el motivo. Los motivos se arman
+        // arriba, en `porQueNo`, y van todos los que fallen.
+        (!hayMaterial && porQueNo.length
+          ? ` (` +
+            (diasApuntados >= 4 ? `apuntó bien la comida, pero ` : ``) +
+            porQueNo.join(`; y `) +
+            `. Pídeselo con calma, sin regañar, y no le toques las calorías)`
           : '') + `\n` +
         // Se le DICE además de forzarlo abajo. Forzándolo solo, el mensaje
         // diría «te subo a 2000» y las calorías se quedarían donde estaban:
