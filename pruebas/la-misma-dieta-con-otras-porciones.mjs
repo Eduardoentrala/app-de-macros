@@ -435,12 +435,18 @@ console.log('\nY al modelo se le dice que NO cambie el menú');
       // `textoDeSalud` tambien: el plan le dice al modelo lo que esa
       // persona tiene, y su propia prueba es `la-ia-sabe-lo-que-tiene`.
       // Aqui basta con que exista para que el bloque corra.
-      'accion', 'admin', 'userId', 'textoDeSalud',
+      // Y `comidasQueLaAppConoce`, que desde hoy le pone delante al
+      // modelo el catálogo y la despensa. Aquí va vacía A PROPÓSITO:
+      // esto prueba la rama de COPIAR un plan a otra persona, que no
+      // elige comida sino que reescala cantidades, y donde esa lista ni
+      // se usa. Lo que esa función hace de verdad lo prueba
+      // `la-ia-ve-lo-que-la-app-conoce`, ejecutándola.
+      'accion', 'admin', 'userId', 'textoDeSalud', 'comidasQueLaAppConoce',
       js + '; return corre();')(
       ia, cuerpo, null, 'm', 'SIS', () => '', {}, {},
       () => ({}), () => ({}), 5,
       (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n),
-      'plan', admin, 'el-entrenador', () => '');
+      'plan', admin, 'el-entrenador', () => '', async () => '');
     return { texto: visto && visto.messages[0].content, leidasDe: pedidoA.profiles };
   };
 

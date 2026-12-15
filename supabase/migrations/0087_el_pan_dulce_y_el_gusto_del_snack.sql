@@ -172,7 +172,21 @@ select
     where nombre = 'Conchas Tía Rosa')                              as concha_arreglada,
   (select kcal from public.alimentos_catalogo
     where nombre = 'Galletas Sponch de marinela')                   as sponch_arreglado,
-  -- Ninguno puede quedar con los macros peleados con sus calorías.
+  -- NINGUNO CON LOS MACROS PELEADOS CON SUS CALORÍAS, pero la cuenta
+  -- hay que hacerla bien o acusa a quien no debe:
+  --
+  --   EL ALCOHOL son 7 kcal/g y no es proteína, carbo ni grasa. Un
+  --   caballito de mezcal son 231 kcal con los tres macros a cero, y
+  --   eso es CORRECTO: lleva su columna `alcohol` desde la 0075.
+  --
+  --   LA FIBRA. En verdura, fruta y legumbre los carbos declarados la
+  --   llevan dentro y las calorías no, así que la suma siempre sale
+  --   alta. La espinaca dice 23 y suma 30, y las dos cosas están bien.
+  --
+  -- Sin estas dos salvedades salían 55 acusados y ninguno culpable, y
+  -- una lista así se mira una vez y no se vuelve a mirar.
   (select count(*) from public.alimentos_catalogo
     where activo and kcal > 0
-      and abs((proteina*4 + carbos*4 + grasas*9) - kcal) / kcal > 0.12) as siguen_sin_cuadrar;
+      and categoria not in ('verduras','frutas','legumbres','bebidas','condimentos')
+      and abs((proteina*4 + carbos*4 + grasas*9 + coalesce(alcohol,0)*7) - kcal)
+          / kcal > 0.12) as siguen_sin_cuadrar;

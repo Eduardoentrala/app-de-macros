@@ -87,6 +87,16 @@ function preparar(ctx, { tardaLaIA = 0 } = {}) {
     // llama una vez por viaje. Sacando solo la primera, la prueba
     // ejercitaba una llamada a una función que no existe.
     sacar('function diaCanonico(') + '\n' +
+    // LAS DOS DE LA NOTA. `volcarPlan` dejó de ser independiente el día
+    // que las respuestas de la hoja de armar empezaron a vivir en la
+    // Nota: ahora, al pisarla con la que devuelve la IA, tiene que
+    // conservar las líneas etiquetadas. Sin traerlas aquí, volcarPlan
+    // reventaba a media función —y lo que reventó no fue la nota, fue
+    // el reparto de las comidas, que va después. Un fallo de verdad
+    // asomando por donde nadie lo esperaba.
+    APP.slice(APP.indexOf('  var ETIQUETAS = {'),
+              APP.indexOf('};', APP.indexOf('  var ETIQUETAS = {')) + 2) + '\n' +
+    sacar('function notaSuelta(') + '\n' +
     sacar('function volcarPlan(') + '\n' +
     // `textoDeBoton` va de verdad: es quien le cambia el rótulo al botón
     // sin llevarse el <svg> por delante. Con un doble no se probaría nada.
