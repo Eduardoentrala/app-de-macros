@@ -64,6 +64,9 @@ function baseFalsa(catalogo, despensa, { revienta = null } = {}) {
         order() { return q; },
         limit() { return q; },
         eq(col, val) { q._filtros[col] = val; return q; },
+        // `.in()` también, y apuntando QUÉ se pidió: es por donde se
+        // dejan fuera los 222 genéricos que mataron el armado.
+        in(col, vals) { q._filtros[col] = vals.slice(); return q; },
         // LAS DOS MANOS. `await` llama a then(cumple, falla); pasando
         // solo la primera, el rechazo se queda sin recoger y node tumba
         // el proceso entero en vez de dejar que el try/catch lo vea.
@@ -133,6 +136,10 @@ console.log('\n2. LA DESPENSA ES DE QUIEN ESCRIBE, NO DE QUIEN RECIBE');
      JSON.stringify(cat));
   ok(cat && cat.filtros.user_id === undefined,
      'el catálogo NO se filtra por usuario: es común');
+  ok(cat && Array.isArray(cat.filtros.categoria) &&
+     cat.filtros.categoria.join(',') === 'otros,panes',
+     'y solo trae lo que el modelo no puede saber',
+     JSON.stringify(cat && cat.filtros.categoria));
 }
 
 console.log('\n3. SI LA BASE FALLA, EL PLAN SE ESCRIBE IGUAL');
@@ -194,6 +201,37 @@ console.log('\n6. LA FIBRA');
   ok(/frijoles y lentejas/.test(p) && /avena/.test(p) && /chía/.test(p),
      'con la lista de lo que más tiene');
   ok(/verdura en la comida y en la cena/.test(p), 'y verdura en los dos platos');
+}
+
+console.log('\n7. SOLO LO QUE EL MODELO NO PUEDE SABER');
+{
+  // ESTO NO ES UNA OPTIMIZACIÓN. Mandándole los 385 se murió: el 15 de
+  // diciembre arrancó a las 09:51:03 y la mataron a las 09:53:33 —ciento
+  // cincuenta segundos clavados, el límite exacto— sin devolver nada, y
+  // al teléfono le llegó «Failed to fetch».
+  //
+  // Y no fue el tamaño: fueron los 222 alimentos genéricos. Pollo,
+  // espinaca, arroz. El modelo se los sabe, así que ponérselos delante
+  // no le enseña nada y le da 385 cosas que casar antes de escribir la
+  // primera comida.
+  const f = trozo('async function comidasQueLaAppConoce(');
+  ok(/\.in\('categoria', \['otros', 'panes'\]\)/.test(f),
+     'solo los platillos a mano y los productos de marca', f.slice(0, 200));
+  ok(!/limit\(600\)/.test(f), 'y no los 385 que lo mataron');
+
+  // Y UN TOPE DURO. Lo que pasó se paga en el armado entero y no avisa.
+  const b = baseFalsa(
+    Array.from({ length: 500 }, (_, i) => ({
+      nombre: 'Platillo numero ' + i + ' con nombre largo de verdad',
+      categoria: 'otros', estado: 'unico', kcal: 200, proteina: 10,
+      carbos: 20, grasas: 8, porcion: '1 plato', porcion_g: 250,
+    })), []);
+  const largo = await comidasQueLaAppConoce(b, 'x');
+  ok(largo.length <= 14200,
+     'con trescientos platillos más, la lista se corta en vez de matar el armado',
+     'salieron ' + largo.length + ' caracteres');
+  ok(/se corta aquí para no quedarnos sin tiempo/.test(largo),
+     'y se dice que se cortó, en vez de fingir que es todo');
 }
 
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');
