@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '677a28c68f';
+const SELLO = 'a1c0a6eaae';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -3623,7 +3623,40 @@ Deno.serve(async (req) => {
             `ponerla, o añades lo que la lleva —una ensalada— o la ` +
             `cambias por aguacate, que es comida por sí solo.\n` +
             `Y si una comida se lee rara —ingredientes que nadie junta, ` +
-            `una guarnición que no pega—, cámbiala aunque cuadre.`,
+            `una guarnición que no pega—, cámbiala aunque cuadre.\n` +
+            // LA PROTEÍNA EN POLVO, CON NÚMEROS Y NO A OJO.
+            //
+            //  Es la herramienta que más falta hace cuando la proteína no
+            //  sale: veinticinco gramos por ciento veinte calorías no lo
+            //  da ningún alimento de verdad. Sin una referencia escrita el
+            //  modelo se la inventa —hay polvos de 100 y de 170 calorías
+            //  por medida— y el plan deja de cuadrar por donde nadie mira.
+            //
+            //  Los números son los de un AISLADO, que es lo que se toma
+            //  aquí: Dymatize ISO 100, medida de 30 g. Un concentrado
+            //  lleva el doble de carbohidratos, así que decir «proteína en
+            //  polvo» a secas no vale.
+            //
+            //  SOLO SI SE PIDE. Un plan con polvo para quien no lo toma es
+            //  un plan que no se puede seguir.
+            `PROTEÍNA EN POLVO. Úsala SOLO si te lo piden en la nota o en ` +
+            `lo que ya se sabe de esa persona. Cuando la uses, es AISLADO ` +
+            `y baja en carbohidratos: por cada 30 g de polvo, 120 kcal, ` +
+            `25 g de proteína, 2 g de carbohidratos y 1 g de grasa. ` +
+            `Escríbela en gramos de polvo —«30 g de proteína en polvo»— y ` +
+            `di con qué se toma, que también cuenta: agua no suma nada, ` +
+            `250 ml de leche descremada suman unas 90 kcal y 9 g de ` +
+            `proteína. Es un complemento, no un plato: no sustituye una ` +
+            `comida entera.\n` +
+            // Y UN TOPE, PORQUE SIN ÉL SE VUELVE LA SALIDA FÁCIL.
+            //  Veinticinco gramos de proteína por ciento veinte calorías
+            //  no lo da ningún alimento de verdad, así que en cuanto el
+            //  número aprieta el modelo echa otra medida y otra. Un plan
+            //  de cuatro batidos cuadra y no es comida.
+            `NUNCA MÁS DE 60 g DE POLVO AL DÍA —dos medidas de 30 g, unos ` +
+            `50 g de proteína—. Si no llegas a la proteína con eso, la ` +
+            `que falta sale de comida: huevo, pollo, pescado, carne ` +
+            `magra, atún, lácteos, frijoles o lentejas.`,
         }],
       });
 

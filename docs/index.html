@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '9f9034e9d3';
+    var SELLO = '97aa5ac877';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1550,6 +1550,70 @@
         </div>
       </div>
 
+      <!-- ANTES DE ARMAR: LAS PREGUNTAS QUE DECIDEN EL PLAN.
+           Armar cuesta dinero de verdad —siete pesos la semana— y sale un
+           plan entero de una sentada. Las cuatro cosas que más lo cambian
+           no se podían decir en ningún sitio salvo acordándose de
+           escribirlas en la Nota, cada vez.
+           Las respuestas SE GUARDAN EN LA NOTA, que es lo que ya viaja a
+           la IA: así quedan puestas para la próxima y se pueden corregir
+           a mano sin pasar por aquí. -->
+      <div class="app-view" data-view="armar">
+        <div class="back-header stacked">
+          <div class="back-header-inner">
+            <button class="back-btn" data-back>&lsaquo; Regresar</button>
+            <span class="back-title">Antes de armar</span>
+            <span class="sub-title" id="armarSub">&mdash;</span>
+          </div>
+        </div>
+        <div class="scroll">
+          <div class="card">
+            <div class="field-label" style="margin-top:0;">&iquest;Prote&iacute;na en polvo?</div>
+            <div class="meta-opts" id="armarProte">
+              <button class="meta-opt" data-prote="0"><b>No</b>
+                <span>Toda la prote&iacute;na sale de comida.</span></button>
+              <button class="meta-opt" data-prote="1"><b>S&iacute;, 1 medida al d&iacute;a</b>
+                <span>30 g de polvo: 120 kcal y 25 g de prote&iacute;na.</span></button>
+              <button class="meta-opt" data-prote="2"><b>S&iacute;, 2 medidas al d&iacute;a</b>
+                <span>60 g, que es el tope. M&aacute;s que eso deja de ser comida.</span></button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="field-label" style="margin-top:0;">&iquest;Cu&aacute;nto tiempo hay para cocinar?</div>
+            <div class="meta-opts" id="armarCocina">
+              <button class="meta-opt" data-cocina="poco"><b>Poco</b>
+                <span>R&aacute;pido y sin guisar: lo que se hace en diez minutos.</span></button>
+              <button class="meta-opt" data-cocina="normal"><b>Normal</b>
+                <span>Lo de siempre.</span></button>
+              <button class="meta-opt" data-cocina="mucho"><b>Me gusta cocinar</b>
+                <span>Guisados, horno, lo que lleve su rato.</span></button>
+            </div>
+          </div>
+
+          <!-- Un día que ya sabes que vas a comer fuera no se arregla
+               escribiéndole un plan: se queda sin apuntar y cuenta como
+               día flojo en el cierre del lunes. -->
+          <div class="card">
+            <div class="field-label" style="margin-top:0;">&iquest;Alg&uacute;n d&iacute;a comes fuera?</div>
+            <div class="day-tabs" id="armarFuera" style="padding:4px 0 0;"></div>
+          </div>
+
+          <div class="card">
+            <div class="field-label" style="margin-top:0;">&iquest;Algo que no quieras esta vez?</div>
+            <textarea class="notas-input" id="armarEvitar" rows="2" maxlength="140"
+              placeholder="Ej. nada de pescado, ya no m&aacute;s avena."></textarea>
+          </div>
+
+          <p class="calc-note" style="margin:0 20px;">Esto se guarda en la
+            Nota del plan, as&iacute; que queda puesto para la pr&oacute;xima.</p>
+          <div style="height:24px;"></div>
+        </div>
+        <div class="bottom-bar">
+          <button class="btn-primary" id="armarIr">Armar</button>
+        </div>
+      </div>
+
       <!-- FOTOS DE PROGRESO -->
       <div class="app-view" data-view="fotos">
         <div class="back-header stacked">
@@ -2861,7 +2925,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '9f9034e9d3';
+    var SELLO = '97aa5ac877';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
