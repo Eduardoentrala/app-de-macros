@@ -157,7 +157,12 @@ console.log('\n— Los números van con su comparación —');
   check('las calorías llevan su meta al lado', /'de ' \+ mil\(m\.meta_cal\)/.test(p));
   check('la proteína también', /'de ' \+ m\.meta_p/.test(p));
   check('las sesiones llevan los días que le tocan', /'de ' \+ m\.dias_entreno/.test(p));
-  check('y el cardio su meta', /'de ' \+ m\.meta_cardio/.test(p));
+  // EL CARDIO SE FUE, y su meta con el: `cardio_logs` no se escribe nunca
+  // -no hay donde apuntarlo- y `cardio_goal_min` no se pone en ningun
+  // sitio, asi que esa fila decia «0 min de 90» a todo el mundo y para
+  // siempre. Lo vigila `el-cardio-no-se-puede-apuntar.mjs`.
+  check('y el cardio ya no promete una meta que nadie puso',
+        !/meta_cardio/.test(p));
   // Es la trampa de la que avisa la propia funcion de base de datos.
   check('se avisa de que la media es por día apuntado',
     /no entre siete/i.test(p), 'sin eso se lee como media de la semana y se decide mal');

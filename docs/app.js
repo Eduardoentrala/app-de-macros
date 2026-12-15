@@ -14508,11 +14508,21 @@
   //  PEGADA, y no en una nota debajo de cada línea: así estaba la primera
   //  versión y la tarjeta se convertía en un muro de texto donde no se veía
   //  ninguna cifra. Ahora la aclaración va una sola vez, al pie.
+  // UNA FILA DE LA FICHA: etiqueta a la izquierda, valor a la derecha.
+  //
+  //  El valor va envuelto en su propio `<span class="num">` para que el
+  //  número NO SE PARTA —«590 kg·rep» cortado entre el 590 y los kilos se
+  //  lee fatal— mientras que la nota de al lado sí puede pasar de renglón.
+  //
+  //  Antes el valor entero era intocable (`white-space:nowrap` y
+  //  `flex:none`), así que una nota larga se quedaba con todo el ancho, la
+  //  etiqueta se encogía a nada y las dos se montaban una encima de otra.
+  //  Lo vio él en la ficha de su papá.
   function filaFicha(etiqueta, valor, meta){
     var vacio = (valor == null || valor === '');
     return '<div class="fc-fila"><span class="et">' + escapar(etiqueta) + '</span>' +
       '<span class="va' + (vacio ? ' vacio' : '') + '">' +
-      escapar(vacio ? '—' : String(valor)) +
+      '<span class="num">' + escapar(vacio ? '—' : String(valor)) + '</span>' +
       (meta ? ' <small>' + escapar(meta) + '</small>' : '') +
       '</span></div>';
   }
@@ -14643,7 +14653,16 @@
   //  misma app se estarían contradiciendo sobre el mismo número.
   function comparado(ahora, antes){
     var a = Number(ahora) || 0, b = Number(antes) || 0;
-    if(!b) return a ? 'sin periodo anterior con que comparar' : '';
+    // «sin periodo anterior con que comparar» son treinta y siete letras
+    // pegadas a un número de tres. En la ficha de su papá —dos sesiones, su
+    // primer mes— esa frase empujaba la etiqueta hasta dejarla sin sitio y
+    // el valor se le montaba encima: «Volu590 kg·rep» con «del / mes» cayendo
+    // una palabra por renglón.
+    //
+    // El arreglo de verdad es el de la hoja de estilos, que aguanta
+    // cualquier texto. Pero esto tampoco era un texto que mereciera tres
+    // renglones: dice lo mismo en dos palabras.
+    if(!b) return a ? 'primer periodo' : '';
     var d = Math.round((a - b) / b * 100);
     return d > 2 ? 'subió ' + d + '%' : d < -2 ? 'bajó ' + Math.abs(d) + '%' : 'se mantuvo';
   }
@@ -14699,12 +14718,19 @@
     var m = METRICAS;
     if(!m){ cont.innerHTML = ''; return; }
 
+    // Sin `m.cardio`: la consulta lo sigue trayendo, pero ya no se pinta
+    // —nadie escribe en `cardio_logs`— y una variable que nadie lee es una
+    // invitación a volver a pintarlo sin darse cuenta.
     var p = m.peso || {}, d = m.diario || {}, e = m.entreno || {},
-        c = m.cardio || {}, f = m.fotos || {}, q = m.chequeo || {};
+        f = m.fotos || {}, q = m.chequeo || {};
 
     var hayDiario  = (d.dias_30 || 0) > 0;
     var hayPeso    = p.ultimo != null || (p.apuntes_30 || 0) > 0;
-    var hayEntreno = (e.sesiones_30 || 0) > 0 || (c.min_30 || 0) > 0;
+    // Y SIN EL CARDIO EN LA CUENTA. Estaba en el «o», pero `cardio_logs`
+    // no se escribe nunca: sumaba cero siempre y la tarjeta salía o no
+    // salía solo por las sesiones de fuerza. Dejarlo era decir que decide
+    // algo que no decide.
+    var hayEntreno = (e.sesiones_30 || 0) > 0;
     var haySentir  = (f.semanas_completas_90 || 0) > 0 || q.hambre != null;
 
     // Nadie ha hecho nada todavía: una frase y ya. Cuatro tarjetas vacías
@@ -14818,12 +14844,28 @@
             ? filaFicha('Repeticiones sin peso', Math.round(vol.libres_30) + ' en el mes',
                         comparado(vol.libres_30, vol.libres_30_antes))
             : '',
-          filaFicha('Cardio esta semana', (c.min_7 || 0) + ' min',
-                    m.meta_cardio ? 'de ' + m.meta_cardio : ''),
-          filaFicha('Cardio en el mes',   (c.min_30 || 0) + ' min')
+          // AQUÍ IBA EL CARDIO, Y NO PODÍA DECIR OTRA COSA QUE CERO.
+          //
+          //  `cardio_logs` existe desde la migración 0001 y NADIE ESCRIBE
+          //  NUNCA EN ELLA: la app no tiene pantalla para apuntar cardio.
+          //  Y `cardio_goal_min` tampoco se pone en ningún sitio, así que
+          //  el «de 90» era el valor por defecto de la columna.
+          //
+          //  O sea, dos renglones que a TODO EL MUNDO le decían «0 min de
+          //  90», para siempre. Y eso no se lee como «la app no lo
+          //  registra»: se lee como «esta persona no hace nada de cardio».
+          //  Un cero que no se puede mover es peor que no decir nada.
+          //
+          //  Ya se había quitado de «Mis Semanas» por esta misma razón
+          //  —está escrito en `crudosDeSemana`—; este se quedó atrás. Lo
+          //  vio él mirando la ficha de Ingrid.
+          //
+          //  Si algún día se puede apuntar cardio, los dos renglones y su
+          //  meta vuelven; los datos ya viajan en la consulta.
+          ''
         ], 'El volumen son los kilos levantados por repetición. Las ' +
            'repeticiones sin peso van aparte porque no son kilos.')
-      : tarjetaVacia('Entrenamiento', 'Sin entrenamientos ni cardio en el mes.');
+      : tarjetaVacia('Entrenamiento', 'Sin entrenamientos en el mes.');
 
     // ---- Lo que la app le cambió, y por qué ----
     //
