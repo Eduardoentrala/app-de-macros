@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '56897851e8';
+const SELLO = '8c0795f268';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -1749,6 +1749,89 @@ function enPalabras(iso: string): string {
          ' de ' + MESES_AVISO[d.getUTCMonth()] + ' de ' + d.getUTCFullYear();
 }
 
+// ---------------------------------------------------------------------
+//  LO QUE LA APP SABE DE COMIDA, PUESTO DELANTE DEL MODELO
+//
+//  Hasta ahora el plan se escribía DE MEMORIA. El modelo sabe de sobra
+//  lo que lleva una pechuga, pero no sabía nada de este catálogo: ni
+//  los platillos mexicanos que se dieron de alta a mano, ni la despensa
+//  del entrenador, ni el peso de pieza que se acaba de cargar.
+//
+//  Y eso tiene una consecuencia que no es de precisión sino de uso: si
+//  el plan dice «175 g de bistec de res» y el catálogo tiene «Bistec de
+//  res (cocido)», el botón «Me comí esto» apunta el número exacto. Si
+//  dice algo que no está, apunta una aproximación. El plan y el diario
+//  dejan de hablar el mismo idioma, y el cierre del lunes juzga una
+//  cosa distinta de la que se escribió.
+//
+//  DOS LISTAS Y DE DUEÑOS DISTINTOS, a propósito:
+//
+//    EL CATÁLOGO es común: lo ve todo el mundo y es el que trae la app.
+//
+//    LA DESPENSA es de QUIEN PIDE el plan, no de quien lo recibe. La
+//    armó el entrenador y es la que sabe lo que hay en esa casa. Al
+//    escribirle a su papá, lo que vale es lo que el entrenador tiene
+//    dado de alta, no lo que su papá haya guardado alguna vez.
+//
+//  Si la consulta falla se sigue sin ella. Quedarse sin plan por no
+//  poder leer una lista de apoyo es peor que un plan de memoria.
+async function comidasQueLaAppConoce(
+  admin: ReturnType<typeof createClient>,
+  quienPide: string,
+): Promise<string> {
+  try {
+    const [cat, mios] = await Promise.all([
+      admin.from('alimentos_catalogo')
+        .select('nombre, categoria, estado, kcal, proteina, carbos, grasas, porcion, porcion_g')
+        .eq('activo', true).order('categoria').limit(600),
+      admin.from('saved_foods')
+        .select('name, unit, base_qty, protein_g, carbs_g, fat_g')
+        .eq('user_id', quienPide).order('veces_usado', { ascending: false }).limit(120),
+    ]);
+
+    const linea = (r: Record<string, unknown>) => {
+      const est = r.estado && r.estado !== 'unico' ? ` (${r.estado})` : '';
+      const pz = r.porcion_g ? `, ${r.porcion} = ${r.porcion_g} g` : '';
+      return `${r.nombre}${est}: ${r.kcal} kcal P${r.proteina} C${r.carbos} ` +
+             `G${r.grasas} por 100 g${pz}`;
+    };
+
+    const filas = (cat.data ?? []) as Record<string, unknown>[];
+    let fuera = '';
+    if (filas.length) {
+      // Por categorías: así el modelo encuentra «otra verdura» sin
+      // recorrerse las trescientas ochenta.
+      const por: Record<string, string[]> = {};
+      for (const r of filas) {
+        const c = String(r.categoria);
+        (por[c] = por[c] ?? []).push(linea(r));
+      }
+      fuera += `\n--- LO QUE LA APP TIENE DADO DE ALTA (${filas.length} ` +
+               `alimentos). Úsalo: cuando una comida se escribe con estos ` +
+               `nombres, el botón «Me comí esto» apunta el número exacto en ` +
+               `vez de una aproximación. No estás obligado a ceñirte a la ` +
+               `lista, pero prefiérela cuando dé igual. ---\n`;
+      for (const c of Object.keys(por).sort()) {
+        fuera += `${c.toUpperCase()}: ${por[c].join(' | ')}\n`;
+      }
+    }
+
+    const des = (mios.data ?? []) as Record<string, unknown>[];
+    if (des.length) {
+      fuera += `\n--- Y LA DESPENSA DE QUIEN ESCRIBE EL PLAN (${des.length}), ` +
+               `que es lo que de verdad hay en esa casa. Estos pesan más que ` +
+               `el catálogo: si algo está aquí, es que se compra. ---\n` +
+               des.map((r) =>
+                 `${r.name}: P${r.protein_g} C${r.carbs_g} G${r.fat_g} ` +
+                 `por ${r.base_qty} ${r.unit}`).join(' | ') + `\n`;
+    }
+    return fuera;
+  } catch {
+    return '';
+  }
+}
+
+
 async function numerosDelAviso(admin: ReturnType<typeof createClient>, userId: string, hoy: string): Promise<string> {
   // LOS MISMOS DÍAS QUE CARGA LA APP (`DIAS_ATRAS`), y no catorce.
   //
@@ -3402,6 +3485,11 @@ Deno.serve(async (req) => {
         .eq('id', deQuien).maybeSingle();
       const suSalud = textoDeSalud(fichaPlan?.condiciones, fichaPlan?.nota_salud);
       const sabido = String(fichaPlan?.memoria_ia ?? '').trim().slice(0, 1200);
+      // Y LO QUE LA APP CONOCE DE COMIDA. El catálogo es común; la
+      // despensa es de `userId` —quien PIDE— y no de `deQuien`, porque
+      // la armó el entrenador y es la que sabe qué hay en esa casa.
+      const loQueHay = await comidasQueLaAppConoce(admin, userId);
+
       const loQueSeSabe = sabido
         ? `\nLo que ya se sabe de ${nombre || 'esta persona'} (notas, NO ` +
           `mediciones). Respétalo aunque no te lo repitan:\n${sabido}\n`
@@ -3546,6 +3634,10 @@ Deno.serve(async (req) => {
             (gustos ? `Ten en cuenta: ${gustos}\n` : '') +
             loQueSeSabe +
             suSalud +
+            // SOLO AQUÍ. La otra rama es la de COPIAR un plan a otra
+            // persona: ahí no se elige comida, se reescalan cantidades,
+            // y el catálogo costaría lo mismo sin servir de nada.
+            loQueHay +
             (yaHay.length
               ? `\nEl resto de su semana YA ESTÁ ESCRITO, y es esto:\n` +
                 yaHay.map((c) => `- ${c.dia} · ${c.momento}: ${c.texto}`).join('\n') +
@@ -3640,6 +3732,27 @@ Deno.serve(async (req) => {
             `Todo esto es carbohidrato y grasa y casi nada de proteína: ` +
             `lo que pongas aquí se lo quitas a los carbohidratos del ` +
             `día, y la proteína la tienes que sacar igual de otro sitio.\n` +
+            // LA FIBRA, QUE NO SE PUEDE MEDIR PERO SÍ SE PUEDE PONER.
+            //
+            //  La app no lleva la cuenta de la fibra: no hay columna en
+            //  el catálogo ni en el diario, así que no se puede cuadrar
+            //  como se cuadran los otros tres. Lo que sí se puede es
+            //  escribir los planes con de dónde sale.
+            //
+            //  Y hace falta decirlo porque las otras reglas empujan en
+            //  contra: cuadrar proteína alta y calorías justas lleva
+            //  derecho a pollo, claras y arroz, que no tienen nada.
+            `FIBRA, TODOS LOS DÍAS. Lo recomendado son entre 25 y 30 g, ` +
+            `y un plan de pollo, claras y arroz no llega ni a la mitad. ` +
+            `Pon cada día al menos DOS frutas enteras —la fruta entera, ` +
+            `no en jugo: el jugo pierde la fibra y deja el azúcar— y ` +
+            `verdura en la comida y en la cena. Lo que más tiene: ` +
+            `frijoles y lentejas (unos 8 g por taza), avena (4 g), ` +
+            `aguacate (7 g en medio), guayaba, pera y manzana con ` +
+            `cáscara (3 a 5 g cada una), brócoli, nopal, chía (10 g por ` +
+            `cucharada), pan y tortilla integrales. Y si el día te sale ` +
+            `con un pan de dulce, compénsalo ahí: esa es la comida que ` +
+            `no trae nada.\n` +
             // COHERENCIA, QUE ES LA REGLA DE LA QUE CUELGAN LAS DEMÁS.
             //
             //  Un plan no es una suma que cuadra: es comida que alguien

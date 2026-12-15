@@ -1,0 +1,200 @@
+// EL PLAN SE ESCRIBÍA DE MEMORIA.
+//
+//  El modelo sabe de sobra lo que lleva una pechuga, pero no sabía nada
+//  de ESTE catálogo: ni los platillos mexicanos dados de alta a mano, ni
+//  la despensa del entrenador, ni el peso de pieza de una concha.
+//
+//  Y la consecuencia no es de precisión sino de uso: si el plan dice
+//  «175 g de bistec de res» y el catálogo tiene «Bistec de res
+//  (cocido)», el botón «Me comí esto» apunta el número EXACTO. Si dice
+//  algo que no está, apunta una aproximación. El plan y el diario dejan
+//  de hablar el mismo idioma, y el cierre del lunes acaba juzgando una
+//  cosa distinta de la que se escribió.
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const FUENTE = new URL('../supabase/functions/asistente/index.ts', import.meta.url);
+const TS = readFileSync(FUENTE, 'utf8');
+
+let pasan = 0, fallan = 0;
+const ok = (c, q, extra) => { if (c) { pasan++; console.log('  ok  ' + q); }
+  else { fallan++; console.log('  FALLA  ' + q + (extra ? '\n         ' + extra : '')); } };
+
+function trozo(cab) {
+  const i = TS.indexOf(cab);
+  if (i < 0) throw new Error('no está: ' + cab);
+  let j = TS.indexOf('{', TS.indexOf(')', i)), n = 0;
+  for (let k = j; k < TS.length; k++) {
+    if (TS[k] === '{') n++;
+    else if (TS[k] === '}' && --n === 0) return TS.slice(i, k + 1);
+  }
+  throw new Error('sin cerrar: ' + cab);
+}
+
+// TypeScript no se ejecuta en node. Se transpila el trozo —no el fichero
+// entero— y se corre el resultado: así esto PRUEBA la función en vez de
+// leerla, que es lo único que vale.
+function aJs(ts) {
+  const d = mkdtempSync(join(tmpdir(), 'prueba-'));
+  const f = join(d, 'x.ts');
+  writeFileSync(f, ts);
+  // El fichero ya acaba en .ts, así que esbuild deduce el cargador: el
+  // `--loader` suelto solo vale leyendo de la entrada estándar.
+  return execFileSync('npx', ['--yes', 'esbuild', f, '--format=esm'],
+                      { encoding: 'utf8', shell: process.platform === 'win32' });
+}
+
+const FUN = aJs(trozo('async function comidasQueLaAppConoce(') +
+                '\nexport { comidasQueLaAppConoce };');
+const mod = await import('data:text/javascript;base64,' +
+                         Buffer.from(FUN).toString('base64'));
+const comidasQueLaAppConoce = mod.comidasQueLaAppConoce;
+
+// Un `admin` de mentira que apunta a quién se le preguntó.
+function baseFalsa(catalogo, despensa, { revienta = null } = {}) {
+  const pedido = [];
+  return {
+    pedido,
+    from(tabla) {
+      const q = {
+        _t: tabla, _filtros: {},
+        select() { return q; },
+        order() { return q; },
+        limit() { return q; },
+        eq(col, val) { q._filtros[col] = val; return q; },
+        // LAS DOS MANOS. `await` llama a then(cumple, falla); pasando
+        // solo la primera, el rechazo se queda sin recoger y node tumba
+        // el proceso entero en vez de dejar que el try/catch lo vea.
+        then(cumple, falla) {
+          pedido.push({ tabla, filtros: { ...q._filtros } });
+          const p = revienta === tabla
+            ? Promise.reject(new Error('cayó'))
+            : Promise.resolve({
+                data: tabla === 'alimentos_catalogo' ? catalogo : despensa,
+              });
+          return p.then(cumple, falla);
+        },
+      };
+      return q;
+    },
+  };
+}
+
+const CAT = [
+  { nombre: 'Bistec de res', categoria: 'carnes', estado: 'cocido',
+    kcal: 250, proteina: 27, carbos: 0, grasas: 15, porcion: null, porcion_g: null },
+  { nombre: 'Conchas Tía Rosa', categoria: 'panes', estado: 'unico',
+    kcal: 386, proteina: 10.1, carbos: 52.1, grasas: 15.2,
+    porcion: '1 concha', porcion_g: 65 },
+];
+const DESP = [
+  { name: 'Atún en agua Dolores', unit: 'Gramos', base_qty: 100,
+    protein_g: 23, carbs_g: 0, fat_g: 1 },
+];
+
+console.log('1. LAS DOS LISTAS LLEGAN');
+{
+  const b = baseFalsa(CAT, DESP);
+  const texto = await comidasQueLaAppConoce(b, 'el-entrenador');
+
+  ok(/Bistec de res \(cocido\)/.test(texto),
+     'el catálogo entra, con el estado pegado al nombre', texto);
+  ok(/250 kcal P27 C0 G15 por 100 g/.test(texto),
+     'con sus macros por 100 g');
+  ok(/1 concha = 65 g/.test(texto),
+     'y con el peso de la pieza donde lo hay: es lo que no sabía');
+  ok(!/Bistec de res \(cocido\).*= .* g/.test(texto.split('\n').find(l => /Bistec/.test(l))),
+     'y sin inventarse una porción donde no la hay');
+  ok(/Atún en agua Dolores/.test(texto) && /P23 C0 G1 por 100 Gramos/.test(texto),
+     'y la despensa, en su propia unidad');
+  ok(/CARNES:/.test(texto) && /PANES:/.test(texto),
+     'repartido por categorías, que son 385 y hay que poder encontrarlas');
+}
+
+console.log('\n2. LA DESPENSA ES DE QUIEN ESCRIBE, NO DE QUIEN RECIBE');
+{
+  // Esto es lo fino. El plan se escribe PARA su papá, pero la despensa
+  // que sabe qué hay en esa casa es la del entrenador: la armó él. Si
+  // esto se pidiera para `deQuien`, al escribirle a su papá saldría la
+  // despensa de su papá, que está vacía.
+  const b = baseFalsa(CAT, DESP);
+  await comidasQueLaAppConoce(b, 'el-entrenador');
+
+  const desp = b.pedido.find((p) => p.tabla === 'saved_foods');
+  ok(desp && desp.filtros.user_id === 'el-entrenador',
+     'la despensa se pide por el que PIDE el plan',
+     JSON.stringify(b.pedido));
+
+  const cat = b.pedido.find((p) => p.tabla === 'alimentos_catalogo');
+  ok(cat && cat.filtros.activo === true,
+     'y del catálogo solo lo activo: lo dado de baja está dado de baja',
+     JSON.stringify(cat));
+  ok(cat && cat.filtros.user_id === undefined,
+     'el catálogo NO se filtra por usuario: es común');
+}
+
+console.log('\n3. SI LA BASE FALLA, EL PLAN SE ESCRIBE IGUAL');
+{
+  // Quedarse sin plan por no poder leer una lista de APOYO es peor que
+  // un plan escrito de memoria, que es lo que se hacía hasta hoy.
+  const b = baseFalsa(CAT, DESP, { revienta: 'alimentos_catalogo' });
+  let texto = null, reventó = false;
+  try { texto = await comidasQueLaAppConoce(b, 'x'); } catch { reventó = true; }
+  ok(!reventó, 'no revienta');
+  ok(texto === '', 'y devuelve vacío, que es seguir sin ella', JSON.stringify(texto));
+}
+
+console.log('\n4. LISTAS VACÍAS NO ESCRIBEN ENCABEZADOS HUECOS');
+{
+  const texto = await comidasQueLaAppConoce(baseFalsa([], []), 'x');
+  ok(texto === '', 'sin nada que decir, no dice nada', JSON.stringify(texto));
+
+  const soloCat = await comidasQueLaAppConoce(baseFalsa(CAT, []), 'x');
+  ok(/LO QUE LA APP TIENE DADO DE ALTA/.test(soloCat) &&
+     !/DESPENSA/.test(soloCat),
+     'y con catálogo pero sin despensa, solo el catálogo');
+}
+
+console.log('\n5. VA AL PLAN, NO A LA COPIA');
+{
+  // Copiar un plan a otra persona no elige comida: reescala cantidades.
+  // Mandar ahí 18.000 caracteres de catálogo cuesta lo mismo y no sirve.
+  const i = TS.indexOf("if (accion === 'plan')");
+  const resto = TS.slice(i);
+  const copia = resto.indexOf('CÓMO SE COPIA');
+  const escribe = resto.indexOf('El resto de su semana YA ESTÁ ESCRITO');
+  const usos = [...resto.matchAll(/loQueHay \+/g)].map((m) => m.index);
+
+  ok(usos.length === 1, 'se manda una sola vez', 'veces: ' + usos.length);
+  ok(usos[0] > copia, 'y no en la rama de copiar');
+  ok(Math.abs(usos[0] - escribe) < 400,
+     'sino en la que escribe el plan de verdad');
+}
+
+console.log('\n6. LA FIBRA');
+{
+  // La app no lleva la cuenta de la fibra —no hay columna ni en el
+  // catálogo ni en el diario—, así que no se puede cuadrar como los
+  // otros tres. Lo que sí se puede es escribir los planes con ella.
+  //
+  // Y hace falta decirlo porque las demás reglas empujan en contra:
+  // cuadrar proteína alta y calorías justas lleva derecho a pollo,
+  // claras y arroz, que no tienen nada.
+  const i = TS.indexOf("if (accion === 'plan')");
+  const p = TS.slice(i, TS.indexOf('finalMessage', i))
+              .split('\n').filter((l) => l.trim().indexOf('//') !== 0).join('\n')
+              .replace(/`\s*\+\s*`/g, '').replace(/\s+/g, ' ');
+
+  ok(/entre 25 y 30 g/.test(p), 'dice cuánta: 25 a 30 g al día');
+  ok(/al menos DOS frutas enteras/.test(p), 'y de dónde: dos frutas enteras');
+  ok(/no en jugo: el jugo pierde la fibra y deja el azúcar/.test(p),
+     'entera y no en jugo, que es la trampa que parece sana');
+  ok(/frijoles y lentejas/.test(p) && /avena/.test(p) && /chía/.test(p),
+     'con la lista de lo que más tiene');
+  ok(/verdura en la comida y en la cena/.test(p), 'y verdura en los dos platos');
+}
+
+console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');
+process.exit(fallan ? 1 : 0);
