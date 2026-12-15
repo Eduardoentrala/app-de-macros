@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '8c0795f268';
+const SELLO = '5dbc9381f5';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -1781,9 +1781,27 @@ async function comidasQueLaAppConoce(
 ): Promise<string> {
   try {
     const [cat, mios] = await Promise.all([
+      // SOLO LO QUE EL MODELO NO PUEDE SABER, y esto no es una
+      // optimización: es lo que separa que funcione de que no.
+      //
+      //  Mandándole los 385 se murió. El 15 de diciembre a las 09:51:03
+      //  arrancó y a las 09:53:33 la mataron: ciento cincuenta segundos
+      //  clavados, el límite exacto, sin devolver nada.
+      //
+      //  Y no fue el tamaño: fueron los 222 alimentos genéricos. Pollo,
+      //  espinaca, arroz, manzana. El modelo se los sabe de memoria,
+      //  así que ponérselos delante no le enseña nada y le da
+      //  trescientas ochenta y cinco cosas que casar antes de escribir
+      //  la primera comida. Se pagaba en segundos y no compraba nada.
+      //
+      //  Lo que SÍ compra: `otros` son los platillos mexicanos dados de
+      //  alta a mano —tinga, pozole, chilaquiles, con los números de
+      //  esta casa— y `panes` son productos de marca con el peso de su
+      //  pieza. Eso no está en ningún sitio de donde él lo pueda sacar.
       admin.from('alimentos_catalogo')
         .select('nombre, categoria, estado, kcal, proteina, carbos, grasas, porcion, porcion_g')
-        .eq('activo', true).order('categoria').limit(600),
+        .eq('activo', true).in('categoria', ['otros', 'panes'])
+        .order('categoria').limit(400),
       admin.from('saved_foods')
         .select('name, unit, base_qty, protein_g, carbs_g, fat_g')
         .eq('user_id', quienPide).order('veces_usado', { ascending: false }).limit(120),
@@ -1824,6 +1842,16 @@ async function comidasQueLaAppConoce(
                des.map((r) =>
                  `${r.name}: P${r.protein_g} C${r.carbs_g} G${r.fat_g} ` +
                  `por ${r.base_qty} ${r.unit}`).join(' | ') + `\n`;
+    }
+    // UN TOPE DURO, porque lo que pasó se paga en el armado entero y
+    // no avisa: la función se muere a los 150 segundos y al teléfono
+    // le llega «Failed to fetch». Si alguien da de alta trescientos
+    // platillos más, esto se corta y el plan sale; no se muere.
+    const TOPE = 14000;
+    if (fuera.length > TOPE) {
+      fuera = fuera.slice(0, TOPE) +
+        `\n(la lista sigue, pero se corta aquí para no quedarnos sin ` +
+        `tiempo: lo que no salga, escríbelo de lo que sepas)\n`;
     }
     return fuera;
   } catch {
