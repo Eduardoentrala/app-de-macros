@@ -63,8 +63,15 @@ const FUENTE = [
 const MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
   'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
+// EL SUELO DEL DÍA CREÍBLE, que `mediasDeApuntes` pide desde que cuenta
+// igual que el cierre: un día en que solo se apuntó el desayuno no es un
+// día de 420 calorías, es un día que no se apuntó. Por defecto 0 —que es
+// lo que devuelve sin perfil— para que las comprobaciones de aquí sigan
+// contando los días que siempre contaron; quien quiera probar el filtro lo
+// pasa. Lo suyo vive en `las-semanas-viejas-cuentan-igual.mjs`.
 const hacer = (extra = {}) => new Function(
   'MESES_LARGO', 'reg', 'MI_PERFIL', 'document', 'PESOS', 'CINTURAS', 'leerMetas',
+  'sueloDeDiaCreible',
   FUENTE + '; return { mediasDeApuntes, progresionDeFuerza, logroSusMacros, ' +
            'armarSemana, tarjetaDeSemana, rangoEnPalabras, rangoCorto, semanaQueJuzga };')(
   MESES_LARGO,
@@ -77,7 +84,8 @@ const hacer = (extra = {}) => new Function(
   { getElementById: () => null },
   extra.PESOS || {},
   extra.CINTURAS || [],
-  extra.leerMetas || (() => ({ P: 170, C: 230, G: 75 })));
+  extra.leerMetas || (() => ({ P: 170, C: 230, G: 75 })),
+  () => extra.suelo || 0);
 
 // ------------------------------------------------------------------
 console.log('\nLas medias se sacan de los apuntes, entre los días apuntados');

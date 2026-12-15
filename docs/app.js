@@ -20167,8 +20167,28 @@
     });
   }
 
-  // Las medias de la semana a partir de los apuntes, con la misma regla que
-  // el cierre: se suma por día y se promedia entre los días que TIENEN algo.
+  // Las medias de la semana a partir de los apuntes, CON LA MISMA REGLA QUE
+  // EL CIERRE: se suma por día y se promedia entre los días que cuentan.
+  //
+  //  Y «los días que cuentan» no son «los días que tienen algo». Esto decía
+  //  que usaba la regla del cierre y no la usaba: el cierre tira los días
+  //  por debajo de MEDIO BASAL —`datosDeLaSemana`, el `calDe(r) >= suelo`—
+  //  y aquí entraba cualquier día con un apunte suelto.
+  //
+  //  UN DÍA EN QUE SOLO SE APUNTÓ EL DESAYUNO NO ES UN DÍA DE 420 CALORÍAS.
+  //  Es un día que no se apuntó. Medido con una semana suya de cinco días
+  //  completos y dos a medias, la diferencia era de 602 cal al día -1.904
+  //  contra 2.506- y la proteína salía en 128 g en vez de 168: esa semana
+  //  se leía como «no llega a la proteína» cuando llegaba de sobra.
+  //
+  //  Y SE VEÍA AL LADO DE LAS OTRAS. Esta función solo rellena lo que la
+  //  fila guardada no trae, o sea las semanas viejas reconstruidas del
+  //  diario; las cerradas traen sus medias ya calculadas con el filtro. En
+  //  «Mis Semanas» iban las dos clases en la misma lista, la misma cifra
+  //  contada de dos maneras.
+  //
+  //  Sin perfil, `sueloDeDiaCreible` devuelve 0 y no se tira nada. Es la
+  //  misma salida que tiene el cierre: sin basal no hay con qué juzgar.
   function mediasDeApuntes(comidas, desde, hasta){
     if(!Array.isArray(comidas) || !comidas.length) return null;
     var porDia = {};
@@ -20181,7 +20201,10 @@
       d.G += Number(e.fat_g)     || 0;
       d.cal += Number(e.calories) || 0;
     });
-    var dias = Object.keys(porDia);
+    var suelo = sueloDeDiaCreible();
+    var dias = Object.keys(porDia).filter(function(k){
+      return porDia[k].cal >= suelo;
+    });
     if(!dias.length) return null;
     var t = { P:0, C:0, G:0, cal:0 };
     dias.forEach(function(k){ t.P += porDia[k].P; t.C += porDia[k].C; t.G += porDia[k].G; t.cal += porDia[k].cal; });
