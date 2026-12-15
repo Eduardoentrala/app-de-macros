@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'f2b49ccdf7';
+    var SELLO = '9f9034e9d3';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -556,6 +556,19 @@
                 <div class="meal-left"><span class="meal-emoji"><svg><use href="#i-luna"/></svg></span><span class="meal-name">Cena</span></div>
                 <span class="meal-cal" data-cal="Cena">0 cal ›</span>
               </div>
+              <!-- EL SNACK, QUE LLEVABA DESDE SIEMPRE SIN SITIO DONDE CAER.
+                   `diary_entries` acepta 'Snack' desde la 0001 y la IA
+                   escribe uno en el plan CASI TODOS LOS DÍAS —siete de las
+                   veintiocho comidas de cada plan, los cuatro—. Sin esta
+                   fila esa comida no se podía apuntar de un toque: la
+                   tarjeta del plan decía «este lo apuntas tú en el Diario»
+                   y en el Diario no había dónde. Doscientas noventa
+                   calorías al día que o se metían a mano en otra fila o no
+                   se apuntaban, y de lo apuntado come el cierre del lunes. -->
+              <div class="meal-row" data-push="mealadd" data-meal="Snack">
+                <div class="meal-left"><span class="meal-emoji"><svg><use href="#i-manzana"/></svg></span><span class="meal-name">Snack</span></div>
+                <span class="meal-cal" data-cal="Snack">0 cal ›</span>
+              </div>
             </div>
           </div>
 
@@ -808,7 +821,7 @@
         </div>
       </div>
 
-      <!-- AGREGAR A UNA COMIDA (Desayuno / Comida / Cena) -->
+      <!-- AGREGAR A UNA COMIDA (Desayuno / Comida / Cena / Snack) -->
       <div class="app-view" data-view="mealadd">
         <div class="back-header stacked">
           <div class="back-header-inner">
@@ -1188,6 +1201,28 @@
         <div class="toast" id="toastAdmin">Listo</div>
       </div>
 
+      <!-- LOS PLANES QUE ESCRIBE, EN SU PANTALLA.
+           Lo de aquí dentro es lo mismo que estaba en la pestaña: los
+           mismos ids, el mismo `pintarPlanClientes`. Solo se mudó. -->
+      <div class="app-view" data-view="planes">
+        <div class="back-header stacked">
+          <div class="back-header-inner">
+            <button class="back-btn" data-back>&lsaquo; Regresar</button>
+            <span class="back-title">Planes que escribes</span>
+          </div>
+        </div>
+        <div class="scroll">
+          <div id="planClientes"></div>
+          <!-- Buscando, no con un desplegable de todos: la lista entera
+               es el mismo problema en otro sitio. Antes pedía el correo
+               EXACTO en un prompt del navegador, y para inscribir a Lety
+               había que sabérselo de memoria y escribirlo sin erratas. -->
+          <button class="btn-sec" id="planInscribir"
+            style="margin:14px 16px 0;width:calc(100% - 32px);">+ Inscribir a alguien</button>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
       <!-- PLAN DE COMIDA -->
       <div class="app-view" data-view="plan">
         <div class="scroll">
@@ -1210,15 +1245,22 @@
                abajo, en la lista, se ESCRIBE. -->
           <div id="planMio"></div>
 
+          <!-- UNA PUERTA, NO UNA SECCIÓN.
+               La lista de los planes que escribe estuvo debajo de su propia
+               comida, en la misma pantalla. Son dos papeles distintos
+               —comer y entrenar a otros— y verlos juntos cada vez que abres
+               la pestaña para mirar qué desayunas es ruido todos los días.
+               Aquí solo queda el renglón con la cuenta; la lista vive en
+               `planes`, que se empuja con su botón de regresar, igual que
+               las filas del Diario. -->
           <div id="planCoach" hidden>
-            <div class="section-label">Planes que escribes <small id="planCuenta"></small></div>
-            <div id="planClientes"></div>
-            <!-- Buscando, no con un desplegable de todos: la lista entera
-                 es el mismo problema en otro sitio. Antes pedía el correo
-                 EXACTO en un prompt del navegador, y para inscribir a Lety
-                 había que sabérselo de memoria y escribirlo sin erratas. -->
-            <button class="btn-sec" id="planInscribir"
-              style="margin:6px 16px 0;width:calc(100% - 32px);">+ Inscribir a alguien</button>
+            <div class="plan-puerta" data-push="planes">
+              <div class="meal-left">
+                <span class="meal-emoji"><svg><use href="#i-persona"/></svg></span>
+                <span class="meal-name">Planes que escribes</span>
+              </div>
+              <span class="meal-cal"><b id="planCuenta"></b> &rsaquo;</span>
+            </div>
           </div>
 
           <div style="height:24px;"></div>
@@ -2819,7 +2861,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'f2b49ccdf7';
+    var SELLO = '9f9034e9d3';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

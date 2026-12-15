@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '87070c72d7';
+const SELLO = '677a28c68f';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -3554,7 +3554,76 @@ Deno.serve(async (req) => {
                 `sencillo, una cena entera no.\n`
               : '') +
             `Desayuno, comida y cena. Añade un snack solo si hace falta ` +
-            `para llegar a las calorías.`,
+            `para llegar a las calorías.\n` +
+            // EN GRAMOS, Y NO ES MANÍA. El Diario solo sabe pesar en
+            // Gramos, Pieza, Servicio, Taza, Cucharada y Onzas. «6 claras»
+            // no es ninguna de ellas: no se puede apuntar tal como está
+            // escrito. Y «cucharadita» es PEOR que no estar, porque se
+            // parece a una que sí existe: dos cucharadas de aceite son
+            // 27 g y dos cucharaditas 9 g, así que confundirlas mete 160
+            // calorías que nadie puso.
+            // CÓMO SE ESCRIBE UNA CANTIDAD, Y LA LÍNEA ES SI LA COSA SE
+            // CUENTA. El Diario solo sabe pesar en Gramos, Pieza,
+            // Servicio, Taza, Cucharada y Onzas.
+            //
+            //  * Lo que se cuenta y tiene unidad —huevos, tortillas,
+            //    rebanadas— va por pieza. Nadie pesa un huevo.
+            //  * Lo que se vierte y NO tiene unidad honesta —clara de
+            //    huevo, aceite— va en gramos. «6 claras» no es ninguna de
+            //    las seis, y «cucharadita» es PEOR que no estar porque se
+            //    parece a «Cucharada», que sí: dos cucharadas de aceite
+            //    son 27 g y dos cucharaditas 9 g. Ciento sesenta calorías
+            //    de diferencia por una palabra parecida.
+            //
+            //  Y la medida de siempre detrás, entre paréntesis, como ya
+            //  hacía con el pan: el gramo es lo que se apunta, el
+            //  paréntesis es para no sacar la báscula por dos cucharadas.
+            `CANTIDADES. Lo que se cuenta va por pieza: huevos enteros, ` +
+            `tortillas, rebanadas, una fruta entera. Lo que se vierte va ` +
+            `en GRAMOS con la medida de siempre entre paréntesis: ` +
+            `«198 g de clara de huevo (6 claras)», «9 g de aceite ` +
+            `(2 cucharaditas)», «70 g de pan integral tostado ` +
+            `(2 rebanadas)». Nunca «6 claras» ni «2 cucharaditas de ` +
+            `aceite» a secas: esas no son unidades que se puedan apuntar.\n` +
+            // EL YOGUR ERA UN TERCIO DE TODAS LAS COMIDAS. Treinta y siete
+            // de ciento dieciséis, casi todas desayunos de 300 g. Llena,
+            // es barato en calorías y cumple la proteína, así que el modelo
+            // tira de él cuando le aprieta el número. Pero un desayuno no
+            // es un bote de yogur: eso es un snack.
+            `EL YOGUR, POCO Y EN EL SNACK. Es donde cabe. En desayuno, ` +
+            `comida o cena no lo uses como el plato —nada de 300 g de ` +
+            `yogur de desayuno—: como mucho acompaña. Si te falta ` +
+            `proteína, sácala de huevo, pollo, pescado, carne magra, ` +
+            `atún, frijoles o lentejas antes que de más yogur.\n` +
+            // COHERENCIA, QUE ES LA REGLA DE LA QUE CUELGAN LAS DEMÁS.
+            //
+            //  Un plan no es una suma que cuadra: es comida que alguien
+            //  va a cocinar y a servirse. El modelo sabe acertar el número
+            //  —2.047 clavadas— y por eso mismo acaba escribiendo montones
+            //  de ingredientes que suman bien y no son un plato.
+            //
+            //  SE VE EN LA GRASA, que es la que más se usa para ajustar.
+            //  «95 g de pollo deshebrado en caldo de lentejas con
+            //  zanahoria y chayote, y 14 g de aceite»: el caldo está bien,
+            //  pero esos 14 g de aceite no están EN nada. No se echa
+            //  aceite a un caldo de lentejas para cuadrar las grasas.
+            //
+            //  La salida son dos, y las dos son comida: o aparece lo que
+            //  lleva el aceite —una ensalada al lado—, o la grasa cambia
+            //  por una que sea comida por sí sola, como el aguacate.
+            `COHERENCIA. Esto es lo primero, por encima de cuadrar el ` +
+            `número: cada comida tiene que ser un PLATO que alguien se ` +
+            `sirve, no una lista de ingredientes que suma bien. Un ` +
+            `principal y, si hace falta, una guarnición que pegue con él.\n` +
+            `LA GRASA TIENE QUE IR EN ALGO. El aceite adereza una ` +
+            `ensalada o cocina el principal; el aguacate va dentro del ` +
+            `taco, la ensalada o la tostada; las nueces, en el yogur o la ` +
+            `avena. NUNCA «y 14 g de aceite» al final, suelto, sin un ` +
+            `plato que lo lleve. Si te falta grasa y no hay dónde ` +
+            `ponerla, o añades lo que la lleva —una ensalada— o la ` +
+            `cambias por aguacate, que es comida por sí solo.\n` +
+            `Y si una comida se lee rara —ingredientes que nadie junta, ` +
+            `una guarnición que no pega—, cámbiala aunque cuadre.`,
         }],
       });
 

@@ -4568,7 +4568,14 @@
   // muestra como consumido hoy, para que ambas pantallas nunca se contradigan.
   // También vacío: el día empieza sin nada apuntado. Lo que haya de hoy lo
   // trae cargarDatos() desde la base.
-  var COMIDAS = { Desayuno: [], Comida: [], Cena: [] };
+  // LAS CUATRO COMIDAS DEL DIARIO. El snack entró el 15-dic-2026: la base
+  // lo acepta desde la 0001 y la IA lo escribía en el plan casi todos los
+  // días, pero aquí no estaba, así que no se podía apuntar de un toque.
+  //
+  //  Esta lista es la que mandan los tres `if(COMIDAS[f.meal])` repartidos
+  //  por el archivo: con el snack dentro, lo que antes se descartaba al
+  //  cargar el día se lista solo.
+  var COMIDAS = { Desayuno: [], Comida: [], Cena: [], Snack: [] };
   var comidaActual = 'Desayuno';
 
   function calAlim(a){ return a.P*4 + a.C*4 + a.G*9 + (a.A || 0)*7; }
@@ -4831,7 +4838,9 @@
         // no vale: pintarla dejaría la lista de un día con el rótulo de otro.
         if(isoDe(diaDeApunte()) !== isoDe(fecha)) return;
         (filas || []).forEach(function(f){
-          if(!COMIDAS[f.meal]) return;   // la base admite 'Snack', que no se lista
+          // Un momento que esta versión no conozca —renombrado, o de una
+          // versión más nueva— se salta en vez de reventar al pintar.
+          if(!COMIDAS[f.meal]) return;
           var unidad = f.unit || 'Gramos';
           var cantidad = Number(f.quantity) || null;
           cantidad = cantidadDeLaFila(unidad, cantidad);
@@ -12755,9 +12764,12 @@
   }
 
   function botonDeApuntar(momento){
+    // El snack YA tiene su fila desde el 15-dic-2026, así que este aviso
+    // no le sale a nadie hoy. Se queda para un momento que esta versión no
+    // conozca: decirlo es mejor que un botón que escribe donde no se ve.
     if(!COMIDAS[momento])
       return '<div class="plan-apunta-no">Este lo apuntas tú en el Diario: ' +
-             'ahí todavía no hay fila de snack.</div>';
+             'esta versión no conoce esa comida.</div>';
     if(yaApuntado(momento))
       return '<div class="plan-apunta-ya">Apuntado hoy</div>';
     return '<button class="plan-apunta" data-apunta="' + escapar(momento) +
@@ -16306,8 +16318,8 @@
       var r = REGISTRO[f.entry_date] || (REGISTRO[f.entry_date] = {P:0, C:0, G:0, A:0});
       r.P += P; r.C += C; r.G += G; r.A = (r.A || 0) + A;
 
-      // La base admite 'Snack', que el Diario todavía no muestra: se
-      // suma al día pero no se lista, en vez de reventar.
+      // Suma al día siempre; se lista solo si es un momento que esta
+      // versión conoce. Al revés —listar sin sumar— el anillo mentiría.
       if(f.entry_date === hoy && COMIDAS[f.meal]){
         var unidad = f.unit || 'Gramos';
         var cantidad = Number(f.quantity) || null;
@@ -16576,7 +16588,7 @@
         // Lo que está en la cola sin subir entra POR AQUÍ, mezclado con lo
         // que vino del servidor y ordenado por hora. Es a propósito: así lo
         // pendiente pasa por el mismo camino que lo demás —la corrección de
-        // las cantidades viejas, los 'Snack' que no se listan, todo— en vez
+        // las cantidades viejas, los momentos desconocidos, todo— en vez
         // de tener una copia aparte de esta lógica que se iría desviando.
         llenarDiario(filas.concat(filasEnCola()));
 
@@ -17282,7 +17294,10 @@
           '</div></div>';
       }).join('') +
       '<div class="ia-momento" style="margin-top:10px;">' +
-        ['Desayuno','Comida','Cena'].map(function(c){
+        // Las cuatro, no tres: si el chat no ofrece «Snack», lo que la
+        // cámara reconozca como una manzana a media tarde acaba apuntado
+        // en la cena, y el reparto del día deja de parecerse al real.
+        ['Desayuno','Comida','Cena','Snack'].map(function(c){
           return '<button class="meta-opt" data-apuntar="' + idx + '" data-comida="' + c + '">' +
                  c + '</button>';
         }).join('') +

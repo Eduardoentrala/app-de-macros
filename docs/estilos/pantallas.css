@@ -1516,3 +1516,15 @@
    Lo grande es guardar; esto solo propone, y ponerlo al mismo peso
    invitaría a pulsarlo creyendo que ya lo dejó puesto. */
 .cal-cuenta{ display:block;width:100%;padding:10px 20px 0;text-align:center; }
+
+/* LA PUERTA A LOS PLANES QUE ESCRIBE.
+   Un renglón, no una sección: comer y entrenar a otros son dos papeles, y
+   verlos juntos cada vez que abres la pestaña a mirar qué desayunas es
+   ruido todos los días. Mismo aspecto que las filas del Diario —de ahí
+   `meal-left`, `meal-emoji` y `meal-cal`—, pero redondeado por los cuatro
+   lados porque va solo. */
+.plan-puerta{
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--card-bg);margin:4px 16px 0;padding:13px 18px;
+  border-radius:16px;box-shadow:var(--shadow);cursor:pointer;
+}
