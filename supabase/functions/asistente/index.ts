@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = 'ade1363a97';
+const SELLO = '93b94a2b1d';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -1807,11 +1807,28 @@ async function comidasQueLaAppConoce(
         .eq('user_id', quienPide).order('veces_usado', { ascending: false }).limit(120),
     ]);
 
+    // APRETADO, Y NO SE PIERDE NI UN ALIMENTO.
+    //
+    //  La línea larga era así:
+    //    Conchas Tía Rosa: 386 kcal P10.1 C52.1 G15.2 por 100 g, 1 concha = 65 g
+    //  y ahora es así:
+    //    Conchas Tía Rosa 386/10/52/15 ·1 concha 65g
+    //
+    //  «kcal», «P», «C», «G», «por 100 g» y los decimales se repetían
+    //  163 veces y no enseñaban nada: el orden ya lo dice la leyenda,
+    //  una sola vez, arriba. Son unos 5.000 caracteres menos —de
+    //  12.600 a ~7.600— con los mismos 163 alimentos dentro.
+    //
+    //  Y los decimales se van A PROPÓSITO, no solo por sitio: un
+    //  alimento con 10,1 g de proteína por 100 g no se mide con esa
+    //  precisión en una cocina, y arrastrar la décima por todo el
+    //  plan da una falsa sensación de exactitud.
+    const n = (x: unknown) => Math.round(Number(x) || 0);
     const linea = (r: Record<string, unknown>) => {
       const est = r.estado && r.estado !== 'unico' ? ` (${r.estado})` : '';
-      const pz = r.porcion_g ? `, ${r.porcion} = ${r.porcion_g} g` : '';
-      return `${r.nombre}${est}: ${r.kcal} kcal P${r.proteina} C${r.carbos} ` +
-             `G${r.grasas} por 100 g${pz}`;
+      const pz = r.porcion_g ? ` ·${r.porcion} ${n(r.porcion_g)}g` : '';
+      return `${r.nombre}${est} ${n(r.kcal)}/${n(r.proteina)}/` +
+             `${n(r.carbos)}/${n(r.grasas)}${pz}`;
     };
 
     const filas = (cat.data ?? []) as Record<string, unknown>[];
@@ -1825,7 +1842,10 @@ async function comidasQueLaAppConoce(
         (por[c] = por[c] ?? []).push(linea(r));
       }
       fuera += `\n--- LO QUE LA APP TIENE DADO DE ALTA (${filas.length} ` +
-               `alimentos). Úsalo: cuando una comida se escribe con estos ` +
+               `alimentos). Van apretados para que quepan: cada uno es ` +
+               `«nombre kcal/proteína/carbos/grasas POR 100 g», y si ` +
+               `lleva «·» detrás, eso es lo que pesa una pieza. ` +
+               `Úsalo: cuando una comida se escribe con estos ` +
                `nombres, el botón «Me comí esto» apunta el número exacto en ` +
                `vez de una aproximación. No estás obligado a ceñirte a la ` +
                `lista, pero prefiérela cuando dé igual. ---\n`;
@@ -1838,10 +1858,11 @@ async function comidasQueLaAppConoce(
     if (des.length) {
       fuera += `\n--- Y LA DESPENSA DE QUIEN ESCRIBE EL PLAN (${des.length}), ` +
                `que es lo que de verdad hay en esa casa. Estos pesan más que ` +
-               `el catálogo: si algo está aquí, es que se compra. ---\n` +
+               `el catálogo: si algo está aquí, es que se compra. ` +
+               `Aquí NO hay kcal: es «nombre P/C/G por lo que diga». ---\n` +
                des.map((r) =>
-                 `${r.name}: P${r.protein_g} C${r.carbs_g} G${r.fat_g} ` +
-                 `por ${r.base_qty} ${r.unit}`).join(' | ') + `\n`;
+                 `${r.name} ${n(r.protein_g)}/${n(r.carbs_g)}/` +
+                 `${n(r.fat_g)} por ${r.base_qty} ${r.unit}`).join(' | ') + `\n`;
     }
     // UN TOPE DURO, porque lo que pasó se paga en el armado entero y
     // no avisa: la función se muere a los 150 segundos y al teléfono

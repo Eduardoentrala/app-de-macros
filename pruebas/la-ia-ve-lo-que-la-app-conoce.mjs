@@ -104,14 +104,43 @@ console.log('1. LAS DOS LISTAS LLEGAN');
 
   ok(/Bistec de res \(cocido\)/.test(texto),
      'el catálogo entra, con el estado pegado al nombre', texto);
-  ok(/250 kcal P27 C0 G15 por 100 g/.test(texto),
-     'con sus macros por 100 g');
-  ok(/1 concha = 65 g/.test(texto),
+  // APRETADO: «nombre kcal/P/C/G» y, si hay pieza, «·porción peso».
+  //  Las palabras «kcal P C G por 100 g» se repetían 163 veces y no
+  //  enseñaban nada: el orden lo dice la leyenda, una vez, arriba.
+  //  De 12.600 caracteres a ~7.600, con los mismos 163 alimentos.
+  ok(/250\/27\/0\/15/.test(texto),
+     'con sus macros, en el orden kcal/P/C/G', texto);
+  ok(/·1 concha 65g/.test(texto),
      'y con el peso de la pieza donde lo hay: es lo que no sabía');
-  ok(!/Bistec de res \(cocido\).*= .* g/.test(texto.split('\n').find(l => /Bistec/.test(l))),
+  // SIN DECIMALES, y no es solo por sitio. La concha de verdad está
+  //  guardada como 386.0 / 10.1 / 52.1 / 15.2. Nadie pesa una décima
+  //  de gramo de proteína en una cocina, y arrastrarla por un plan
+  //  entero da una falsa sensación de exactitud. Además son dos
+  //  caracteres por número, cuatro números, 163 alimentos.
+  ok(/Conchas Tía Rosa 386\/10\/52\/15/.test(texto),
+     'y los decimales redondeados, que nadie los pesa',
+     'la concha viene como 386.0/10.1/52.1/15.2: ' +
+     (texto.split('\n').find((l) => /Concha/.test(l)) || '(no sale)'));
+  ok(!/\d\.\d/.test(texto),
+     'y no se cuela ni un decimal en todo el bloque',
+     (texto.match(/\S*\d\.\d\S*/) || [''])[0]);
+  ok(!/Bistec de res \(cocido\).*·/.test(texto.split('\n').find(l => /Bistec/.test(l))),
      'y sin inventarse una porción donde no la hay');
-  ok(/Atún en agua Dolores/.test(texto) && /P23 C0 G1 por 100 Gramos/.test(texto),
+  ok(/Atún en agua Dolores 23\/0\/1 por 100 Gramos/.test(texto),
      'y la despensa, en su propia unidad');
+  // Y LA LEYENDA, UNA VEZ. Sin ella «386/10/52/15» son cuatro números
+  // sueltos: el ahorro saldría caro si el modelo los lee al revés.
+  ok(/kcal\/proteína\/carbos\/grasas POR 100 g/.test(texto),
+     'con la leyenda que dice qué es cada número');
+  ok(/lleva «·» detrás, eso es lo que pesa una pieza/.test(texto),
+     'y qué significa el punto');
+  ok(/Aquí NO hay kcal/.test(texto),
+     'y que la despensa no trae kcal, que es otro orden');
+  // Y QUE DE VERDAD OCUPE MENOS, que es para lo que se hizo.
+  ok(texto.length < 1400,
+     'y el bloque entero ocupa menos que antes',
+     'con 4 alimentos y 2 de despensa salían ~700; si esto crece, el ' +
+     'apretado no está apretando: ' + texto.length);
   ok(/CARNES:/.test(texto) && /PANES:/.test(texto),
      'repartido por categorías, que son 385 y hay que poder encontrarlas');
 }

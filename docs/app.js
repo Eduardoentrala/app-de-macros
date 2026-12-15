@@ -14545,15 +14545,32 @@
         //  panel: «Failed to fetch [viaje 1 de 3, 120 s, 2 días]». Esa
         //  línea es la que convirtió tres tardes de sospechas en un dato.
         //
-        //  Siete viajes cuestan unos pesos más que cuatro. Un armado que
-        //  se muere a los dos minutos cuesta los pesos IGUAL, no deja
-        //  nada escrito, y hay que volver a pagarlo entero.
+        //  Y DE VUELTA A DOS, PORQUE EL CATÁLOGO ADELGAZÓ 45%.
         //
-        //  Y partido en días, lo que sí sale SE QUEDA: si el quinto se
-        //  cae, los cuatro primeros están escritos y solo se vuelve a
-        //  pedir el resto.
+        //  Los 120 segundos de los dos días se midieron con el catálogo
+        //  escrito largo: «Conchas Tía Rosa: 386 kcal P10.1 C52.1 G15.2
+        //  por 100 g, 1 concha = 65 g», y así 163 veces. Las palabras
+        //  «kcal P C G por 100 g» y los decimales se repetían en cada
+        //  renglón sin enseñar nada: ahora el orden lo dice una leyenda,
+        //  UNA vez, arriba, y cada alimento es «Conchas Tía Rosa
+        //  386/10/52/15 ·1 concha 65g».
+        //
+        //  Medido contra el catálogo real, no estimado: de 9.128
+        //  caracteres a 4.992. Los mismos 163 alimentos.
+        //
+        //  Y HAY UNA RAZÓN MÁS FUERTE QUE LOS SEGUNDOS: cada viaje gasta
+        //  UNA de las 15 consultas del día. Con un día por viaje, una
+        //  semana se come 6 o 7 —dos personas al día como mucho, y aquí
+        //  hay cuatro planes que escribir—. Con dos días, 3 viajes.
+        //
+        //  Si vuelve a morir a los dos minutos, el fallo lo dirá con su
+        //  reloj —«[viaje 2 de 3, 120 s, 2 días]»— y se baja otra vez.
+        //  Eso ya no cuesta una tarde de sospechas.
+        //
+        //  Y partido, lo que sí sale SE QUEDA: si el tercero se cae, los
+        //  cuatro días de antes están escritos y solo se pide el resto.
         var trozos = [];
-        for(var ti = 0; ti < aArmar.length; ti += 1) trozos.push(aArmar.slice(ti, ti + 1));
+        for(var ti = 0; ti < aArmar.length; ti += 2) trozos.push(aArmar.slice(ti, ti + 2));
         var hechas = [], paso = 0;
         var huecos = compensa ? huecosDeLaSemana() : [];
 

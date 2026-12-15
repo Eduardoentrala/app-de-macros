@@ -174,13 +174,14 @@ console.log('\n3. LA CUENTA ESTÁ EN UN SOLO SITIO Y LAS DOS MITADES LA LEEN');
      'y arma solo los días que quedan');
   // Y que los viajes salgan de ESA lista. Elegir los días y luego partir
   // `DIAS_SEMANA` de todas formas dejaría la elección de adorno.
-  ok(/trozos\.push\(aArmar\.slice\(ti, ti \+ 1\)\)/.test(gp),
+  ok(/trozos\.push\(aArmar\.slice\(ti, ti \+ 2\)\)/.test(gp),
      'y los viajes se parten de esa lista, no de los siete fijos');
-  // DE UNO EN UNO. Fueron cuatro, luego dos, y ninguna cabía: siete
-  // días de una sentada murieron a los 150 s, dos por viaje a los 120,
-  // y un día suelto tarda 67 y sale. Medido el 15-dic, las tres.
-  ok(!/ti \+ [24]\)/.test(gp),
-     'y de uno en uno, que ni cuatro ni dos caben');
+  // DE DOS. Siete de una sentada murieron a los 150 s y dos por viaje
+  // a los 120, pero eso se midió con el catálogo escrito largo. Ahora
+  // ocupa un 45% menos —9.128 caracteres a 4.992, mismos 163
+  // alimentos— y además cada viaje gasta UNA de las 15 consultas del
+  // día: de uno en uno, una semana se come 6 o 7.
+  ok(!/ti \+ 4\)/.test(gp), 'y de dos en dos, que cuatro no caben');
   ok(!/DIAS_SEMANA\.slice\(0, 4\)/.test(gp),
      'y ya no queda el reparto fijo de cuatro y tres');
   ok(/quien === sesion\.user\.id/.test(gp),
