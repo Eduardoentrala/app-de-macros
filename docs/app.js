@@ -12516,10 +12516,6 @@
 
     var sub = MI_PLAN.nombre || 'Qué comer hoy';
     document.getElementById('planSub').textContent = sub;
-    // Y el de su propia pantalla, que es donde de verdad se lee cuando
-    // escribes planes: la pestaña solo enseña la lista.
-    var sub2 = document.getElementById('miPlanSub');
-    if(sub2) sub2.textContent = sub;
 
     var comidas = MI_PLAN.comidas || [];
     var semanal = comidas.some(function(c){ return !!c.dia; });

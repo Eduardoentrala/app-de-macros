@@ -12,9 +12,10 @@
 -- `cal_objetivo` siguió ahí, llenándose a cada plan; lo que se perdió fue
 -- el único sitio que la leía para la ficha.
 --
--- Y SALIÓ CON DOS NÚMEROS 0079. Son dos archivos con el mismo número, y el
--- segundo se escribió sin ver el primero. Rehacer una función copiando «la
--- anterior» funciona mientras la anterior sea de verdad la última.
+-- Y SALIÓ CON DOS NÚMEROS 0079: dos archivos con el mismo número, y el
+-- segundo escrito sin ver el primero. Rehacer una función copiando «la
+-- anterior» funciona mientras la anterior sea de verdad la última. La
+-- repetida ya se renumeró a 0085, que es cuando se aplicó de verdad.
 --
 -- Así que esta se escribe desde la ÚLTIMA, con las dos cosas dentro: el
 -- suelo del día creíble y el para-cuántas-calorías-se-escribió. Lo que se
