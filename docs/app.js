@@ -12582,8 +12582,60 @@
         'Para el ' + escapar(String(MI_PLAN.diaVisto || '').toLowerCase()) +
         ' no te escribió nada. Come como los demás días.</div></div>';
 
-    cont.innerHTML = tiraDeMetas(leerMetas()) + tabs + platos +
+    cont.innerHTML = tiraDeMetas(leerMetas()) + tabs +
+    avisoDeHoyContraElPlan(delDia, esHoy) + platos +
     (MI_PLAN.nota ? '<div class="plan-nota">' + escapar(MI_PLAN.nota) + '</div>' : '');
+  }
+
+  // LO QUE TE TOCA HOY CONTRA LO QUE DICE EL PLAN.
+  //
+  //  Un plan escrito SE CONGELA. Se arma el miércoles con las calorías que
+  //  cerraban la semana ese día, y ahí se queda: si el jueves apuntas la
+  //  cena que se te había olvidado, el anillo del Diario se recoloca solo y
+  //  el plan no. Al armarlo se pregunta por los huecos, pero eso solo tapa
+  //  lo que ya se sabía al pulsar el botón.
+  //
+  //  Esto tapa el resto: la pantalla del plan dice EN VIVO si lo escrito
+  //  sigue cuadrando con lo que toca hoy. El plan no cambia —es texto, y el
+  //  texto no se reescribe solo—, pero deja de mentir en silencio.
+  //
+  //  Solo con `kcal` en TODAS las comidas del día. La IA las devuelve al
+  //  armar y se guardan con el plan, pero una comida escrita a mano no las
+  //  trae y un plan de antes puede no tenerlas: sumar las que haya daría un
+  //  total corto y un aviso al revés —«te sobran 600»— por no saber cuánto
+  //  pesa una comida. Mejor callarse.
+  //
+  //  Y solo el día de hoy: al plan del sábado no hay nada que compararle.
+  function avisoDeHoyContraElPlan(delDia, esHoy){
+    if(!esHoy || !delDia.length) return '';
+    var completas = delDia.every(function(c){ return c.kcal != null && Number(c.kcal) > 0; });
+    if(!completas) return '';
+
+    var m = leerMetas();
+    if(!m) return '';
+    var comp = null;
+    try{ comp = metaCompensada(m.P, m.C, m.G); }catch(x){ return ''; }
+    if(!comp || !comp.meta) return '';
+
+    var toca = Math.round(calDe(comp.meta));
+    var trae = 0;
+    delDia.forEach(function(c){ trae += Number(c.kcal) || 0; });
+    trae = Math.round(trae);
+
+    // El mismo 5% que se le exige a la IA al armar y que usa
+    // `planDesfasado`. Por debajo de eso el plan cuadra y avisar es ruido.
+    if(!(toca > 0) || Math.abs(trae - toca) / toca <= 0.05) return '';
+
+    var sobra = trae > toca;
+    return '<div class="plan-desfase' + (sobra ? ' sobra' : '') + '">' +
+      '<b>Hoy te tocan ' + mil(toca) + ' cal y este plan trae ' + mil(trae) + '</b>' +
+      '<span>' + (sobra
+        ? 'Son ' + mil(trae - toca) + ' de más: vienes compensando algo de ' +
+          'esta semana y el plan se escribió antes. Deja algo del ' +
+          'carbohidrato — la proteína no.'
+        : 'Son ' + mil(toca - trae) + ' de menos: esta semana vas por debajo ' +
+          'de tu meta, así que puedes comer un poco más de lo que pone.') +
+      '</span></div>';
   }
 
   // ---- «ME COMÍ ESTO», DESDE EL PLAN ----
