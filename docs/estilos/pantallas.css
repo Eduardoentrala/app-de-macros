@@ -212,6 +212,20 @@
 .plan-cliente .info{flex:1;min-width:0;}
 .plan-cliente b{display:block;font:700 14px/1.2 sans-serif;color:var(--ink);}
 .plan-cliente span{display:block;font:600 11.5px/1.2 sans-serif;color:var(--ink-faint);margin-top:4px;}
+/* «mío», al lado del propio nombre. Muy tenue a propósito: no es un aviso
+   ni un estado, es una marca para distinguir de un vistazo. En esta casa
+   hay dos Eduardos, y abrir el plan propio creyendo que es el del papá
+   sería reescribírselo a la persona equivocada.
+
+   `display:inline` porque el `b` de arriba pone los `span` en bloque, y
+   en bloque caería debajo del nombre en vez de a su lado. */
+.plan-cliente b .cli-mio{
+  display:inline;margin:0 0 0 7px;
+  font:700 10px/1 sans-serif;letter-spacing:.04em;
+  color:var(--ink-faint);text-transform:uppercase;
+  vertical-align:middle;
+}
+
 /* El correo, más apagado que el estado del plan: identifica, no informa.
    Se corta con puntos suspensivos porque un correo largo empujaría la
    flecha fuera de la tarjeta. */
