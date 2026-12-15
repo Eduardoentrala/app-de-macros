@@ -1188,24 +1188,6 @@
         <div class="toast" id="toastAdmin">Listo</div>
       </div>
 
-      <!-- TU PLAN, COMO PANTALLA PROPIA.
-           Se llega tocando tu renglón en «Planes que escribes», igual que
-           a los de los demás. Antes estaba pegado arriba de esa lista y tu
-           plan no se parecía a ninguno de los otros. -->
-      <div class="app-view" data-view="miplan">
-        <div class="back-header stacked">
-          <div class="back-header-inner">
-            <button class="back-btn" data-back>&lsaquo; Regresar</button>
-            <span class="back-title">Tu plan</span>
-            <span class="sub-title" id="miPlanSub">Qué comer hoy</span>
-          </div>
-        </div>
-        <div class="scroll">
-          <div id="planMio"></div>
-          <div style="height:24px;"></div>
-        </div>
-      </div>
-
       <!-- PLAN DE COMIDA -->
       <div class="app-view" data-view="plan">
         <div class="scroll">
@@ -1218,10 +1200,15 @@
             </div>
           </div>
 
-          <!-- `planMio` ya no vive aquí: se mudó a su propia pantalla, abajo.
-               A quien NO escribe planes se le trae de vuelta a este hueco al
-               arrancar —si no, su pestaña de Plan se queda en blanco—. -->
-          <div id="planMioHueco"></div>
+          <!-- QUÉ COMO HOY, AQUÍ, PARA TODOS.
+               Estuvo un día mudado a una pantalla propia a la que se llegaba
+               tocando su renglón de la lista. Esa pantalla era de LEER: no
+               tenía sus números ni el botón de escribir el plan, así que su
+               propio renglón era el único que no llevaba a la ficha. Ahora
+               lleva, como todos; esto se queda donde estaba, que es otra
+               cosa: arriba se COME —con sus botones de «Me comí esto»—, y
+               abajo, en la lista, se ESCRIBE. -->
+          <div id="planMio"></div>
 
           <div id="planCoach" hidden>
             <div class="section-label">Planes que escribes <small id="planCuenta"></small></div>

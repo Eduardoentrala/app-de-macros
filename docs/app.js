@@ -12884,33 +12884,24 @@
     return n + ' cosas de IA apagadas';
   }
 
-  // DÓNDE VIVE «TU PLAN», QUE DEPENDE DE SI ESCRIBES PLANES O NO.
+  // «TU PLAN» NO SE MUEVE DE SITIO, Y ESO ES EL ARREGLO.
   //
-  //  Quien escribe planes lo abre desde su renglón de la lista, como el de
-  //  cualquier otro. Quien NO escribe planes —sus papás, Ingrid— no tiene
-  //  lista: su pestaña de Plan se quedaría EN BLANCO, que es la peor forma
-  //  de romper algo porque no parece roto.
+  //  Durante un día el bloque se mudaba a una pantalla propia cuando eras
+  //  entrenador, y a ella se llegaba tocando tu renglón de la lista. Pero
+  //  esa pantalla era de LEER: sin tus números, sin «Analizar cómo va», sin
+  //  «Ajustar tus calorías» y —lo que más estorbaba— sin «Escribir tu plan».
+  //  Tu renglón era el único de la lista que no abría una ficha.
   //
-  //  Así que a ellos el bloque se les trae de vuelta a la pestaña. Es el
-  //  MISMO nodo movido de sitio, no una segunda copia: `pintarMiPlan`
-  //  escribe en `#planMio` y le da igual dónde esté colgado.
-  function colocarMiPlan(puedeEscribir){
-    var bloque = document.getElementById('planMio');
-    var hueco = document.getElementById('planMioHueco');
-    if(!bloque || !hueco) return;
-    var dentroDeLaPestana = hueco.contains(bloque);
-    if(!puedeEscribir && !dentroDeLaPestana) hueco.appendChild(bloque);
-    else if(puedeEscribir && dentroDeLaPestana){
-      var suya = document.querySelector('[data-view="miplan"] .scroll');
-      if(suya) suya.insertBefore(bloque, suya.firstChild);
-    }
-  }
+  //  Arriba se COME y abajo se ESCRIBE: son dos cosas distintas, no dos
+  //  caminos a la misma. Por eso el bloque vive en la pestaña para todos
+  //  —sus papás no escriben planes y lo necesitan igual— y el renglón —el
+  //  tuyo también— abre la ficha.
 
   function pintarPlanClientes(){
     var caja = document.getElementById('planCoach');
     var puedeEscribir = ROL === 'coach' || ROL === 'super_admin' || ROL === 'org_admin';
     caja.hidden = !puedeEscribir;
-    colocarMiPlan(puedeEscribir);
+
     if(!puedeEscribir) return;
 
     // EL PLAN DE UNO MISMO, EN LA MISMA LISTA Y CON LA MISMA PINTA.
@@ -13201,10 +13192,14 @@
       // A la FICHA, no al editor. El plan se escribe una vez y se consulta
       // veinte: lo que se quiere al tocar un nombre es saber cómo va esa
       // persona. Escribirlo está en el botón de abajo de la ficha.
-      // EL PROPIO ABRE TU PLAN, NO TU FICHA. La ficha es «cómo va esa
-      // persona», que de uno mismo ya lo dicen el Diario y Peso. Lo que se
-      // busca al tocar el renglón propio es qué toca comer hoy.
-      if(c && c.mio) return goto('miplan', true);
+      //
+      // Y EL RENGLÓN PROPIO TAMBIÉN. Estuvo un día abriendo una pantalla
+      // aparte, de solo leer, con el argumento de que de uno mismo «ya lo
+      // dicen el Diario y Peso». No lo dicen: de ahí no sale si estás
+      // apuntando cuatro días de siete, ni tu volumen del mes, ni el aviso
+      // de que tu plan se escribió para otras calorías. Y sobre todo, de
+      // ahí no se escribe un plan — que es a lo que se va a la ficha de uno
+      // mismo tan seguido como a la de nadie.
       if(c) abrirFichaCliente(c);
     });
   })();
