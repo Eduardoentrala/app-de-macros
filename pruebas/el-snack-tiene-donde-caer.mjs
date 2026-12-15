@@ -41,6 +41,16 @@ const ok = (c, q, extra) => { if (c) { pasan++; console.log('  ok  ' + q); }
 function texto() {
   const i = FUN.indexOf("if (accion === 'plan')");
   return FUN.slice(i, FUN.indexOf('finalMessage', i))
+            // LOS COMENTARIOS FUERA, Y ESTO NO ES COSMÉTICO.
+            //  Cada regla del prompt lleva encima un comentario que
+            //  explica por qué está, y el comentario repite su título.
+            //  Buscando en el fichero crudo, estas comprobaciones
+            //  encontraban el COMENTARIO y daban por buena una regla que
+            //  podía no existir. Un comprobador que aprueba la
+            //  explicación de la regla en vez de la regla no comprueba
+            //  nada, igual que uno que no encuentra nada.
+            .split('\n').filter(function(l){ return l.trim().indexOf('//') !== 0; })
+            .join('\n')
             .replace(/`\s*\+\s*`/g, '')
             .replace(/\s+/g, ' ');
 }
@@ -207,6 +217,46 @@ console.log('\n6. Y LA COHERENCIA, QUE ES DE LA QUE CUELGAN LAS DEMÁS');
 
   ok(/cámbiala aunque cuadre/.test(prompt),
      'y si se lee rara, se cambia aunque cuadre');
+}
+
+console.log('\nEL YOGUR, UNA VEZ AL DÍA, Y EL SNACK QUE APETECE');
+{
+  const p = texto();
+
+  // LA REGLA DE ANTES NO BASTABA, Y ESO ES LO QUE ESTO FIJA.
+  //  Decía «poco y en el snack», y salía yogur en el desayuno Y en el
+  //  snack del mismo día —290 g y 180 g el martes—. Cada uno, mirado
+  //  solo, cumplía. Lo que faltaba era el total.
+  const limite = p.slice(p.indexOf('UNA VEZ AL DÍA COMO MUCHO'));
+  ok(/UNA VEZ AL DÍA COMO MUCHO, en total/.test(p),
+     'el yogur va una vez al día, contando el día entero');
+  ok(/Si ya hay yogur en el snack, no lo pongas también en el desayuno/
+       .test(limite.slice(0, 220)),
+     'y lo dice con el caso que pasó, no en abstracto');
+
+  // Y EL SNACK PUEDE APETECER. Un plan que solo sabe a yogur y almendras
+  // se abandona a la tercera semana, y un plan abandonado no adelgaza.
+  const gusto = p.slice(p.indexOf('EL SNACK NO TIENE QUE SER SANO'),
+                        p.indexOf('EL SNACK NO TIENE QUE SER SANO') + 420);
+  ok(/Dos o tres veces por semana/.test(gusto),
+     'el snack puede apetecer, dos o tres veces por semana', gusto.slice(0, 160));
+  ok(/pan de dulce/.test(gusto) && /galletas/.test(gusto) &&
+     /chocolate amargo/.test(gusto),
+     'y dice con qué: pan de dulce, galletas, chocolate amargo');
+
+  // PERO EN GRAMOS, QUE ES LA MITAD DEL ARREGLO. Sin gramos no se puede
+  // apuntar ni cuadrar, y «unas galletas» son cuatro raciones.
+  ok(/EN GRAMOS y lo descuentas del día/.test(gusto),
+     'en gramos y descontado del día');
+  ok(/Nunca «un paquete de galletas»/.test(gusto),
+     'nunca el paquete: eso no es una cantidad', gusto);
+  ok(/«2 galletas \(24 g\)»/.test(gusto) && /«una concha de 70 g»/.test(gusto),
+     'y lo enseña escrito, que es como se copia');
+
+  // Las dos reglas tienen que convivir: que el snack pueda ser un gusto
+  // no deshace el tope de la proteína en polvo ni el de la coherencia.
+  ok(/NUNCA MÁS DE 60 g DE POLVO AL DÍA/.test(p) && /COHERENCIA/.test(p),
+     'y no se llevaron por delante el tope del polvo ni la coherencia');
 }
 
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');

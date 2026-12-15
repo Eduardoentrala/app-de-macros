@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = 'a1c0a6eaae';
+const SELLO = '56897851e8';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -3595,6 +3595,51 @@ Deno.serve(async (req) => {
             `yogur de desayuno—: como mucho acompaña. Si te falta ` +
             `proteína, sácala de huevo, pollo, pescado, carne magra, ` +
             `atún, frijoles o lentejas antes que de más yogur.\n` +
+            // Y UNA VEZ AL DÍA, QUE ES LO QUE FALTABA DECIR.
+            //  Sin esto salía yogur en el desayuno Y en el snack del
+            //  mismo día —290 g y 180 g el martes— y cada uno por
+            //  separado cumplía la regla de arriba.
+            `UNA VEZ AL DÍA COMO MUCHO, en total. Si ya hay yogur en el ` +
+            `snack, no lo pongas también en el desayuno.\n` +
+            // EL SNACK NO TIENE QUE SER SANO SIEMPRE.
+            //
+            //  Un plan que solo sabe a yogur y almendras se abandona a
+            //  la tercera semana, y un plan abandonado no adelgaza a
+            //  nadie. Lo que cuenta es el número del día, y un pan de
+            //  dulce de 250 calorías cabe igual que 250 de avena.
+            //
+            //  LO QUE NO CABE ES «EL PAQUETE». Sin gramos no se puede
+            //  apuntar y no se puede cuadrar: un paquete de galletas son
+            //  cuatro raciones, y quien se lo come entero cree que se
+            //  comió «unas galletas».
+            `EL SNACK NO TIENE QUE SER SANO SIEMPRE. Dos o tres veces por ` +
+            `semana puede ser algo que apetezca de verdad: un pan de ` +
+            `dulce con café, unas galletas, unos cuadritos de chocolate ` +
+            `amargo. Cabe si lo pones EN GRAMOS y lo descuentas del día. ` +
+            `Nunca «un paquete de galletas» ni «una concha»: «2 galletas ` +
+            `(24 g)», «una concha de 70 g». Y nunca el paquete entero.\n` +
+            // Y CON NÚMEROS, PORQUE LA IA NO VE EL CATÁLOGO.
+            //
+            //  El catálogo de la app tiene el peso de cada pieza, pero
+            //  esta función no lo consulta: escribe el plan de lo que
+            //  sabe. Sin esto se inventaba el peso de una concha, y una
+            //  concha mal pesada son doscientas calorías de diferencia
+            //  en un día de dos mil.
+            //
+            //  De la tabla nutrimental del empaque. Van las trece más
+            //  compradas y no las veintiuna del catálogo: cada línea de
+            //  aquí se paga en cada llamada.
+            `LO QUE PESA Y LO QUE VALE CADA PIEZA, que si no te lo ` +
+            `inventas: concha 65 g y 251 kcal; mantecada 52 g y 207; ` +
+            `cuernito 75 g y 260; donita espolvoreada 18 g y 74; rol de ` +
+            `canela 68 g y 210; Gansito 50 g y 199; Pingüino 40 g y 153; ` +
+            `Submarino 35 g y 130; barrita Marinela 34 g y 161; ` +
+            `polvorón 19 g y 95; galleta Príncipe 11 g y 53; ` +
+            `Suavicrema 13 g y 75; chocolate amargo 70% 12 g ` +
+            `(4 cuadritos) y 63.\n` +
+            `Todo esto es carbohidrato y grasa y casi nada de proteína: ` +
+            `lo que pongas aquí se lo quitas a los carbohidratos del ` +
+            `día, y la proteína la tienes que sacar igual de otro sitio.\n` +
             // COHERENCIA, QUE ES LA REGLA DE LA QUE CUELGAN LAS DEMÁS.
             //
             //  Un plan no es una suma que cuadra: es comida que alguien

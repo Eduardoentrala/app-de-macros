@@ -174,5 +174,39 @@ console.log('\n4. EL TOPE DE LA PROTEÍNA EN POLVO, EN LA HOJA Y EN LA IA');
   ok(Math.max(...opts) * 30 === 60, 'y lo que más ofrece la hoja son los 60 g del tope');
 }
 
+console.log('\n5. ARMAR LA SEMANA NO BORRA LO QUE ACABAS DE CONTESTAR');
+{
+  // Armar la semana pisa la nota entera con la que devuelve la IA. Eso
+  // estaba bien cuando la nota era solo prosa; desde que las cuatro
+  // respuestas viven ahí, pisarla las borra —y la hoja se abriría en
+  // blanco la vez siguiente, preguntando otra vez lo que acabas de
+  // contestar—.
+  const i = APP.indexOf('if(r.nota && (semana ||');
+  let j = APP.indexOf('{', i), n = 0, bloque = '';
+  for (let k = j; k < APP.length; k++) {
+    if (APP[k] === '{') n++;
+    else if (APP[k] === '}' && --n === 0) { bloque = APP.slice(i, k + 1); break; }
+  }
+
+  const campo = { value: 'Proteína en polvo: 2 medidas al día (60 g)\n' +
+                         'Come fuera: Domingo (algo pedible esos días)\n\n' +
+                         'Lo de siempre con el café.' };
+  const doc = { getElementById: () => campo };
+  new Function('document', 'r', 'semana', `
+    ${ETIQ}
+    ${fn('function notaSuelta(')}
+    var campoNota = document.getElementById('peNota');
+    ${bloque}`
+  )(doc, { nota: 'Plan de volumen con cinco comidas.' }, true);
+
+  ok(/Proteína en polvo: 2 medidas al día \(60 g\)/.test(campo.value),
+     'la proteína en polvo sigue contestada', campo.value);
+  ok(/Come fuera: Domingo/.test(campo.value), 'y los días de comer fuera');
+  ok(campo.value.includes('Plan de volumen con cinco comidas.'),
+     'y la nota nueva de la IA entra igual');
+  ok(!campo.value.includes('Lo de siempre con el café.'),
+     'reemplazando la prosa vieja, que es lo que esto sí debe pisar');
+}
+
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');
 process.exit(fallan ? 1 : 0);
