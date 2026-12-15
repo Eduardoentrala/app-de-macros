@@ -183,7 +183,7 @@ function armar(contesta) {
     'function clavePlan(d, m){ return d + "|" + m; }' +
     'function toast(d, t){ visto.toasts.push(t); }' +
     'function traducirError(m){ return "Traducido: " + m; }' +
-    'function apuntarFallo(d, e){ visto.fallos.push(d + " / " + e.message); }' +
+    'function apuntarFallo(d, e){ visto.fallos.push(d + " / " + e.message + (e.detalle ? " " + e.detalle : "")); }' +
     'function sbFetch(){ return Promise.resolve([{ goal_protein_g: 150,' +
     '  goal_carbs_g: 200, goal_fat_g: 60 }]); }' +
     'function iaLlamar(c){ visto.viajes.push(c);' +
@@ -282,6 +282,30 @@ pruebas.push(
        JSON.stringify(v.fallos));
     ok(v.comidas.length === 0 && /Traducido/.test(v.toasts.join()),
        'y al que mira le queda el aviso de siempre');
+
+    // Y CON QUÉ VIAJE Y CUÁNTO TARDÓ, que es lo que faltaba.
+    //  «Failed to fetch» a secas no distingue dos averías que no se
+    //  arreglan igual: morir cerca de los 150 segundos es el reloj de
+    //  Supabase —y la cura es trocear más—; morir a los 27 es que el
+    //  trabajador se cae por otra cosa, y ahí trocear solo multiplica
+    //  los intentos y el gasto. El 15 de diciembre pasaron las dos y
+    //  hubo que juntar relojes a mano en el panel.
+    ok(/\[viaje 1 de \d+/.test(v.fallos[0]),
+       'diciendo QUÉ viaje se cayó',
+       'sin eso no se sabe si murió el primero o el último: ' +
+       JSON.stringify(v.fallos));
+    ok(/, \d+ s, /.test(v.fallos[0]),
+       'y CUÁNTOS SEGUNDOS aguantó',
+       'es lo que separa el reloj de Supabase de un trabajador que se ' +
+       'cae: ' + JSON.stringify(v.fallos));
+    ok(/, 2 días\]/.test(v.fallos[0]),
+       'y cuántos días le pidió, que es lo que se puede bajar',
+       JSON.stringify(v.fallos));
+    // Y QUE NO SE LE ESCAPE A LA PANTALLA. A quien le falló no le
+    // importa «viaje 2 de 3»: eso es para el registro.
+    ok(!/viaje \d+ de/.test(v.toasts.join()),
+       'pero al que mira no se le enseña el número de viaje',
+       JSON.stringify(v.toasts));
   })
 );
 
@@ -402,7 +426,7 @@ function copiar(fuente, contesta) {
     'function escapar(t){ return t; }' +
     'function toast(d, t){ visto.toasts.push(t); }' +
     'function traducirError(m){ return "Traducido: " + m; }' +
-    'function apuntarFallo(d, e){ visto.fallos.push(d + " / " + e.message); }' +
+    'function apuntarFallo(d, e){ visto.fallos.push(d + " / " + e.message + (e.detalle ? " " + e.detalle : "")); }' +
     'function sbMetricas(){ return Promise.resolve({ meta_p: 150, meta_c: 200, meta_g: 60 }); }' +
     'function iaLlamar(c){ visto.viajes.push(c);' +
     '  visto.rotulos.push(document.getElementById("peCopiar").textContent);' +
@@ -552,7 +576,64 @@ console.log('\nY el día lo escribe la app, no el modelo');
      JSON.stringify(u.comidas));
 }
 
+// EL CRONÓMETRO TIENE QUE SER DE VERDAD. Comprobar solo que sale «un
+//  número y una s» deja pasar un reloj que miente: la mutación le metió
+//  99 segundos de ventaja y la prueba siguió en verde. Y un cronómetro
+//  que miente es PEOR que no tenerlo, porque el número se cree.
+console.log('\nY los segundos son los que tardó, no un número cualquiera');
+pruebas.push(
+  armar(() => new Promise((_, falla) =>
+    setTimeout(() => falla(new Error('Failed to fetch')), 1200))
+  ).then((v) => {
+    const m = /, (\d+) s,/.exec(v.fallos[0] || '');
+    ok(!!m, 'el fallo trae segundos', JSON.stringify(v.fallos));
+    ok(m && Number(m[1]) >= 1 && Number(m[1]) <= 5,
+       'y son los que de verdad pasó esperando',
+       'el viaje tardó 1,2 s: eso es 1 segundo, no 0 ni 99. Salió: ' +
+       (m ? m[1] : '(nada)'));
+  })
+);
+
 await Promise.all(pruebas);
+
+// ——— Y QUE EL DETALLE LLEGUE A LA BASE, no solo al objeto ———
+//
+//  Lo cazó una mutación: arriba el banco lee `e.detalle` por su cuenta,
+//  así que aprobaba el dato SIN PASAR por el `apuntarFallo` de verdad.
+//  Se podía borrar la línea que lo copia al mensaje y la prueba seguía
+//  en verde. Un dato que se escribe en un objeto y nunca sale de él es
+//  justo el fallo que estamos intentando dejar de tener.
+console.log('\nY el detalle llega a `errores`, no se queda en el objeto');
+{
+  const i = APP.indexOf('function apuntarFallo(');
+  let n = 0, j = APP.indexOf('{', i);
+  do { if (APP[j] === '{') n++; else if (APP[j] === '}') n--; j++; } while (n > 0);
+  const cuerpo = APP.slice(i, j);
+
+  const mandado = [];
+  const fab = new Function('sesion', 'FALLOS_DICHOS', 'sbRpc', 'window',
+    cuerpo + '; return apuntarFallo;');
+  const apuntar = fab({ user: { id: 'u1' } }, {},
+    (nombre, args) => { mandado.push(args); return Promise.resolve(); },
+    { SELLO_APP: 'abc123' });
+
+  const e = new Error('Failed to fetch');
+  e.detalle = '[viaje 2 de 3, 27 s, 2 días]';
+  apuntar('plan_semana', e);
+
+  ok(mandado.length === 1, 'se manda a la base', JSON.stringify(mandado));
+  ok(mandado[0] && /Failed to fetch/.test(mandado[0].p_que),
+     'con el error que fue', JSON.stringify(mandado[0]));
+  ok(mandado[0] && /viaje 2 de 3, 27 s/.test(mandado[0].p_que),
+     'Y CON EL DETALLE DENTRO',
+     'si no, el detalle se escribe en el objeto y muere ahí: ' +
+     JSON.stringify(mandado[0]));
+  const limpio = new Error('otra cosa');
+  apuntar('plan_dia', limpio);
+  ok(mandado.length === 2 && !/undefined/.test(mandado[1].p_que),
+     'y un error sin detalle no ensucia el registro',
+     JSON.stringify(mandado[1]));
+}
 
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal\n');
 process.exit(fallan ? 1 : 0);

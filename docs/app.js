@@ -14544,9 +14544,25 @@
         var hechas = [], paso = 0;
         var huecos = compensa ? huecosDeLaSemana() : [];
 
+        // «FAILED TO FETCH» NO DICE NADA, Y ES LO ÚNICO QUE QUEDABA.
+        //
+        //  El 15 de diciembre el armado murió dos veces. En `errores`
+        //  quedó «Failed to fetch» y ya: ni qué viaje, ni cuánto tardó.
+        //  Y esas dos cosas son LA pregunta, porque separan dos averías
+        //  que no se arreglan igual:
+        //
+        //    · si muere cerca de los 150 segundos, es el reloj de
+        //      Supabase y la cura es trocear más;
+        //    · si muere a los 27, el trabajador se cae por otra cosa
+        //      —memoria, un fallo al arrancar— y trocear no arregla
+        //      nada: solo multiplica los intentos y el gasto.
+        //
+        //  Hubo que ir a los registros del panel a juntar relojes a mano,
+        //  y aun así quedó sin saberse. Que lo diga el error.
         var siguiente = function(){
           if(paso >= trozos.length) return Promise.resolve();
           var dias = trozos[paso++];
+          var cual = paso, arranque = Date.now();
           textoDeBoton(btn, 'Armando… ' + paso + ' de ' + trozos.length);
           return iaLlamar(Object.assign({}, base, {
             dias: dias,
@@ -14554,6 +14570,17 @@
           })).then(function(r){
             hechas = hechas.concat(volcarPlan(r, quien, semana, dias));
             return siguiente();
+          }, function(e){
+            // EN `detalle`, NO EN `message`. Lo probé pegándolo al
+            // mensaje y la prueba lo cazó: el mensaje es también lo que
+            // sale en el aviso de la pantalla, así que al que le falló
+            // le aparecía «[viaje 1 de 4, 0 s, 2 días]» encima. A quien
+            // le falló no le importa el viaje 2 de 3. Al registro sí.
+            var seg = Math.round((Date.now() - arranque) / 1000);
+            e.detalle = '[viaje ' + cual + ' de ' + trozos.length +
+                        ', ' + seg + ' s, ' + dias.length + ' día' +
+                        (dias.length === 1 ? '' : 's') + ']';
+            throw e;
           });
         };
 
@@ -15937,6 +15964,10 @@
       if(!sesion || !sesion.user) return Promise.resolve();
 
       var que = (e && e.message) ? String(e.message) : String(e || 'sin mensaje');
+      // Lo que el sitio del fallo quiso dejar dicho y no cabe en la
+      // pantalla: qué viaje, cuántos segundos. Va aquí y no en el
+      // mensaje porque el mensaje es también el aviso que se lee.
+      if(e && e.detalle) que += ' ' + String(e.detalle);
       var clave = donde + '|' + que.slice(0, 80);
       if(FALLOS_DICHOS[clave]) return Promise.resolve();
       FALLOS_DICHOS[clave] = true;
