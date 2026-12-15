@@ -234,5 +234,50 @@ console.log('\n7. SOLO LO QUE EL MODELO NO PUEDE SABER');
      'y se dice que se cortó, en vez de fingir que es todo');
 }
 
+console.log('\n8. LA HOJA NO ES UNA SUGERENCIA');
+{
+  // EL 15 DE DICIEMBRE NO LA OBEDECIÓ, Y CON RAZÓN.
+  //  La nota decía «Proteína en polvo: 1 medida al día» y de los seis
+  //  días que armó, en CERO la puso. No desobedeció: llegaba precedida
+  //  de «Ten en cuenta:», que es un consejo, y la regla del polvo decía
+  //  «úsala SOLO si te lo piden», que es un permiso. Nadie le dijo nunca
+  //  que fuera obligatoria.
+  //
+  //  Y eso vacía la hoja entera: contestar cuatro preguntas antes de
+  //  gastar siete pesos no sirve de nada si las respuestas son opcionales.
+  const i = TS.indexOf("if (accion === 'plan')");
+  const bruto = TS.slice(i, TS.indexOf('finalMessage', i));
+  const p = bruto.split('\n').filter((l) => l.trim().indexOf('//') !== 0)
+                 .join('\n').replace(/`\s*\+\s*`/g, '').replace(/\s+/g, ' ');
+
+  // SOLO EN LA RAMA QUE ESCRIBE. La otra es la de COPIAR un plan a otra
+  // persona: ahí las comidas ya están decididas y solo se reescalan las
+  // cantidades, así que la nota no manda nada y sigue como estaba.
+  const escribe = bruto.slice(bruto.indexOf('El resto de su semana YA ESTÁ') - 2500);
+  ok(!/Ten en cuenta: \$\{gustos\}/.test(escribe),
+     'la nota ya no llega como un consejo donde se escribe la comida',
+     (escribe.match(/Ten en cuenta[^\n]*/) || [''])[0]);
+  ok(/LO QUE TE PIDEN PARA ESTE PLAN, y no es opcional/.test(p),
+     'sino como lo que se pide, y no opcional');
+  ok(/se cumplen TODOS LOS DÍAS que escribas/.test(p),
+     'todos los días, no el primero que le cuadre');
+  ok(/«Proteína en polvo:».*«Cocina:».*«Come fuera:».*«Evitar:»/.test(p),
+     'y se le dicen las cuatro etiquetas, que es como las reconoce');
+
+  // Y EL POLVO, OBLIGATORIO CUANDO SE PIDE. «Solo si te lo piden» es un
+  // permiso; hacía falta la otra mitad.
+  ok(/si TE LA PIDEN, va TODOS LOS DÍAS y en la cantidad que digan/.test(p),
+     'el polvo va todos los días cuando se pide');
+  ok(/los siete días llevan sus 30 g de polvo/.test(p),
+     'con el ejemplo, que es como se copia');
+
+  // Y EL YOGUR, CONTADO. El miércoles salió con yogur en el desayuno
+  // —305 g, de plato— y otra vez en el snack.
+  ok(/CUÉNTALOS antes de dar el día por bueno/.test(p),
+     'los yogures se cuentan antes de dar el día por bueno');
+  ok(/nunca 300 g de yogur como plato de desayuno/.test(p),
+     'y el caso que pasó, dicho con su número');
+}
+
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');
 process.exit(fallan ? 1 : 0);
