@@ -1,3 +1,13 @@
+-- Esta migración se escribió y se aplicó como 0079 y se renumeró a 0085.
+-- Iba segunda con ese número: ya había una 0079 —«el plan sabe para cuánto
+-- se escribió»— y esta se escribió sin verla, copiando el cuerpo de
+-- `plan_metricas` de la 0078. Copiar «la anterior» cuando la anterior no es
+-- la última le quita a la función lo que le añadieron en medio, y eso fue
+-- lo que pasó: se cayó `'cal_objetivo', pl.cal_objetivo` y la ficha dejó de
+-- avisar de que el plan se había quedado viejo. Lo repone la 0086.
+--
+-- El número nuevo es el de verdad: se aplicó después de la 0084.
+
 -- 0079 — Un dia a medias no es un dia, tampoco en la ficha
 --
 --  La ficha que ve el entrenador decia que su papa come 1.042 calorias al
