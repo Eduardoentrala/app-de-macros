@@ -174,8 +174,11 @@ console.log('\n3. LA CUENTA ESTÁ EN UN SOLO SITIO Y LAS DOS MITADES LA LEEN');
      'y arma solo los días que quedan');
   // Y que los viajes salgan de ESA lista. Elegir los días y luego partir
   // `DIAS_SEMANA` de todas formas dejaría la elección de adorno.
-  ok(/trozos\.push\(aArmar\.slice\(ti, ti \+ 4\)\)/.test(gp),
+  ok(/trozos\.push\(aArmar\.slice\(ti, ti \+ 2\)\)/.test(gp),
      'y los viajes se parten de esa lista, no de los siete fijos');
+  // DE DOS, QUE ERAN CUATRO: con el catálogo delante un solo día tarda
+  // 67 segundos, y cuatro no caben en los 150 que da Supabase.
+  ok(!/ti \+ 4\)/.test(gp), 'y de dos en dos, que cuatro ya no caben');
   ok(!/DIAS_SEMANA\.slice\(0, 4\)/.test(gp),
      'y ya no queda el reparto fijo de cuatro y tres');
   ok(/quien === sesion\.user\.id/.test(gp),

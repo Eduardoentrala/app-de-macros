@@ -14525,10 +14525,22 @@
         //  Y se le manda lo que ya puso: sin eso, cada mitad es el plan más
         //  razonable por su cuenta y juntas son pollo a la plancha cuatro
         //  veces.
-        //  Y ya no son siempre los siete: `aArmar` dice cuáles. Se parten
-        //  de cuatro en cuatro, que es lo que cabe en un viaje.
+        //  Y ya no son siempre los siete: `aArmar` dice cuáles.
+        //
+        //  DE DOS EN DOS, Y ERAN CUATRO. Lo de arriba se escribió cuando
+        //  cada viaje tardaba menos de un minuto. Desde que el plan se
+        //  escribe con el catálogo de la app delante, UN SOLO DÍA tarda
+        //  67 segundos —medido el 15 de diciembre— y cuatro no caben en
+        //  los 150 que da Supabase.
+        //
+        //  Ya se murió una vez así: arrancó a las 09:51:03 y la mataron
+        //  a las 09:53:33, y al teléfono le llegó «Failed to fetch».
+        //
+        //  Dos viajes de más cuestan unos pesos. Un armado que se muere
+        //  a los dos minutos y medio cuesta los pesos IGUAL y no deja
+        //  nada escrito.
         var trozos = [];
-        for(var ti = 0; ti < aArmar.length; ti += 4) trozos.push(aArmar.slice(ti, ti + 4));
+        for(var ti = 0; ti < aArmar.length; ti += 2) trozos.push(aArmar.slice(ti, ti + 2));
         var hechas = [], paso = 0;
         var huecos = compensa ? huecosDeLaSemana() : [];
 
