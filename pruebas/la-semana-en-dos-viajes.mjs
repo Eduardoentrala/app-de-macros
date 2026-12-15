@@ -220,17 +220,17 @@ const losDiasQueSePiden = (c) => ({
 console.log('\nLa semana se pide a trozos, no de una sentada');
 pruebas.push(
   armar((c) => Promise.resolve(losDiasQueSePiden(c))).then((v) => {
-    ok(v.viajes.length === 7,
-       'un viaje por día, no uno para todo',
+    ok(v.viajes.length === 4,
+       'cuatro viajes, no uno para todo',
        'los siete días de una sentada son 134 segundos, y al trabajador lo ' +
        'matan a los\n         dos minutos y pico. Hizo ' + v.viajes.length);
-    ok(v.viajes.every((x) => x.dias.length === 1),
-       'de un día cada uno',
+    ok(v.viajes.every((x) => x.dias.length <= 2),
+       'de dos días como mucho cada uno',
        JSON.stringify(v.viajes.map((x) => x.dias)));
     ok(v.viajes.reduce((a, x) => a.concat(x.dias), []).join() === DIAS.join(),
        'y entre todos sale la semana entera, en orden');
-    ok(!v.viajes[0].ya && v.viajes[1].ya && v.viajes[1].ya.length === 1 &&
-       v.viajes[6].ya && v.viajes[6].ya.length === 6,
+    ok(!v.viajes[0].ya && v.viajes[1].ya && v.viajes[1].ya.length === 2 &&
+       v.viajes[3].ya && v.viajes[3].ya.length === 6,
        'y a cada uno se le dice lo que pusieron los de antes',
        'sin eso, cada trozo es el plan más razonable por su cuenta y juntos ' +
        'son\n         pollo a la plancha cuatro veces: ' +
@@ -240,8 +240,8 @@ pruebas.push(
        JSON.stringify(v.comidas.map((x) => x.dia)));
     ok(v.fallos.length === 0 && /Semana lista/.test(v.toasts.join()),
        'y se avisa de que está');
-    ok(v.rotulos.join(' | ') === [1,2,3,4,5,6,7]
-         .map((n) => 'Armando… ' + n + ' de 7').join(' | '),
+    ok(v.rotulos.join(' | ') === [1,2,3,4]
+         .map((n) => 'Armando… ' + n + ' de 4').join(' | '),
        'y mientras tanto el botón dice por dónde va',
        'son dos minutos mirando un botón: sin el 1 de 2 no se sabe si sigue ' +
        'vivo. Salió: ' + v.rotulos.join(' | '));
@@ -256,7 +256,7 @@ pruebas.push(
   armar((c, n) => n === 1
     ? Promise.resolve(losDiasQueSePiden(c))
     : Promise.reject(new Error('Failed to fetch'))).then((v) => {
-    ok(v.comidas.length === 1,
+    ok(v.comidas.length === 2,
        'lo del primer viaje sigue en el editor',
        'dos minutos de espera no se pueden perder enteros: ' +
        JSON.stringify(v.comidas.map((x) => x.dia)));
@@ -298,7 +298,7 @@ pruebas.push(
        'y CUÁNTOS SEGUNDOS aguantó',
        'es lo que separa el reloj de Supabase de un trabajador que se ' +
        'cae: ' + JSON.stringify(v.fallos));
-    ok(/, 1 día\]/.test(v.fallos[0]),
+    ok(/, 2 días\]/.test(v.fallos[0]),
        'y cuántos días le pidió, que es lo que se puede bajar',
        JSON.stringify(v.fallos));
     // Y QUE NO SE LE ESCAPE A LA PANTALLA. A quien le falló no le
