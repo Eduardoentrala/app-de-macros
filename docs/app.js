@@ -14207,7 +14207,25 @@
     var campoN = document.getElementById('peNombre');
     var campoNota = document.getElementById('peNota');
     if(r.nombre && (semana || !campoN.value.trim()))   campoN.value = r.nombre;
-    if(r.nota   && (semana || !campoNota.value.trim())) campoNota.value = r.nota;
+    // Y LAS RESPUESTAS DE LA HOJA SOBREVIVEN A ESO.
+    //
+    //  Armar la semana pisa la nota entera con la que devuelve la IA. Eso
+    //  estaba bien cuando la nota era solo prosa; desde que las cuatro
+    //  respuestas viven ahí, pisarla las borra —y la hoja se abriría en
+    //  blanco la vez siguiente, preguntando otra vez lo que acababas de
+    //  contestar—.
+    //
+    //  Así que se conserva lo etiquetado y se reemplaza el resto, que es
+    //  exactamente el reparto que ya hace `volcarHojaArmar`.
+    if(r.nota && (semana || !campoNota.value.trim())){
+      var mias = campoNota.value.split('\n').filter(function(l){
+        var s = l.trim();
+        for(var k in ETIQUETAS) if(s.indexOf(ETIQUETAS[k]) === 0) return true;
+        return false;
+      });
+      campoNota.value = mias.join('\n') + (mias.length ? '\n\n' : '') +
+                        notaSuelta(r.nota);
+    }
 
     // LAS CUENTAS SE SEPARAN DE LAS COMIDAS, y no es un capricho de
     // orden: `planComidas` es lo que se guarda en su plan tal cual, y
