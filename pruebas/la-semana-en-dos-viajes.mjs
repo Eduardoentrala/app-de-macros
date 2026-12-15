@@ -211,28 +211,37 @@ const losDiasQueSePiden = (c) => ({
   comidas: c.dias.map((d) => comida(d, 'Cena', 'cena de ' + d, 600))
 });
 
-console.log('\nLa semana se pide en dos viajes, no en uno');
+// Y DE DOS EN DOS, QUE ERAN CUATRO. Lo de arriba se escribió cuando
+// cada viaje tardaba menos de un minuto. Desde que el plan se escribe
+// con el catálogo de la app delante, UN SOLO DÍA tarda 67 segundos
+// —medido el 15 de diciembre— y cuatro no caben en los 150 que da
+// Supabase. Ya se murió una vez así: arrancó a las 09:51:03 y la
+// mataron a las 09:53:33.
+console.log('\nLa semana se pide a trozos, no de una sentada');
 pruebas.push(
   armar((c) => Promise.resolve(losDiasQueSePiden(c))).then((v) => {
-    ok(v.viajes.length === 2,
-       'dos viajes, no uno',
+    ok(v.viajes.length === 4,
+       'cuatro viajes, no uno',
        'los siete días de una sentada son 134 segundos, y al trabajador lo ' +
        'matan a los\n         dos minutos y pico. Hizo ' + v.viajes.length);
-    ok(v.viajes[0].dias.length === 4 && v.viajes[1].dias.length === 3,
-       'cuatro días y tres',
+    ok(v.viajes.every((x) => x.dias.length <= 2),
+       'de dos días como mucho cada uno',
        JSON.stringify(v.viajes.map((x) => x.dias)));
-    ok(v.viajes[0].dias.concat(v.viajes[1].dias).join() === DIAS.join(),
-       'y entre los dos sale la semana entera, en orden');
-    ok(!v.viajes[0].ya && v.viajes[1].ya && v.viajes[1].ya.length === 4,
-       'y al segundo se le dice lo que puso el primero',
-       'sin eso, cada mitad es el plan más razonable por su cuenta y juntas ' +
-       'son\n         pollo a la plancha cuatro veces');
+    ok(v.viajes.reduce((a, x) => a.concat(x.dias), []).join() === DIAS.join(),
+       'y entre todos sale la semana entera, en orden');
+    ok(!v.viajes[0].ya && v.viajes[1].ya && v.viajes[1].ya.length === 2 &&
+       v.viajes[3].ya && v.viajes[3].ya.length === 6,
+       'y a cada uno se le dice lo que pusieron los de antes',
+       'sin eso, cada trozo es el plan más razonable por su cuenta y juntos ' +
+       'son\n         pollo a la plancha cuatro veces: ' +
+       JSON.stringify(v.viajes.map((x) => (x.ya || []).length)));
     ok(v.comidas.length === 7,
        'y acaban los siete días puestos',
        JSON.stringify(v.comidas.map((x) => x.dia)));
     ok(v.fallos.length === 0 && /Semana lista/.test(v.toasts.join()),
        'y se avisa de que está');
-    ok(v.rotulos.join(' | ') === 'Armando… 1 de 2 | Armando… 2 de 2',
+    ok(v.rotulos.join(' | ') ===
+         'Armando… 1 de 4 | Armando… 2 de 4 | Armando… 3 de 4 | Armando… 4 de 4',
        'y mientras tanto el botón dice por dónde va',
        'son dos minutos mirando un botón: sin el 1 de 2 no se sabe si sigue ' +
        'vivo. Salió: ' + v.rotulos.join(' | '));
@@ -247,8 +256,8 @@ pruebas.push(
   armar((c, n) => n === 1
     ? Promise.resolve(losDiasQueSePiden(c))
     : Promise.reject(new Error('Failed to fetch'))).then((v) => {
-    ok(v.comidas.length === 4,
-       'los cuatro primeros días siguen en el editor',
+    ok(v.comidas.length === 2,
+       'lo del primer viaje sigue en el editor',
        'dos minutos de espera no se pueden perder enteros: ' +
        JSON.stringify(v.comidas.map((x) => x.dia)));
     ok(/vuelve a pulsar/.test(v.toasts.join()),
