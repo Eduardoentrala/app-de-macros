@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '5dbc9381f5';
+const SELLO = 'c2745c6d0b';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -3659,7 +3659,24 @@ Deno.serve(async (req) => {
             `con ${Math.round(Number(cuerpo.proteina) || 0)} g de proteína, ` +
             `${Math.round(Number(cuerpo.carbos) || 0)} g de carbohidratos y ` +
             `${Math.round(Number(cuerpo.grasas) || 0)} g de grasa.\n` +
-            (gustos ? `Ten en cuenta: ${gustos}\n` : '') +
+            // LA NOTA NO ES UNA SUGERENCIA, Y ASÍ LLEGABA.
+            //
+            //  «Ten en cuenta:» es un consejo, y el modelo lo trataba
+            //  como tal. El 15 de diciembre la nota decía «Proteína en
+            //  polvo: 1 medida al día» y de los seis días que armó, en
+            //  CERO la puso. No la desobedeció: nadie le dijo que fuera
+            //  obligatoria.
+            //
+            //  Las líneas con etiqueta no son gustos: son las respuestas
+            //  que alguien dio en la hoja, a propósito, antes de gastar
+            //  el dinero de armar.
+            (gustos
+              ? `LO QUE TE PIDEN PARA ESTE PLAN, y no es opcional. Las ` +
+                `líneas que empiezan por «Proteína en polvo:», «Cocina:», ` +
+                `«Come fuera:» o «Evitar:» son respuestas que dieron a ` +
+                `propósito, y se cumplen TODOS LOS DÍAS que escribas:\n` +
+                `${gustos}\n`
+              : '') +
             loQueSeSabe +
             suSalud +
             // SOLO AQUÍ. La otra rama es la de COPIAR un plan a otra
@@ -3720,7 +3737,10 @@ Deno.serve(async (req) => {
             //  mismo día —290 g y 180 g el martes— y cada uno por
             //  separado cumplía la regla de arriba.
             `UNA VEZ AL DÍA COMO MUCHO, en total. Si ya hay yogur en el ` +
-            `snack, no lo pongas también en el desayuno.\n` +
+            `snack, no lo pongas también en el desayuno. CUÉNTALOS antes ` +
+            `de dar el día por bueno: si el yogur sale dos veces en las ` +
+            `cuatro comidas, quita uno. Y nunca 300 g de yogur como plato ` +
+            `de desayuno.\n` +
             // EL SNACK NO TIENE QUE SER SANO SIEMPRE.
             //
             //  Un plan que solo sabe a yogur y almendras se abandona a
@@ -3826,7 +3846,10 @@ Deno.serve(async (req) => {
             //  SOLO SI SE PIDE. Un plan con polvo para quien no lo toma es
             //  un plan que no se puede seguir.
             `PROTEÍNA EN POLVO. Úsala SOLO si te lo piden en la nota o en ` +
-            `lo que ya se sabe de esa persona. Cuando la uses, es AISLADO ` +
+            `lo que ya se sabe de esa persona; pero si TE LA PIDEN, va ` +
+            `TODOS LOS DÍAS y en la cantidad que digan: si la nota dice ` +
+            `«1 medida al día», los siete días llevan sus 30 g de polvo. ` +
+            `Cuando la uses, es AISLADO ` +
             `y baja en carbohidratos: por cada 30 g de polvo, 120 kcal, ` +
             `25 g de proteína, 2 g de carbohidratos y 1 g de grasa. ` +
             `Escríbela en gramos de polvo —«30 g de proteína en polvo»— y ` +
