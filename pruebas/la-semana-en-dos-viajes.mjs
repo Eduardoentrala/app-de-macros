@@ -324,10 +324,35 @@ console.log('\nY la función hace menos trabajo por viaje');
   ok(/const cuantos = dias\.length \|\| 7;/.test(trozo),
      'y sin `dias` sigue siendo la semana entera',
      'una app sin actualizar tiene que seguir funcionando igual, no peor');
-  ok(/max_tokens: semana \? Math\.min\(24000, cuantos \* 3500\) : 8000/.test(trozo),
+  ok(/Math\.min\(24000, Math\.max\(8000, cuantos \* 3500\)\)/.test(trozo),
      'el tope de tokens va con los días que lleve',
      'pedir 24.000 para tres días es pagar el tiempo de un tope que no se ' +
      'usa');
+  // PERO CON SUELO, Y ESTO COSTÓ DOS ARMADOS ENTEROS.
+  //
+  //  Al pasar la semana a UN día por viaje, `cuantos * 3500` dejó cada
+  //  viaje en 3.500 tokens, cuando «Armar un día» suelto —que es el
+  //  MISMO trabajo— usa 8.000. Menos de la mitad para la misma tarea.
+  //
+  //  Y revienta porque `max_tokens` no es el tope del texto sino el de
+  //  todo lo que sale, pensamiento incluido. El primer viaje pasaba; el
+  //  segundo lleva además lo que escribió el primero, piensa más, y se
+  //  comía el tope antes de cerrar el JSON. «El asistente no pudo
+  //  responder», a los 55 segundos, dos veces seguidas.
+  //
+  //  Un día no puede tener MENOS presupuesto por venir dentro de una
+  //  semana que pedido suelto.
+  {
+    const tope = (n) => Math.min(24000, Math.max(8000, n * 3500));
+    ok(tope(1) === 8000, 'un día dentro de la semana tiene lo que el día suelto',
+       'con ' + tope(1) + ' se queda corto: el día suelto usa 8000');
+    ok(tope(2) === 8000, 'y dos días tampoco bajan de ahí', String(tope(2)));
+    ok(tope(4) === 14000 && tope(7) === 24000,
+       'y a partir de ahí sube con los días, hasta el tope de siete',
+       tope(4) + ' / ' + tope(7));
+    ok(!/Math\.min\(24000, cuantos \* 3500\)/.test(trozo),
+       'y ya no queda la cuenta sin suelo');
+  }
   ok(/effort: semana && cuantos > 4 \? 'high' : 'medium'/.test(trozo),
      'y el esfuerzo alto se guarda para cuando son más de cuatro',
      'es lo que convierte un minuto en dos y medio, que es justo lo que mata ' +

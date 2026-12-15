@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = 'c2745c6d0b';
+const SELLO = 'ade1363a97';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -3602,7 +3602,29 @@ Deno.serve(async (req) => {
         // Siete días son siete veces más texto. Con el tope de un día se
         // cortaría a mitad del jueves. Y con el de siete días para tres,
         // se paga el tiempo de un tope que no se va a usar.
-        max_tokens: semana ? Math.min(24000, cuantos * 3500) : 8000,
+        //
+        // PERO CON SUELO, Y ESTO COSTÓ DOS ARMADOS. El 15 de diciembre la
+        // semana pasó a ir de UN día por viaje, y `cuantos * 3500` dejó
+        // cada viaje en 3.500 tokens... cuando «Armar un día» suelto, que
+        // es EXACTAMENTE el mismo trabajo, usa 8.000. Menos de la mitad
+        // del presupuesto para la misma tarea.
+        //
+        // Y aquí abajo está escrito por qué eso revienta: `max_tokens` no
+        // es el tope del texto, es el tope de TODO lo que sale, y con
+        // `thinking: adaptive` el pensamiento va dentro. El primer viaje
+        // pasaba —no piensa tanto— y el segundo no: lleva además lo que
+        // escribió el anterior, para no repetir plato, piensa más, y se
+        // comía los 3.500 antes de cerrar el JSON.
+        //
+        // Dos armados enteros se fueron en eso, con sus pesos, dejando
+        // «El asistente no pudo responder» a los 55 segundos.
+        //
+        // El suelo son los 8.000 del día suelto: un día nunca puede tener
+        // menos presupuesto por venir dentro de una semana.
+        // EN UNA LÍNEA A PROPÓSITO: `el-texto-no-se-corta` lee este tope
+        // con una expresión que no cruza saltos, así que partido en tres
+        // renglones deja de verlo y da el tope por CERO. Lo cazó ella.
+        max_tokens: semana ? Math.min(24000, Math.max(8000, cuantos * 3500)) : 8000,
         system: SISTEMA_PLAN + comoHablarle(perfil?.sexo),
         // Cuadrar las comidas con las calorías es aritmética con criterio:
         // aquí sí conviene que piense antes de contestar.
