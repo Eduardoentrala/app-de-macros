@@ -322,7 +322,10 @@ console.log('\nY «subió o bajó» se decide igual que en el cierre del lunes')
   ok(dime(101, 100) === 'se mantuvo', dime(101, 100) + ' — un 1 % es ruido');
   ok(dime(98, 100) === 'se mantuvo', dime(98, 100));
   ok(dime(103, 100) === 'subió 3%', dime(103, 100));
-  ok(dime(5000, 0) === 'sin periodo anterior con que comparar',
+  // Se acorto: la frase larga empujaba la etiqueta de la fila hasta
+  // dejarla sin ancho y el valor se le montaba encima. Lo que importa
+  // aqui no es el texto, es que NO sea un porcentaje inventado.
+  ok(dime(5000, 0) === 'primer periodo',
      'sin periodo anterior no se inventa un porcentaje',
      'dividir por cero daría «subió Infinity%»: ' + dime(5000, 0));
   ok(dime(0, 0) === '', 'y sin nada de nada, no se dice nada');

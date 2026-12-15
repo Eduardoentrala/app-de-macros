@@ -1022,11 +1022,21 @@
   padding:10px 0;border-top:1px solid var(--line);
 }
 .fc-fila:first-of-type{border-top:none;padding-top:2px;}
-.fc-fila .et{font:500 13.5px/1.35 sans-serif;color:var(--ink-soft);min-width:0;}
+/* La etiqueta no se encoge por debajo de lo que necesita para leerse: sin
+   esto, una nota larga a la derecha la dejaba sin ancho y caía partida una
+   palabra por renglón, con el valor encima. */
+.fc-fila .et{
+  font:500 13.5px/1.35 sans-serif;color:var(--ink-soft);
+  flex:1 1 auto;min-width:40%;
+}
+/* Y el valor SÍ se encoge y parte: lo que no se parte nunca es el número,
+   que lleva su propio `.num`. Así «590 kg·rep» sigue entero y la nota de
+   al lado se va al renglón de abajo en vez de empujar a nadie. */
 .fc-fila .va{
   font:700 14.5px/1.35 sans-serif;color:var(--ink);text-align:right;
-  white-space:nowrap;font-variant-numeric:tabular-nums;flex:none;
+  font-variant-numeric:tabular-nums;flex:0 1 auto;min-width:0;
 }
+.fc-fila .va .num{white-space:nowrap;}
 /* Lo que no hay se dice en gris y sin negrita: un «—» tan marcado como una
    cifra de verdad hace que la tarjeta parezca llena de datos cuando está
    vacía. */
