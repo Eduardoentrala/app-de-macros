@@ -14272,6 +14272,146 @@
     return nuevas;
   }
 
+  // ================= ANTES DE ARMAR =================
+  //
+  //  Armar cuesta dinero de verdad —unos siete pesos la semana— y sale un
+  //  plan entero de una sentada. Las cuatro cosas que más lo cambian no se
+  //  podían decir en ningún sitio: había que acordarse de escribirlas en
+  //  la Nota, cada vez, con las palabras justas.
+  //
+  //  LAS RESPUESTAS VIVEN EN LA NOTA, que es lo que ya viaja a la IA en
+  //  `gustos`. No en una columna nueva: la Nota se lee, se corrige a mano
+  //  y la ve el entrenador. Una segunda copia en la base sería un segundo
+  //  sitio donde pueden no coincidir.
+  //
+  //  Y LO QUE ESCRIBIÓ A MANO NO SE PIERDE. Las cuatro líneas llevan una
+  //  etiqueta fija y van al principio; todo lo demás de la Nota se queda
+  //  tal cual, debajo.
+  var ARMAR = { prote: null, cocina: null, fuera: [], semana: false };
+
+  var ETIQUETAS = {
+    prote:  'Proteína en polvo:',
+    cocina: 'Cocina:',
+    fuera:  'Come fuera:',
+    evitar: 'Evitar:'
+  };
+
+  // Lo que de la Nota NO escribió esta hoja. Se reconoce por la etiqueta,
+  // no por la posición: si alguien mete una línea en medio, el resto sigue
+  // siendo suyo.
+  function notaSuelta(nota){
+    return String(nota || '').split('\n').filter(function(l){
+      var s = l.trim();
+      if(!s) return false;
+      for(var k in ETIQUETAS) if(s.indexOf(ETIQUETAS[k]) === 0) return false;
+      return true;
+    }).join('\n').trim();
+  }
+
+  function valorEn(nota, etiqueta){
+    var filas = String(nota || '').split('\n');
+    for(var i = 0; i < filas.length; i++){
+      var s = filas[i].trim();
+      if(s.indexOf(etiqueta) === 0) return s.slice(etiqueta.length).trim();
+    }
+    return '';
+  }
+
+  // De la Nota a la hoja. Se lee lo que ya estaba para no volver a
+  // preguntar lo mismo cada semana.
+  function llenarHojaArmar(){
+    var nota = (document.getElementById('peNota') || {}).value || '';
+
+    var prote = valorEn(nota, ETIQUETAS.prote);
+    ARMAR.prote = /2 medidas/.test(prote) ? 2 : /1 medida/.test(prote) ? 1 :
+                  /^no$/i.test(prote) ? 0 : null;
+
+    var coc = valorEn(nota, ETIQUETAS.cocina).toLowerCase();
+    ARMAR.cocina = /poco/.test(coc) ? 'poco' : /gusta/.test(coc) ? 'mucho' :
+                   /normal/.test(coc) ? 'normal' : null;
+
+    // SIN EL PARÉNTESIS, QUE ES MÍO. La línea se escribe «Come fuera:
+    // Sábado, Domingo (algo pedible esos días)» —el paréntesis es para la
+    // IA— y al volver a leerla, partir por comas dejaba «Domingo (algo
+    // pedible esos días)», que no es ningún día. Se perdía el último día
+    // marcado cada vez que se abría la hoja, y solo el último.
+    var fuera = valorEn(nota, ETIQUETAS.fuera).replace(/\s*\(.*$/, '');
+    ARMAR.fuera = fuera ? fuera.split(',').map(function(d){ return d.trim(); })
+                               .filter(function(d){ return DIAS_SEMANA.indexOf(d) >= 0; })
+                        : [];
+
+    var ev = document.getElementById('armarEvitar');
+    if(ev) ev.value = valorEn(nota, ETIQUETAS.evitar);
+
+    pintarHojaArmar();
+  }
+
+  function pintarHojaArmar(){
+    ['Prote', 'Cocina'].forEach(function(cual){
+      var caja = document.getElementById('armar' + cual);
+      if(!caja) return;
+      var attr = cual === 'Prote' ? 'prote' : 'cocina';
+      var ahora = cual === 'Prote' ? ARMAR.prote : ARMAR.cocina;
+      [].slice.call(caja.querySelectorAll('[data-' + attr + ']')).forEach(function(b){
+        var suyo = b.getAttribute('data-' + attr);
+        // El de proteína es un número y el atributo es texto: sin esto,
+        // «0» nunca se marcaría y «No» parecería sin elegir.
+        var puesto = cual === 'Prote' ? (ahora !== null && +suyo === ahora)
+                                      : suyo === ahora;
+        b.classList.toggle('active', puesto);
+      });
+    });
+
+    var caja = document.getElementById('armarFuera');
+    if(caja){
+      caja.innerHTML = DIAS_SEMANA.map(function(d){
+        return '<button class="day-tab' +
+          (ARMAR.fuera.indexOf(d) >= 0 ? ' active' : '') +
+          '" data-fuera="' + escapar(d) + '">' + escapar(d.slice(0, 3)) + '</button>';
+      }).join('');
+    }
+  }
+
+  // De la hoja a la Nota. Las cuatro líneas primero y lo escrito a mano
+  // debajo, separado por un renglón en blanco.
+  function volcarHojaArmar(){
+    var campo = document.getElementById('peNota');
+    if(!campo) return '';
+    var suelto = notaSuelta(campo.value);
+    var evitar = ((document.getElementById('armarEvitar') || {}).value || '').trim();
+
+    var lineas = [];
+    if(ARMAR.prote !== null)
+      lineas.push(ETIQUETAS.prote + ' ' + (ARMAR.prote === 0 ? 'no' :
+        ARMAR.prote === 1 ? '1 medida al día (30 g)' : '2 medidas al día (60 g)'));
+    if(ARMAR.cocina)
+      lineas.push(ETIQUETAS.cocina + ' ' + (ARMAR.cocina === 'poco' ?
+        'poco tiempo, rápido y sin guisar' : ARMAR.cocina === 'mucho' ?
+        'hay tiempo y gusta cocinar' : 'normal'));
+    if(ARMAR.fuera.length)
+      lineas.push(ETIQUETAS.fuera + ' ' + ARMAR.fuera.join(', ') +
+                  ' (algo pedible esos días)');
+    if(evitar) lineas.push(ETIQUETAS.evitar + ' ' + evitar);
+
+    campo.value = lineas.join('\n') + (lineas.length && suelto ? '\n\n' : '') + suelto;
+    return campo.value;
+  }
+
+  function abrirHojaArmar(semana){
+    if(!planEditando || !sesion) return;
+    ARMAR.semana = !!semana;
+    var sub = document.getElementById('armarSub');
+    if(sub){
+      var n = (sesion && planEditando.userId === sesion.user.id)
+                ? diasQueQuedan().length : 7;
+      sub.textContent = semana
+        ? (n >= 7 ? 'La semana entera' : 'Los ' + n + ' días que quedan')
+        : 'El día que estás viendo';
+    }
+    llenarHojaArmar();
+    goto('armar', true);
+  }
+
   function generarPlan(semana){
     if(!planEditando || !sesion) return;
 
@@ -14453,8 +14593,38 @@
       });
   }
 
-  document.getElementById('peGenerar').addEventListener('click', function(){ generarPlan(false); });
-  document.getElementById('peGenerarSemana').addEventListener('click', function(){ generarPlan(true); });
+  // Los dos botones de armar abren la HOJA, no la IA. Se arma desde ahí,
+  // con el botón de abajo, que es el que cuesta dinero.
+  document.getElementById('peGenerar').addEventListener('click', function(){ abrirHojaArmar(false); });
+  document.getElementById('peGenerarSemana').addEventListener('click', function(){ abrirHojaArmar(true); });
+
+  // ---- La hoja ----
+  (function(){
+    var hoja = document.querySelector('[data-view="armar"]');
+    if(!hoja) return;
+
+    hoja.addEventListener('click', function(e){
+      var b = e.target.closest && e.target.closest('[data-prote],[data-cocina],[data-fuera]');
+      if(!b) return;
+      if(b.hasAttribute('data-prote'))  ARMAR.prote  = +b.getAttribute('data-prote');
+      if(b.hasAttribute('data-cocina')) ARMAR.cocina = b.getAttribute('data-cocina');
+      if(b.hasAttribute('data-fuera')){
+        // Se quita tocándolo otra vez: marcar el sábado por error y no
+        // poder desmarcarlo obliga a salir y volver a entrar.
+        var d = b.getAttribute('data-fuera'), i = ARMAR.fuera.indexOf(d);
+        if(i >= 0) ARMAR.fuera.splice(i, 1); else ARMAR.fuera.push(d);
+      }
+      pintarHojaArmar();
+    });
+
+    document.getElementById('armarIr').addEventListener('click', function(){
+      // La Nota se escribe ANTES de volver: `generarPlan` la lee del
+      // campo, y si se volcara después iría a la IA la de antes.
+      volcarHojaArmar();
+      back();
+      generarPlan(ARMAR.semana);
+    });
+  })();
 
   document.getElementById('peQuitar').addEventListener('click', function(){
     if(!planEditando) return;
