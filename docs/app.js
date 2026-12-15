@@ -14527,20 +14527,33 @@
         //  veces.
         //  Y ya no son siempre los siete: `aArmar` dice cuáles.
         //
-        //  DE DOS EN DOS, Y ERAN CUATRO. Lo de arriba se escribió cuando
-        //  cada viaje tardaba menos de un minuto. Desde que el plan se
-        //  escribe con el catálogo de la app delante, UN SOLO DÍA tarda
-        //  67 segundos —medido el 15 de diciembre— y cuatro no caben en
-        //  los 150 que da Supabase.
+        //  UN DÍA POR VIAJE. ERAN CUATRO, LUEGO DOS, Y NINGUNA CABÍA.
         //
-        //  Ya se murió una vez así: arrancó a las 09:51:03 y la mataron
-        //  a las 09:53:33, y al teléfono le llegó «Failed to fetch».
+        //  Lo de «cuatro, que cada viaje tarda menos de un minuto» se
+        //  escribió antes de que el plan se escribiera con el catálogo
+        //  de la app delante. Desde entonces el 15 de diciembre dio tres
+        //  medidas, y las tres cuentan la misma historia:
         //
-        //  Dos viajes de más cuestan unos pesos. Un armado que se muere
-        //  a los dos minutos y medio cuesta los pesos IGUAL y no deja
-        //  nada escrito.
+        //    · siete días de una sentada  -> muerto a los 150 s
+        //    · dos días por viaje         -> muerto a los 120 s
+        //    · UN día suelto              -> 67 s, y salió bien
+        //
+        //  Los 120 no los puse yo: la app no aborta por su cuenta, no hay
+        //  AbortController en ningún sitio. Es la conexión que se cierra.
+        //
+        //  Y el número salió del propio fallo, no de juntar relojes en el
+        //  panel: «Failed to fetch [viaje 1 de 3, 120 s, 2 días]». Esa
+        //  línea es la que convirtió tres tardes de sospechas en un dato.
+        //
+        //  Siete viajes cuestan unos pesos más que cuatro. Un armado que
+        //  se muere a los dos minutos cuesta los pesos IGUAL, no deja
+        //  nada escrito, y hay que volver a pagarlo entero.
+        //
+        //  Y partido en días, lo que sí sale SE QUEDA: si el quinto se
+        //  cae, los cuatro primeros están escritos y solo se vuelve a
+        //  pedir el resto.
         var trozos = [];
-        for(var ti = 0; ti < aArmar.length; ti += 2) trozos.push(aArmar.slice(ti, ti + 2));
+        for(var ti = 0; ti < aArmar.length; ti += 1) trozos.push(aArmar.slice(ti, ti + 1));
         var hechas = [], paso = 0;
         var huecos = compensa ? huecosDeLaSemana() : [];
 
