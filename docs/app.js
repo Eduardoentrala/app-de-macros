@@ -18513,9 +18513,27 @@
   function guardarSemanaSinCierre(){
     if(!sesion || !sesion.user || !cierreApagado()) return;
     var semana = isoDe(anclaSemana);
+
+    // SE BUSCA EN TODA LA SEMANA NATURAL, NO POR EL DÍA EXACTO, por lo
+    // mismo que está escrito en `revisarChequeoPendiente` ahí abajo: EL DÍA
+    // DE INICIO SE MOVIÓ.
+    //
+    //  Quien tenía la semana empezando en martes pasó a tenerla en lunes. Su
+    //  fila de esta semana está guardada con el martes, y preguntando por el
+    //  lunes exacto NO APARECE: se le escribía una SEGUNDA fila para los
+    //  mismos siete días, y «Mis Semanas» le enseñaba la semana dos veces,
+    //  con números distintos cada una porque la cortan por sitios distintos.
+    //
+    //  El `on_conflict=user_id,semana` no lo evita: son dos fechas
+    //  distintas, así que para la base son dos semanas distintas.
+    //
+    //  Las dos funciones hacen LA MISMA PREGUNTA —«¿ya hay algo de esta
+    //  semana?»—; una se arregló y la otra se quedó atrás.
+    var finSemana = new Date(anclaSemana); finSemana.setDate(finSemana.getDate() + 7);
     return sbFetch('/rest/v1/chequeos_semanales?select=semana' +
             '&user_id=eq.' + sesion.user.id +
-            '&semana=eq.' + semana + '&limit=1')
+            '&semana=gte.' + semana +
+            '&semana=lt.' + isoDe(finSemana) + '&limit=1')
       .then(function(filas){
         if(filas && filas.length) return;      // ya hay algo de esa semana
         return datosDeEntreno().then(function(ent){
