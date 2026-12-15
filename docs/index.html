@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'efa032c190';
+    var SELLO = '4852128fa7';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1188,6 +1188,24 @@
         <div class="toast" id="toastAdmin">Listo</div>
       </div>
 
+      <!-- TU PLAN, COMO PANTALLA PROPIA.
+           Se llega tocando tu renglón en «Planes que escribes», igual que
+           a los de los demás. Antes estaba pegado arriba de esa lista y tu
+           plan no se parecía a ninguno de los otros. -->
+      <div class="app-view" data-view="miplan">
+        <div class="back-header stacked">
+          <div class="back-header-inner">
+            <button class="back-btn" data-back>&lsaquo; Regresar</button>
+            <span class="back-title">Tu plan</span>
+            <span class="sub-title" id="miPlanSub">Qué comer hoy</span>
+          </div>
+        </div>
+        <div class="scroll">
+          <div id="planMio"></div>
+          <div style="height:24px;"></div>
+        </div>
+      </div>
+
       <!-- PLAN DE COMIDA -->
       <div class="app-view" data-view="plan">
         <div class="scroll">
@@ -1200,7 +1218,10 @@
             </div>
           </div>
 
-          <div id="planMio"></div>
+          <!-- `planMio` ya no vive aquí: se mudó a su propia pantalla, abajo.
+               A quien NO escribe planes se le trae de vuelta a este hueco al
+               arrancar —si no, su pestaña de Plan se queda en blanco—. -->
+          <div id="planMioHueco"></div>
 
           <div id="planCoach" hidden>
             <div class="section-label">Planes que escribes <small id="planCuenta"></small></div>
@@ -2811,7 +2832,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'efa032c190';
+    var SELLO = '4852128fa7';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

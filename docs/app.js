@@ -12335,6 +12335,10 @@
   }
   var MI_PLAN = null;        // el plan propio, si alguien me lo escribió
   var PLAN_CLIENTES = [];    // a quiénes les escribo yo
+  // Y LA LISTA QUE SE PINTA, que no es la misma: lleva delante el plan de
+  // uno mismo. Los manejadores leen de aquí y no de `PLAN_CLIENTES`, que si
+  // no el primer renglón abriría la ficha de otra persona.
+  var PLAN_FILAS = [];
   var planEditando = null;   // { userId, nombre, plan }
 
   // EL MÁS NUEVO, Y NO «UNO CUALQUIERA». La tabla dice «un solo plan vigente
@@ -12510,7 +12514,12 @@
       return;
     }
 
-    document.getElementById('planSub').textContent = MI_PLAN.nombre || 'Qué comer hoy';
+    var sub = MI_PLAN.nombre || 'Qué comer hoy';
+    document.getElementById('planSub').textContent = sub;
+    // Y el de su propia pantalla, que es donde de verdad se lee cuando
+    // escribes planes: la pestaña solo enseña la lista.
+    var sub2 = document.getElementById('miPlanSub');
+    if(sub2) sub2.textContent = sub;
 
     var comidas = MI_PLAN.comidas || [];
     var semanal = comidas.some(function(c){ return !!c.dia; });
@@ -12875,21 +12884,70 @@
     return n + ' cosas de IA apagadas';
   }
 
+  // DÓNDE VIVE «TU PLAN», QUE DEPENDE DE SI ESCRIBES PLANES O NO.
+  //
+  //  Quien escribe planes lo abre desde su renglón de la lista, como el de
+  //  cualquier otro. Quien NO escribe planes —sus papás, Ingrid— no tiene
+  //  lista: su pestaña de Plan se quedaría EN BLANCO, que es la peor forma
+  //  de romper algo porque no parece roto.
+  //
+  //  Así que a ellos el bloque se les trae de vuelta a la pestaña. Es el
+  //  MISMO nodo movido de sitio, no una segunda copia: `pintarMiPlan`
+  //  escribe en `#planMio` y le da igual dónde esté colgado.
+  function colocarMiPlan(puedeEscribir){
+    var bloque = document.getElementById('planMio');
+    var hueco = document.getElementById('planMioHueco');
+    if(!bloque || !hueco) return;
+    var dentroDeLaPestana = hueco.contains(bloque);
+    if(!puedeEscribir && !dentroDeLaPestana) hueco.appendChild(bloque);
+    else if(puedeEscribir && dentroDeLaPestana){
+      var suya = document.querySelector('[data-view="miplan"] .scroll');
+      if(suya) suya.insertBefore(bloque, suya.firstChild);
+    }
+  }
+
   function pintarPlanClientes(){
     var caja = document.getElementById('planCoach');
     var puedeEscribir = ROL === 'coach' || ROL === 'super_admin' || ROL === 'org_admin';
     caja.hidden = !puedeEscribir;
+    colocarMiPlan(puedeEscribir);
     if(!puedeEscribir) return;
 
-    document.getElementById('planCuenta').textContent = PLAN_CLIENTES.length || '';
-    document.getElementById('planClientes').innerHTML = PLAN_CLIENTES.length
-      ? PLAN_CLIENTES.map(function(c, i){
-          return '<div class="plan-cliente" data-plan-cli="' + i + '">' +
+    // EL PLAN DE UNO MISMO, EN LA MISMA LISTA Y CON LA MISMA PINTA.
+    //
+    //  Estaba partido en dos: el propio arriba, en «Tu plan», y los de los
+    //  demás abajo. Para escribir el suyo había que ir por otro lado, y
+    //  tener dos caminos para lo mismo es tener uno que se olvida.
+    //
+    //  Arriba se sigue LEYENDO —ahí están los platos de hoy y el botón de
+    //  «Me comí esto»—; aquí se ESCRIBE, que es lo que hace esta lista.
+    //
+    //  Va primero y con su etiqueta. Sin la etiqueta, en una lista de
+    //  nombres parecidos —en esta casa hay dos Eduardos— abrir el propio
+    //  creyendo que es el del papá es un plan reescrito a la persona
+    //  equivocada.
+    var yo = null;
+    if(sesion && sesion.user){
+      var miNombre = ((document.getElementById('profNombre') || {}).textContent || '').trim();
+      yo = { id: sesion.user.id,
+             nombre: miNombre || 'Mi plan',
+             correo: sesion.user.email || '',
+             tienePlan: tengoPlan(),
+             mio: true };
+    }
+    PLAN_FILAS = (yo ? [yo] : []).concat(PLAN_CLIENTES);
+
+    document.getElementById('planCuenta').textContent = PLAN_FILAS.length || '';
+    document.getElementById('planClientes').innerHTML = PLAN_FILAS.length
+      ? PLAN_FILAS.map(function(c, i){
+          return '<div class="plan-cliente' + (c.mio ? ' plan-cliente-mio' : '') +
+            '" data-plan-cli="' + i + '">' +
             '<div class="cliente-ava">' + iniciales(c.nombre) + '</div>' +
             // El correo debajo del nombre: dos personas pueden llamarse
             // igual y el correo es lo que de verdad las distingue. Un
             // entrenador no lo ve porque su vista de clientes no lo trae.
-            '<div class="info"><b>' + escapar(c.nombre) + '</b>' +
+            '<div class="info"><b>' + escapar(c.nombre) +
+            (c.mio ? '<span class="cli-mio">mío</span>' : '') + '</b>' +
             (c.correo ? '<span class="cli-correo">' + escapar(c.correo) + '</span>' : '') +
             '<span>' + (c.tienePlan ? 'con plan' : 'sin plan todavía') +
             // Lo que está apagado SOLO se dice cuando hay algo apagado. Poner
@@ -12899,8 +12957,9 @@
             // La pastilla al lado del nombre. Siempre igual y sin color: es
             // el mando, no el aviso. Lo que cambia según el estado es la
             // línea de arriba.
-            '<button class="pill-ia" data-plan-ia="' + i + '" ' +
-              'aria-label="Qué hace la IA con ' + escapar(c.nombre) + '">IA</button>' +
+            (c.mio ? '' :
+              '<button class="pill-ia" data-plan-ia="' + i + '" ' +
+              'aria-label="Qué hace la IA con ' + escapar(c.nombre) + '">IA</button>') +
             '<span style="color:var(--ink-faint)">›</span></div>';
         }).join('')
       : '<p class="calc-note" style="padding:4px 20px 0;">Aquí solo sale quien lleva plan. ' +
@@ -13108,10 +13167,13 @@
 
     function quien(e){
       var f = e.target.closest('[data-plan-cli]');
-      return f ? PLAN_CLIENTES[Number(f.dataset.planCli)] : null;
+      return f ? PLAN_FILAS[Number(f.dataset.planCli)] : null;
     }
     function empezar(e){
       var c = quien(e); if(!c) return;
+      // Del propio no te puedes dar de baja: no estás inscrito a ti mismo,
+      // y el menú ofrecería algo que la base rechazaría.
+      if(c.mio) return;
       salioLarga = false;
       reloj = setTimeout(function(){ salioLarga = true; darDeBajaDePlan(c); }, 600);
     }
@@ -13130,7 +13192,7 @@
       // además la ficha por debajo y las dos pantallas se pisarían.
       var pIa = e.target.closest && e.target.closest('[data-plan-ia]');
       if(pIa){
-        var ci = PLAN_CLIENTES[+pIa.getAttribute('data-plan-ia')];
+        var ci = PLAN_FILAS[+pIa.getAttribute('data-plan-ia')];
         if(ci) abrirLlavesIa(ci);
         return;
       }
@@ -13139,6 +13201,10 @@
       // A la FICHA, no al editor. El plan se escribe una vez y se consulta
       // veinte: lo que se quiere al tocar un nombre es saber cómo va esa
       // persona. Escribirlo está en el botón de abajo de la ficha.
+      // EL PROPIO ABRE TU PLAN, NO TU FICHA. La ficha es «cómo va esa
+      // persona», que de uno mismo ya lo dicen el Diario y Peso. Lo que se
+      // busca al tocar el renglón propio es qué toca comer hoy.
+      if(c && c.mio) return goto('miplan', true);
       if(c) abrirFichaCliente(c);
     });
   })();
