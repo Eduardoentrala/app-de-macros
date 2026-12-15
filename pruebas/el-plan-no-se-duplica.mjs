@@ -276,6 +276,12 @@ console.log('\nY un día sin comidas no la deja mirando una pantalla en blanco')
       'MI_PLAN', 'document', 'tengoPlan', 'tiraDeMetas', 'leerMetas', 'MOMENTOS',
       'iconoMomento', 'escapar', 'DIAS_SEMANA', 'diaDeHoy', 'botonDeApuntar',
       sinC(fn('function ordenMomento(k){')) +
+      // `avisoDeHoyContraElPlan` va de verdad y no como doble: es parte de
+      // lo que pinta esta pantalla. Con `leerMetas` devolviendo null se
+      // calla sola —que es el caso de quien no tiene metas en el perfil—,
+      // así que no estorba a lo que esta prueba mira. Lo suyo se prueba en
+      // `el-plan-dice-si-sigue-cuadrando`.
+      sinC(fn('function avisoDeHoyContraElPlan(')) + ';' +
       sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false); return MI_PLAN;'
     )(
       MI_PLAN, { getElementById: (id) => campos[id] || null },
@@ -342,7 +348,8 @@ console.log('\nY a ella se le enseñan en orden aunque estén guardadas al revé
     'MI_PLAN', 'document', 'tengoPlan', 'tiraDeMetas', 'leerMetas', 'MOMENTOS',
     'iconoMomento', 'escapar', 'DIAS_SEMANA', 'diaDeHoy', 'botonDeApuntar',
     sinC(fn('function ordenMomento(k){')) +
-    sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false);'
+    sinC(fn('function avisoDeHoyContraElPlan(')) + ';' +
+      sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false);'
   )(
     MI_PLAN, { getElementById: (id) => campos[id] || null },
     () => true, () => '', () => ({}), MOMENTOS, () => '', (s) => String(s),

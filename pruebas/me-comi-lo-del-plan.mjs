@@ -287,6 +287,12 @@ console.log('\nY solo el día de hoy lleva botón');
       'MI_PLAN', 'document', 'tengoPlan', 'tiraDeMetas', 'leerMetas', 'MOMENTOS',
       'iconoMomento', 'escapar', 'DIAS_SEMANA', 'diaDeHoy', 'botonDeApuntar',
       sinC(fn('function ordenMomento(k){')) +
+      // `avisoDeHoyContraElPlan` va de verdad y no como doble: es parte de
+      // lo que pinta esta pantalla. Con `leerMetas` devolviendo null se
+      // calla sola —que es el caso de quien no tiene metas en el perfil—,
+      // así que no estorba a lo que esta prueba mira. Lo suyo se prueba en
+      // `el-plan-dice-si-sigue-cuadrando`.
+      sinC(fn('function avisoDeHoyContraElPlan(')) + ';' +
       sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false);'
     )(
       { nombre: 'Plan', nota: null, comidas: comidas, diaVisto: diaVisto },
