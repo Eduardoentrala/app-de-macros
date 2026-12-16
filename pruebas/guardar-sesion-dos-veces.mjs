@@ -133,6 +133,10 @@ function montar({ filasQueYaHay = [], fallaLaConsulta = false,
     // guardar, y aquí no hay nada que devolver.
     diaDeLaSesion: () => ctx.HOY,
     volverAHoyLaSesion: () => {},
+    // La marca de dia hecho: guardar pone verde su pestana. Aqui no hay
+    // pestanas, y lo que esta prueba mira es cuantas filas salen.
+    marcarDiaEntrenado: () => {},
+    pintarDiasHechos: () => {},
     // Lo que pide el selector de día, que vive en el mismo trozo que se
     // corta y se evalúa al registrarse los manejadores. No es parte de lo
     // que esta prueba mira; es el precio de cortar por bloques y no por

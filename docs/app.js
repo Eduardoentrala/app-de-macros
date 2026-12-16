@@ -1916,16 +1916,21 @@
   // progresión. Son historial: se leen, no se editan.
   function sbCargarSesiones(){
     if(!sesion || !sesion.user) return Promise.resolve();
-    return sbFetch('/rest/v1/workout_sessions?select=session_date,exercises,total_volume' +
+    return sbFetch('/rest/v1/workout_sessions?select=session_date,exercises,total_volume,routine_day_id' +
                    '&user_id=eq.' + sesion.user.id +
                    '&order=session_date.asc')
       .then(function(ss){
         Object.keys(SESIONES).forEach(function(k){ delete SESIONES[k]; });
+        // Se rehace entero y no se parchea: quitar una sesión guardada
+        // vuelve a pasar por aquí, y una marca que solo se añade no se
+        // iría nunca.
+        Object.keys(DIA_ENTRENADO).forEach(function(k){ delete DIA_ENTRENADO[k]; });
         Object.keys(HISTORIAL).forEach(function(k){ delete HISTORIAL[k]; });
         Object.keys(SERIES_DE).forEach(function(k){ delete SERIES_DE[k]; });
 
         (ss || []).forEach(function(s){
           SESIONES[s.session_date] = true;
+          marcarDiaEntrenado(s.routine_day_id, s.session_date);
           (s.exercises || []).forEach(function(e){
             if(!e || !e.nombre) return;
 
@@ -1960,6 +1965,9 @@
         // Las dos cargas van en paralelo y no se sabe cuál termina antes,
         // así que las dos llaman a esto. Es idempotente a propósito.
         ponerReferencias();
+        // Lo mismo para las marcas de día hecho: esta carga trae las
+        // fechas y la otra las pestañas donde ponerlas.
+        pintarDiasHechos();
       });
   }
 
@@ -2006,6 +2014,7 @@
       var primera = dayTabs.querySelector('.day-tab:not(.add)');
       if(primera) loadDay(primera);
       refrescarFlechas();
+      pintarDiasHechos();
     })
     // Las notas al final y no dentro del Promise.all de arriba: marcan las
     // tarjetas, y ahí todavía no existen. Van encadenadas para que la marca
@@ -2981,6 +2990,46 @@
   // entrenamientos de ejemplo a quien acaba de registrarse le falsea la
   // racha y el resumen de la semana en Progreso.
   var SESIONES = {};
+
+  // ---- QUÉ DÍAS DE LA RUTINA YA SE HICIERON ESTA SEMANA ----
+  //
+  //  `SESIONES` va por FECHA y no sirve para esto: dice que el martes
+  //  hubo entreno, no CUÁL de los días de la rutina fue. Quien tiene
+  //  «Empuje / Tirón / Pierna» quiere ver cuál le falta, y eso vive en
+  //  `workout_sessions.routine_day_id`, que ya se guardaba y no leía
+  //  nadie.
+  //
+  //  SE GUARDA LA FECHA, NO UN «SÍ». Marcar un booleano al cargar
+  //  congelaría el corte: `anclaSemana` se vuelve a calcular cuando
+  //  llega el perfil -quien empieza la semana en domingo no la tiene
+  //  en lunes- y la marca ya estaría puesta con el ancla equivocada.
+  //  Con la fecha dentro, cada repintado compara contra el ancla de
+  //  ese momento, y el lunes se vacía solo sin que nadie lo borre.
+  //
+  //  Y la ÚLTIMA fecha de cada día: entrenar «Pierna» dos semanas
+  //  seguidas tiene que dejar la de esta, no la de la pasada.
+  var DIA_ENTRENADO = {};
+
+  function marcarDiaEntrenado(diaId, fecha){
+    if(!diaId || !fecha) return;
+    if(!DIA_ENTRENADO[diaId] || String(fecha) > DIA_ENTRENADO[diaId]){
+      DIA_ENTRENADO[diaId] = String(fecha);
+    }
+  }
+
+  //  Un día nuevo todavía no tiene `dataset.id` -se lo pone el guardado-,
+  //  y sin id no hay sesión suya que encontrar: se queda sin marca, que es
+  //  la verdad.
+  function pintarDiasHechos(){
+    if(typeof dayTabs === 'undefined' || !dayTabs) return;
+    var corte = isoDe(anclaSemana);
+    Array.prototype.forEach.call(
+      dayTabs.querySelectorAll('.day-tab:not(.add)'), function(t){
+        var f = t.dataset.id ? DIA_ENTRENADO[t.dataset.id] : null;
+        if(f && f >= corte) t.classList.add('hecho');
+        else t.classList.remove('hecho');
+      });
+  }
 
   function fmtFecha(d){ return d.getDate() + ' ' + MESES[d.getMonth()]; }
 
@@ -7099,6 +7148,8 @@
       guardandoSesion = false;
       pararCrono();
       volverAHoyLaSesion();
+      marcarDiaEntrenado(diaId, fecha);
+      pintarDiasHechos();
       toast('toastRutina', (opciones && opciones.sola
         ? 'Llevabas dos horas: guardé tu sesión sola · '
         : 'Sesión guardada · ') + mil(total) + ' kg de volumen');
@@ -7135,6 +7186,11 @@
         });
         pararCrono();
         volverAHoyLaSesion();
+        // La marca también sin señal, por lo mismo que no se deshace nada:
+        // la sesión cuenta desde ya. Si al subir resultara que no, la
+        // siguiente carga la quita, porque se rehace desde la base.
+        marcarDiaEntrenado(diaId, fecha);
+        pintarDiasHechos();
         toast('toastRutina', 'Sesión guardada · se sube cuando haya señal');
         return;
       }
@@ -16795,6 +16851,9 @@
           if(p.week_start_dow != null && dow >= 0 && dow <= 6){
             inicioSemana = dow;
             anclaSemana  = ultimoDia(inicioSemana);
+            // El corte acaba de moverse: las marcas de día hecho se
+            // calcularon contra el lunes por defecto y pueden sobrar.
+            if(typeof pintarDiasHechos === 'function') pintarDiasHechos();
           }
 
           // El permiso para analizar las fotos. Se copia TAL CUAL, sin

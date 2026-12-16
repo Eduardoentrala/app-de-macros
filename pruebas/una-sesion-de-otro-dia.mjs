@@ -140,7 +140,9 @@ console.log('\nEl cronómetro de hoy no se le cuelga a la sesión de ayer');
       'exList', 'SESIONES', 'HISTORIAL', 'SERIES_DE', 'iso', 'HOY', 'volumenDeSerie',
       'saveCurrentDay', 'pintarEjercicio', 'recalcAll', 'toast', 'sesion',
       'activeTab', 'programarGuardado', 'sbFetch', 'pararCrono',
-      'volverAHoyLaSesion', 'mil', 'sesionInicio', 'DIA_SESION', `
+      'volverAHoyLaSesion', 'mil', 'sesionInicio', 'DIA_SESION',
+      // La marca de dia hecho, que vive fuera de `guardarSesionAhora`.
+      'marcarDiaEntrenado', 'pintarDiasHechos', `
       var guardandoSesion = false;
       function diaDeLaSesion(){ return DIA_SESION || HOY; }
       ${sinC(f)}
@@ -151,7 +153,7 @@ console.log('\nEl cronómetro de hoy no se le cuelga a la sesión de ayer');
        (ruta, op) => { enviado.push({ ruta, op }); return Promise.resolve([]); },
        () => {}, () => {}, (n) => String(n),
        cronoVivo ? Date.now() - 45 * 60000 : null,
-       dia ? { iso: dia } : null);
+       dia ? { iso: dia } : null, () => {}, () => {});
     api();
     await new Promise((r) => setTimeout(r, 0));
     return enviado;
