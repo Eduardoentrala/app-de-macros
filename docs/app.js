@@ -751,6 +751,83 @@
     return 5;
   }
 
+  // ---- EL TECHO DE REPETICIONES, Y POR QUE HAY UNO ----
+  //
+  //  SIN TECHO, LA APP NO MANDABA PONER DISCO NUNCA. El rango de reserva
+  //  era `{suelo: lo que hizo, techo: lo que hizo + 4}`, y el disco solo
+  //  sale cuando `reps >= techo`. Cuatro por encima de donde estas no se
+  //  alcanza jamas: cada repeticion que subes se lleva el techo con ella.
+  //  O sea que quien no tuviera rango APRENDIDO -que se aprende solo de
+  //  una subida de peso con caida de reps, y hay ejercicios que nunca la
+  //  han tenido- se quedaba en "+1 repeticion" para siempre. Se vio en los
+  //  puentes de quien hizo la app: 50 kg desde el 19 de noviembre, 10, 10,
+  //  10, 11, 12... y camino de 13, 14, 15 sin que nadie le dijera nunca
+  //  que pusiera un disco.
+  //
+  //  DOCE, Y DE DONDE SALE ESE NUMERO. Schoenfeld, Grgic, Van Every y
+  //  Plotkin (Sports 2021, 9(2):32) rehicieron el "continuo de
+  //  repeticiones" y lo que encuentran es que para MUSCULO da casi igual:
+  //  "the vast majority indicating similar hypertrophy across a wide
+  //  spectrum of loading ranges". Asi que doce no esta aqui porque trece
+  //  no sirva. Esta por tres cosas que el mismo trabajo si deja dichas:
+  //
+  //   · Hay un suelo de carga: "there does appear to be a minimum
+  //     threshold for loading below which hypertrophic gains are
+  //     compromised", y lo situan "somewhere in the range of 30% 1RM".
+  //     Al 20% las ganancias fueron "approximately half".
+  //   · Las cargas ligeras se llevan peor: "training with low-loads tends
+  //     to produce more discomfort, displeasure, and a higher rating of
+  //     perceived exertion", y de ahi que "training with moderate loads is
+  //     likely to be more enjoyable, which might also impact long-term
+  //     adherence". Lo que no se hace no hace musculo.
+  //   · Y la FUERZA si depende de la carga: "heavy load training is
+  //     clearly requisite for maximizing 1RM" (ES 0,58 a favor de >60%
+  //     1RM). Subir de peso es lo unico que la mueve.
+  //
+  //  Doce repeticiones caen sobre el 70% de 1RM: muy por encima del suelo
+  //  del 30%, en la zona que se lleva bien, y poniendo disco de verdad.
+  //
+  //  NO SE APLICA SIN LASTRE. En una liga o una dominada no hay disco
+  //  siguiente, asi que el techo no significa nada y la unica progresion
+  //  es otra repeticion. Eso lo decide `paso === 0`, mas abajo.
+  var TOPE_REPS = 12;
+
+  // CUANTAS REPETICIONES CUESTA EL DISCO, para saber donde cae al subir.
+  //
+  //  Antes caia en "las mismas reps con mas peso", que es pedir que falle:
+  //  el disco siempre cuesta algo. Un kilo en un lateral de 8 es un 12%
+  //  y se lleva media serie; 2,5 en una sentadilla de 80 no se nota.
+  //
+  //  La cuenta es aproximada A PROPOSITO -una repeticion ronda el 3% de
+  //  1RM en las tablas de Epley y Brzycki- y aproximada se queda, porque
+  //  el propio trabajo de arriba avisa de que esto "varies widely between
+  //  individuals" y cambia con el ejercicio. Por eso, cuando SI hay rango
+  //  aprendido de su historial, manda el suyo y esta cuenta no se usa.
+  function repsQueCuestaElDisco(peso, paso){
+    if(!(peso > 0) || !(paso > 0)) return 0;
+    return Math.max(1, Math.min(6, Math.round((paso / peso) / 0.03)));
+  }
+
+  // EL RANGO CON EL QUE SE TRABAJA. El de su historial si lo hay, y si no
+  // el de siempre -donde esta y cuatro mas arriba-, pero ninguno de los
+  // dos pasa del techo.
+  function rangoDeTrabajo(dias, ult, paso){
+    var ap = rangoAprendido(dias);
+    var techo = Math.min(ap ? ap.techo : ult.reps + 4, TOPE_REPS);
+    var cae = Math.max(1, repsQueCuestaElDisco(ult.peso, paso));
+
+    // TRES CASOS, y escritos los tres aparte a proposito: juntarlos en una
+    // linea con un guardia detras deja el caso de en medio tapado -la
+    // mutacion que lo rompia seguia pasando las pruebas porque el guardia
+    // la arreglaba sola-.
+    var suelo;
+    if(!ap)                   suelo = techo - cae;   // sin historial, la cuenta
+    else if(ap.suelo < techo) suelo = ap.suelo;      // el suyo, que vale mas
+    else                      suelo = techo - cae;   // el suyo ya no cabe debajo
+
+    return { suelo: Math.max(1, suelo), techo: techo };
+  }
+
   // El rango que ensena su propio historial. Se mira hacia atras hasta la
   // ultima vez que subio de peso en ese ejercicio.
   function rangoAprendido(dias){
@@ -933,14 +1010,12 @@
     var ult = comoTrabajo(dias[dias.length - 1].series);
     if(!ult || !(ult.reps > 0)) return null;
 
-    // SIN RANGO APRENDIDO, la forma de siempre: donde esta y cuatro mas
-    // arriba. Hubo aqui un guardia que rehacia el rango cuando lo pasaba
-    // por arriba -"un rango que ya no lo contiene"- y estaba al reves:
-    // hacer 14 donde tu techo son 12 es justo la senal de que toca peso, y
+    // Hubo aqui un guardia que rehacia el rango cuando lo pasaba por
+    // arriba -"un rango que ya no lo contiene"- y estaba al reves: hacer
+    // 14 donde tu techo son 12 es justo la senal de que toca peso, y
     // aquello le respondia "haz 15". Lo cazo una mutacion que no moria.
-    var r = rangoAprendido(dias) || { suelo: ult.reps, techo: ult.reps + 4 };
-
     var paso = cuantoSube(ult.peso);
+    var r = rangoDeTrabajo(dias, ult, paso);
 
     // ARRANCAR DEMASIADO PESADO VA PRIMERO, porque nombra la causa. Quien
     // se desploma cada semana no esta "atorado": esta empezando mas arriba

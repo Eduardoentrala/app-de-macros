@@ -71,6 +71,9 @@ const SEMANAS = [];            // se le mete una fila cuando toca probarlo
 let GASTO = 2500, META = 2600; // sin deficit por defecto
 const ctx = new Function('SERIES_DE', 'SEMANAS', 'HOY', 'gastoEstimado',
                          'calDe', 'leerMetas', `
+  var TOPE_REPS = ${(APP.match(/var TOPE_REPS = (\d+);/) || [])[1]};
+  ${fn('function repsQueCuestaElDisco(')}
+  ${fn('function rangoDeTrabajo(')}
   ${fn('function seriesQueCuentan(')}
   ${fn('function comoTrabajo(')}
   ${fn('function cuantoSube(')}

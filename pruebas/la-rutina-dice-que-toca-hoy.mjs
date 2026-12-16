@@ -32,7 +32,15 @@ function fn(cab) {
   throw new Error('sin cerrar ' + cab);
 }
 
+// El techo se saca del fichero y no se escribe aqui: si alguien lo
+// cambia a 20, estas pruebas tienen que enterarse.
+const TOPE = (APP.match(/var TOPE_REPS = (\d+);/) || [])[1];
+if (!TOPE) throw new Error('no encuentro TOPE_REPS en app.js');
+
 const M = new Function(`
+  var TOPE_REPS = ${TOPE};
+  ${fn('function repsQueCuestaElDisco(')}
+  ${fn('function rangoDeTrabajo(')}
   ${fn('function seriesQueCuentan(')}
   ${fn('function comoTrabajo(')}
   ${fn('function cuantoSube(')}
@@ -47,7 +55,8 @@ const M = new Function(`
   ${fn('function arrancaPesado(')}
   ${fn('function queTocaHoy(')}
   return { queTocaHoy, comoTrabajo, cuantoSube, rangoAprendido, semanasSinSubir,
-           diasMalos, sinDiasMalos, caidaDe, arrancaPesado };`)();
+           diasMalos, sinDiasMalos, caidaDe, arrancaPesado,
+           rangoDeTrabajo, repsQueCuestaElDisco, TOPE_REPS };`)();
 
 // Un dia de entreno: n series iguales, todas marcadas.
 const dia = (fecha, n, reps, peso, hecho = true) => ({
@@ -104,6 +113,103 @@ console.log('\nCuantas series son: las escritas, no las palomeadas');
                     {reps:0,peso:60,hecho:false}]).cuantas === 1,
      'una fila vacia no es una serie',
      'el «+ set» deja una fila en blanco y esa no se hace');
+}
+
+// ---------------------------------------------------------------
+// EL TECHO DE REPETICIONES. Sin el, la app no mandaba poner disco NUNCA
+// a quien no tuviera rango aprendido: el techo era «donde estas + 4» y
+// huia con cada repeticion que subias.
+//
+// Doce sale de Schoenfeld et al., Sports 2021;9(2):32. No porque trece
+// no haga musculo -ahi dicen lo contrario- sino porque hay un suelo de
+// carga (~30% 1RM), porque las cargas ligeras se llevan peor y se
+// abandonan, y porque la FUERZA si depende de la carga.
+console.log('\nEl techo de repeticiones: a los doce, disco');
+{
+  ok(M.TOPE_REPS === 12, 'el techo son doce repeticiones');
+
+  // El caso de verdad: los puentes de quien hizo la app. 50 kg desde el
+  // 19 de noviembre, siempre a diez, y ninguna subida de peso con caida
+  // de reps en todo el historial -o sea, sin rango que aprender-.
+  const puentes = [dia('2026-11-19', 3, 10, 50), dia('2026-11-24', 3, 10, 50),
+                   dia('2026-11-29', 3, 10, 50), dia('2026-12-03', 3, 10, 50),
+                   dia('2026-12-09', 3, 11, 50), dia('2026-12-15', 3, 12, 50)];
+  ok(M.rangoAprendido(puentes) === null,
+     'esos puentes no tienen rango que aprender',
+     'si lo tuvieran, esta prueba no estaria mirando el caso que falla');
+  let p = M.queTocaHoy(puentes);
+  ok(p && p.tipo === 'peso', 'al cerrar doce, le toca DISCO y no «haz trece»',
+     JSON.stringify(p));
+  ok(p && p.peso === 52.5, 'de 50 a 52,5', JSON.stringify(p));
+  ok(p && p.reps === 10, 'y cae a diez, que es lo que cuesta el disco',
+     'pedirle las mismas doce con mas peso es pedirle que falle');
+
+  // Y que no se pase de doce por el camino.
+  for (const n of [9, 10, 11]) {
+    const subiendo = [dia('2026-11-19', 3, n - 1, 50), dia('2026-11-26', 3, n, 50)];
+    const q = M.queTocaHoy(subiendo);
+    ok(q && q.tipo === 'reps' && q.reps === n + 1,
+       `a ${n} reps todavia sube de repeticion (${n + 1})`, JSON.stringify(q));
+    ok(q.reps <= 12, 'y nunca propone mas de doce');
+  }
+
+  // Quien ya venia por encima del techo se vuelve a meter dentro.
+  const alto = [dia('2026-11-19', 3, 16, 40), dia('2026-11-26', 3, 17, 40)];
+  const a = M.queTocaHoy(alto);
+  ok(a && a.tipo === 'peso' && a.peso === 42.5,
+     'quien anda a 17 reps no sube a 18: pone disco', JSON.stringify(a));
+  ok(a && a.reps <= 12 && a.reps >= 6,
+     'y vuelve dentro del rango, no a 17 con mas peso', JSON.stringify(a));
+}
+
+// ---------------------------------------------------------------
+console.log('\nSin lastre no hay techo: el disco no existe');
+{
+  // Dominadas, ligas, peso corporal. Media rutina es esto.
+  const dominadas = [dia('2026-11-19', 3, 12, 0), dia('2026-11-26', 3, 13, 0)];
+  const d = M.queTocaHoy(dominadas);
+  ok(d && d.tipo === 'reps' && d.reps === 14,
+     'a 13 dominadas le toca 14, no un techo que no puede pasar',
+     'quien llega a doce dominadas se quedaba sin consejo para siempre');
+}
+
+// ---------------------------------------------------------------
+console.log('\nLo que cuesta el disco, segun lo que ya mueve');
+{
+  const c = M.repsQueCuestaElDisco;
+  ok(c(50, 2.5) === 2,  '2,5 sobre 50 kg (5%) cuesta unas 2 reps');
+  ok(c(100, 5) === 2,   '5 sobre 100 (5%) tambien: lo que importa es el %');
+  ok(c(8, 1) === 4,     'pero 1 kg sobre 8 es un 12%: cuesta 4');
+  ok(c(20, 2.5) === 4,  'y 2,5 sobre 20 lo mismo');
+  ok(c(0, 2.5) === 0,   'sin peso no cuesta nada: no hay disco');
+  ok(c(50, 0) === 0,    'y sin paso tampoco');
+  ok(c(3, 1) === 6,     'y no se dispara: 6 es el tope',
+     'un 33% daria once reps y dejaria el suelo en negativo');
+}
+
+// ---------------------------------------------------------------
+console.log('\nSu historial manda sobre la cuenta, pero no sobre el techo');
+{
+  // Rango aprendido de verdad: subio de 40 a 45 y las reps cayeron de 10 a 6.
+  const suyo = [dia('2026-10-01', 3, 10, 40), dia('2026-10-08', 3, 6, 45),
+                dia('2026-10-15', 3, 7, 45),  dia('2026-10-22', 3, 8, 45),
+                dia('2026-10-29', 3, 9, 45),  dia('2026-11-05', 3, 10, 45)];
+  const ap = M.rangoAprendido(suyo);
+  ok(ap && ap.suelo === 6 && ap.techo === 10, 'aprende 6-10 de su propio historial',
+     JSON.stringify(ap));
+  const s = M.queTocaHoy(suyo);
+  ok(s && s.tipo === 'peso' && s.reps === 6,
+     'al cerrar SU techo de 10, cae a SU suelo de 6 y no a la cuenta de arriba',
+     JSON.stringify(s));
+
+  // Pero un historial que trabaja a 15-20 se recorta al techo.
+  const largo = [dia('2026-10-01', 3, 20, 40), dia('2026-10-08', 3, 15, 45),
+                 dia('2026-10-15', 3, 16, 45)];
+  const rg = M.rangoDeTrabajo(largo, M.comoTrabajo(largo[2].series), 2.5);
+  ok(rg.techo === 12, 'un techo aprendido de 20 se recorta a doce',
+     JSON.stringify(rg));
+  ok(rg.suelo < rg.techo, 'y el suelo se queda por debajo: un rango es un rango',
+     JSON.stringify(rg));
 }
 
 console.log('\nCuanto se sube, por lo que ya mueve');
@@ -366,10 +472,16 @@ ok(r.peso === 80,
    'y ni siquiera baja el peso: el dano es ir hacia atras en reps',
    'dice ' + (r && r.peso));
 
-// Y limpiando, lo que de verdad le toca: seguir donde estaba.
+// Y limpiando, lo que de verdad le toca.
+//
+//  AQUI DECIA «13 reps a 80 kg», y eso ERA el fallo. Este venia de 10, 11
+//  y 12 repeticiones subiendo solo: con el rango viejo -«donde estas y
+//  cuatro mas arriba»- el techo huia con el, y el consejo iba a seguir
+//  siendo 13, 14, 15... sin mandarle poner un disco nunca. Doce es el
+//  techo; al llegar, disco.
 r = M.queTocaHoy(limpio);
-ok(r && r.tipo === 'reps' && r.peso === 80 && r.reps === 13,
-   'limpio, sigue en sus 80 y pidiendo una repeticion mas',
+ok(r && r.tipo === 'peso' && r.peso === 85 && r.reps === 10,
+   'limpio, cerro sus doce a 80: le toca disco, 85 por 10',
    JSON.stringify(r));
 
 console.log('\nY nunca se queda sin nada que mirar');
