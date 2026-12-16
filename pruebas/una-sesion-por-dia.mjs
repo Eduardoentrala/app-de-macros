@@ -86,6 +86,11 @@ function guardar({ busca: comoResponde }) {
     // Sin ellas, lo que salía era un ReferenceError del propio `catch`
     // tapando el error de verdad, que es justo lo que esta prueba vigila.
     'habiaSesion', 'volverAHoyLaSesion',
+    // Y las dos de la marca de dia hecho, por lo mismo: viven fuera del
+    // trozo que se corta. Guardar pone verde la pestana de ese dia, y sin
+    // estos dobles el `then` revienta con un ReferenceError que el `catch`
+    // de abajo se traga y disfraza de otro fallo.
+    'marcarDiaEntrenado', 'pintarDiasHechos',
     'detalle', 'palomitasAntes', 'refsAntes', 'opciones', 'total', 'fecha',
     'mil', 'pintarEjercicio', 'recalcAll', 'programarGuardado', 'diaId', 'JSON',
     'var guardandoSesion = true;\n' + GUARDADO + '\nreturn null;');
@@ -98,7 +103,8 @@ function guardar({ busca: comoResponde }) {
     // `habiaSesion: false` = ese día NO tenía sesión antes de esta llamada,
     // que es el caso de estas comprobaciones: así el camino del fallo sí
     // deshace la marca, que es lo que se mira.
-    (m) => String(m), {}, {}, false, () => {}, [{}], [], [], null, 21500, '2026-10-29',
+    (m) => String(m), {}, {}, false, () => {}, () => {}, () => {},
+    [{}], [], [], null, 21500, '2026-10-29',
     (n) => String(n), () => {}, () => {}, () => {}, null, JSON);
   // El encadenado es asíncrono: se deja correr antes de mirar.
   return new Promise((r) => setTimeout(() => r({ salidas, encolados, avisos }), 0));
