@@ -67,6 +67,9 @@ function correr(SERIES_DE, nombre, masNombres) {
   const exList = { querySelectorAll: (s) => (s === '.exercise-card' ? cards : []) };
   new Function('exList', 'SERIES_DE', 'HISTORIAL', 'SEMANAS', 'HOY',
     'gastoEstimado', 'calDe', 'leerMetas', 'recalcAll', 'apuntarFallo', `
+    var TOPE_REPS = ${(APP.match(/var TOPE_REPS = (\d+);/) || [])[1]};
+    ${fn('function repsQueCuestaElDisco(')}
+    ${fn('function rangoDeTrabajo(')}
     ${fn('function seriesQueCuentan(')}
     ${fn('function comoTrabajo(')}
     ${fn('function cuantoSube(')}
@@ -94,10 +97,19 @@ function correr(SERIES_DE, nombre, masNombres) {
   return { card, cards, fallos };
 }
 
+// NUEVE Y DIEZ, Y NO ONCE Y DOCE COMO ESTABA.
+//
+//  Esta prueba va de que la rutina no se caiga con datos rotos, no del
+//  techo de repeticiones. El fixture se sentaba justo EN el techo -doce-,
+//  y al llegar ahi el consejo deja de ser una linea y pasa a ser la
+//  pregunta «¿te quedaron reps?», que es lo que hay antes de mandar un
+//  disco. O sea que la linea quedaba oculta y la prueba se lo tomaba como
+//  un fallo del arranque. Lo que mira esta prueba hay que mirarlo por
+//  debajo del techo; el techo tiene su propia prueba.
 const sano = {
   'Press': [
-    { fecha: '2026-11-23', series: [{ reps: 11, peso: 55, hecho: true }] },
-    { fecha: '2026-11-30', series: [{ reps: 12, peso: 55, hecho: true }] }
+    { fecha: '2026-11-23', series: [{ reps: 9,  peso: 55, hecho: true }] },
+    { fecha: '2026-11-30', series: [{ reps: 10, peso: 55, hecho: true }] }
   ]
 };
 
@@ -144,14 +156,14 @@ console.log('\nY un ejercicio roto no se lleva al de al lado');
 [null, { pues: 'no' }, 'texto', [null], [{ series: 'no' }], 42].forEach((basura, i) => {
   const { cards, fallos } = correr(
     { 'Roto': basura, 'Press': sano['Press'] }, 'Roto', ['Press']);
-  // 13 porque la ultima vez hizo 12 y sin rango aprendido el techo son
-  // 16: le toca una repeticion mas. El numero importa -no vale con que
+  // 11 porque la ultima vez hizo 10 y el techo son 12: le toca una
+  // repeticion mas. El numero importa -no vale con que
   // "salga algo"-, porque lo que se comprueba es que el vecino roto no le
   // cambio el consejo, no solo que no lo borro.
   // «13 reps» y no «1\u00d713»: el press sano de aqui arriba tiene UNA serie
   // por sesion, y con una sola no se escribe el multiplicador.
   ok(cards[1].linea.hidden === false &&
-     /13 reps/.test(cards[1].linea.textContent),
+     /11 reps/.test(cards[1].linea.textContent),
      'con el vecino roto (' + i + '), el press sigue aconsejando',
      'dice "' + cards[1].linea.textContent + '", fallos: ' + JSON.stringify(fallos));
 });
@@ -180,7 +192,8 @@ const d = (i, reps, peso) => ({
   series: [1,2,3,4].map(() => ({ reps, peso, hecho: true }))
 });
 const conBasura = {
-  'Peso muerto': [d(0,10,80), d(1,11,80), d(2,12,80), d(3,6,80)],
+  // Por debajo del techo, por lo mismo que el fixture `sano`.
+  'Peso muerto': [d(0,8,80), d(1,9,80), d(2,10,80), d(3,6,80)],
   'Press':       [d(2,10,60), d(3,6,60)],
   'Remo':        [d(2,10,50), d(3,5,50)],
   'Curl':        [d(2,10,12), d(3,5,12)],
@@ -190,7 +203,7 @@ const conBasuraR = correr(conBasura, 'Peso muerto');
 ok(!/descarga/.test(conBasuraR.card.linea.textContent),
    'el mal dia se sigue detectando pese al ejercicio podrido',
    'dice "' + conBasuraR.card.linea.textContent + '"');
-ok(/4\u00d713/.test(conBasuraR.card.linea.textContent),
+ok(/4\u00d711/.test(conBasuraR.card.linea.textContent),
    'y el peso muerto sigue en sus 80, pidiendo una mas',
    'dice "' + conBasuraR.card.linea.textContent + '"');
 
