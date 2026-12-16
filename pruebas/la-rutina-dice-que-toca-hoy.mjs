@@ -72,6 +72,40 @@ ok(M.comoTrabajo([{reps:10,peso:60,hecho:false},{reps:10,peso:60,hecho:false}]).
    'mucha gente no usa las palomitas');
 ok(M.comoTrabajo([]) === null, 'un dia vacio no dice nada');
 
+// ---------------------------------------------------------------
+// UNA PALOMITA QUE FALTA NO BORRA UNA SERIE. Salio de un entreno de
+// verdad: puentes, tres series a 50 -12, 11, 12- con las dos primeras
+// marcadas y la tercera no. El consejo siguiente decia «2x12», o sea le
+// proponia hacer una serie MENOS por haberse olvidado de tocar un cuadro.
+// Y al siguiente, otra.
+console.log('\nCuantas series son: las escritas, no las palomeadas');
+{
+  const puentes = [{reps:12,peso:50,hecho:true},
+                   {reps:11,peso:50,hecho:true},
+                   {reps:12,peso:50,hecho:false}];
+  const r = M.comoTrabajo(puentes);
+  ok(r.cuantas === 3, 'tres filas escritas son tres series aunque falte una palomita',
+     'salieron ' + r.cuantas + ': ese numero va derecho al «NxReps» del consejo');
+  ok(r.reps === 11, 'pero las repeticiones siguen siendo las que SI hizo',
+     'el 12 sin marcar es una intencion; la peor serie marcada es 11');
+  ok(r.peso === 50, 'y el peso tambien');
+
+  ok(M.comoTrabajo([{reps:10,peso:60,hecho:true},
+                    {reps:10,peso:60,hecho:false},
+                    {reps:10,peso:60,hecho:false}]).cuantas === 3,
+     'quien marca solo la primera no acaba en «1x10»',
+     'es lo que hace mucha gente, y es la forma de que esto se note tarde');
+
+  ok(M.comoTrabajo([{reps:10,peso:60,hecho:true},
+                    {reps:12,peso:40,hecho:true}]).cuantas === 1,
+     'y las series de otro peso siguen sin contar: son otra cosa');
+
+  ok(M.comoTrabajo([{reps:10,peso:60,hecho:true},
+                    {reps:0,peso:60,hecho:false}]).cuantas === 1,
+     'una fila vacia no es una serie',
+     'el «+ set» deja una fila en blanco y esa no se hace');
+}
+
 console.log('\nCuanto se sube, por lo que ya mueve');
 ok(M.cuantoSube(8) === 1,    'un lateral de 8 kg sube de kilo en kilo');
 ok(M.cuantoSube(40) === 2.5, 'un press de 40 sube de 2,5 en 2,5');

@@ -716,7 +716,29 @@
     var reps = deEsePeso.reduce(function(m, s){
       return Math.min(m, Number(s.reps) || 0);
     }, Infinity);
-    return { peso: peso, reps: isFinite(reps) ? reps : 0, cuantas: deEsePeso.length };
+
+    // CUANTAS SERIES SON, DE LAS ESCRITAS Y NO DE LAS PALOMEADAS.
+    //
+    //  El peso y las repeticiones salen de lo marcado, y eso esta bien:
+    //  son lo que de verdad levanto. El NUMERO DE SERIES no, y se vio en
+    //  un entreno de verdad: tres series de puentes a 50 -12, 11, 12- con
+    //  las dos primeras palomeadas y la tercera sin marcar. El consejo
+    //  siguiente salia «2x12».
+    //
+    //  O sea: por olvidarse una palomita, la app le propone hacer UNA
+    //  SERIE MENOS la proxima vez, y al siguiente otra. Quien marca solo
+    //  la primera -que es mucha gente- acaba con un «1x12» sin que nadie
+    //  le haya dicho que recorte nada.
+    //
+    //  Y es que no es lo mismo: cuantas series haces es la forma del
+    //  ejercicio, lo que esta escrito en tu rutina. La palomita dice si la
+    //  hiciste, no si existe.
+    var escritas = (series || []).filter(function(s){
+      return s && (Number(s.reps) || 0) > 0 && (Number(s.peso) || 0) === peso;
+    }).length;
+
+    return { peso: peso, reps: isFinite(reps) ? reps : 0,
+             cuantas: Math.max(escritas, deEsePeso.length) };
   }
 
   // CUANTO SE SUBE, por el peso que ya mueve. Un disco de 2,5 en un lateral
