@@ -362,8 +362,45 @@
     var t = activeTab();
     if(vacio && t) emptyDayName.textContent = t.textContent.trim();
   }
+  // ---- LO QUE SE TECLEA NO ESTÁ EN `innerHTML` ----
+  //
+  //  Esto costó un entreno entero el 19 de diciembre y hay que dejarlo
+  //  escrito porque NO SE VE MIRANDO EL CÓDIGO.
+  //
+  //  Un `<input>` tiene dos valores distintos: el ATRIBUTO `value="11"`,
+  //  que es lo que venía escrito en el HTML, y la PROPIEDAD `.value`, que
+  //  es lo que hay ahora en la casilla. Al teclear cambia la propiedad y
+  //  el atributo SE QUEDA COMO ESTABA. Comprobado en el navegador:
+  //
+  //      d.innerHTML = '<input value="11">';
+  //      d.querySelector('input').value = '12';
+  //      d.innerHTML   →   '<input value="11">'      // doce no está
+  //
+  //  Y el día se guarda en memoria con `exList.innerHTML`. O sea que el
+  //  retrato del día se llevaba los números VIEJOS, y al volver a la
+  //  pestaña `loadDay` los repintaba encima de los nuevos.
+  //
+  //  LO PEOR NO ES QUE SE VEA MAL, ES QUE SE GUARDA. Después de volver, la
+  //  pantalla tiene los números viejos; el siguiente toque -una palomita,
+  //  un «+ set»- dispara el guardado, que lee la pantalla y escribe los
+  //  VIEJOS encima de los nuevos en la base. Pasó tal cual: el remo con
+  //  barra quedó en 11x15 tres veces cuando había dejado 12x15, 8x20,
+  //  8x20. La base lo confirmó.
+  //
+  //  Por eso se fija el atributo ANTES del retrato y no en el `input`:
+  //  aquí pasa todo lo que serializa, venga de teclear, de pegar o de
+  //  cambiarlo por código. Un sitio y no tres.
+  //
+  //  Las palomitas no necesitan esto: son una CLASE (`done`), y las clases
+  //  sí viajan en `innerHTML`.
+  function fijarLoEscrito(){
+    var ins = exList.querySelectorAll('.set-input');
+    for(var i = 0; i < ins.length; i++) ins[i].setAttribute('value', ins[i].value);
+  }
+
   function saveCurrentDay(){
     var t = activeTab();
+    fijarLoEscrito();
     if(t) dayContent[t.dataset.day] = exList.innerHTML;
     // Se vuelca YA, sin esperar al retardo: en cuanto se cambie de día la
     // pantalla tendrá otro contenido y ya no se podría leer el anterior.
