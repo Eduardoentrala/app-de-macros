@@ -115,7 +115,16 @@ function preparar(ctx, { tardaLaIA = 0 } = {}) {
   };
   const iaLlamar = (cuerpo) => {
     ctx.llamadas.push(cuerpo);
-    const r = { nombre: 'Plan de ' + cuerpo.nombre, nota: 'nota de ' + cuerpo.nombre,
+    // EL NOMBRE QUE DEVUELVE, CON EL DIA DENTRO CUANDO LE PIDEN UN TROZO.
+    //  Antes devolvia 'Plan de ' + nombre, que es EXACTAMENTE lo que
+    //  construye la app, asi que ninguna prueba podia distinguir quien lo
+    //  habia puesto: una mutacion que tomara el de la IA pasaba sin que
+    //  nadie se enterara. La IA de verdad devuelve «Plan de martes para
+    //  Eduardo»; el falso ahora tambien.
+    const losDias = (cuerpo.dias || []).join(' y ');
+    const r = { nombre: losDias ? 'Plan de ' + losDias + ' para ' + cuerpo.nombre
+                                : 'Plan QUE DEVUELVE LA IA de ' + cuerpo.nombre,
+                nota: 'nota de ' + cuerpo.nombre,
                 comidas: [{ dia: 'lunes', momento: 'desayuno', texto: 'de ' + cuerpo.nombre }] };
     return new Promise((res) => setTimeout(() => res(r), tardaLaIA));
   };
@@ -223,8 +232,78 @@ console.log('\nY armar la semana sí sustituye los siete días');
   ok(c.length === 1 && c[0].dia === 'Lunes',
      'y queda lo que armó, con el día escrito como lo escribe la app',
      JSON.stringify(c));
-  ok(ctx.campos.peNombre.value === 'Plan de Ana',
-     'y la semana sí renombra el plan', ctx.campos.peNombre.value);
+  // AQUI SE ESPERABA «Plan de Ana», que es el nombre que devuelve la IA,
+  // Y ESO ERA EL FALLO.
+  //
+  //  La semana va en viajes de dos días, y cada viaje devuelve su propio
+  //  nombre: «Plan de martes para Eduardo», «Plan del miércoles…». Con la
+  //  regla vieja ganaba el último viaje y el plan de una persona acababa
+  //  llamándose como un día suelto. Pasó el 15 de diciembre y hubo que
+  //  devolverle el nombre a mano por SQL.
+  //
+  //  El nombre del plan es de la PERSONA. Un trozo no lo toca; y si
+  //  estaba vacío, lo pone la app con el nombre de quien tiene el plan
+  //  delante —que aquí es Beto, no Ana—.
+  ok(ctx.campos.peNombre.value === 'Plan de Beto',
+     'y el plan se llama como su dueño, no como lo que devolvió un viaje',
+     ctx.campos.peNombre.value);
+
+  // SE REUTILIZA `ctx` A PROPOSITO, y los tres bloques de abajo lo dicen
+  // de una vez: el `document` del montaje cierra sobre `ctx.campos`, asi
+  // que un `{ ...ctx, campos: {...} }` deja los campos nuevos
+  // DESCONECTADOS -nadie escribe en ellos- y la comprobacion pasa sola.
+  // Escrito asi la primera vez, y pasaba sin probar nada.
+  //
+  // Y SE ESPERA DE VERDAD ENTRE BLOQUE Y BLOQUE. Armar la semana son
+  // varios viajes; con una espera corta, un viaje del bloque anterior
+  // aterriza DENTRO del siguiente y le escribe el nombre encima. Pasó, y
+  // el fallo apuntaba al sitio equivocado. El dia suelto va primero,
+  // que es un viaje solo y no deja cola.
+
+  // ARMAR UN DIA SUELTO NO ES UN VIAJE: ahi si vale el nombre de la IA
+  // cuando el plan no tiene ninguno. Es lo que hacia antes de esto y hay
+  // que dejarlo igual; si no, quitarle el `semana` a la guardia pasaria
+  // desapercibido.
+  // Y SE VACIA LA COLA DEL BLOQUE DE ARRIBA ANTES DE EMPEZAR: ese armo
+  // la semana y solo esperó lo de siempre, asi que sus ultimos viajes
+  // caian aqui dentro. El fallo apuntaba a este bloque y no era suyo.
+  await esperar(600);
+
+  {
+    ctx.campos.peNombre.value = '';
+    preparar(ctx).generar(false);
+    await esperar(300);
+    ok(ctx.campos.peNombre.value === 'Plan QUE DEVUELVE LA IA de Ana',
+       'armar un d\u00eda suelto en un plan sin nombre s\u00ed toma el de la IA',
+       ctx.campos.peNombre.value);
+  }
+
+  // UN PLAN SIN NOMBRE: LO PONE LA APP, no el viaje.
+  {
+    ctx.campos.peNombre.value = '';
+    preparar(ctx).generar(true);
+    await esperar(600);
+    ok(ctx.campos.peNombre.value === 'Plan de Ana',
+       'un plan sin nombre lo nombra la app, con el due\u00f1o',
+       ctx.campos.peNombre.value);
+    ok(!/lunes|martes|mi\u00e9rcoles|jueves|viernes/i.test(ctx.campos.peNombre.value),
+       'y nunca con un d\u00eda dentro',
+       'un viaje devuelve \u00abPlan de lunes y martes para Ana\u00bb: ' +
+       ctx.campos.peNombre.value);
+  }
+
+  // Y REARMAR LA SEMANA NO LE PISA EL NOMBRE QUE YA TENIA. Es el caso de
+  // verdad: el plan existe, se le arma la semana otra vez, y el nombre
+  // que le puso el entrenador tiene que seguir ahi.
+  {
+    ctx.campos.peNombre.value = 'El plan bueno de Ana';
+    preparar(ctx).generar(true);
+    await esperar(600);
+    ok(ctx.campos.peNombre.value === 'El plan bueno de Ana',
+       'y rearmar la semana no le pisa el nombre que ya ten\u00eda',
+       ctx.campos.peNombre.value);
+  }
+
 }
 
 console.log('\nY si te vas a otra persona mientras llega, NO se escribe encima');

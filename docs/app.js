@@ -14394,9 +14394,40 @@
     // EL NOMBRE Y LA NOTA, SOLO SI ARMÓ LA SEMANA O SI ESTABAN VACÍOS.
     //  Rearmar el jueves no es motivo para renombrarle el plan ni para
     //  pisar la nota que escribió el entrenador a mano.
+    //
+    // UN VIAJE NO ES LA SEMANA, y esta guardia dejó de servir cuando la
+    // semana se partió en viajes.
+    //
+    //  La intención de arriba era exactamente la correcta y está escrita
+    //  desde el principio. Lo que cambió debajo es que armar la semana ya
+    //  NO es un armado entero: son tres o cuatro llamadas de dos días,
+    //  cada una con `semana` en cierto. O sea que cada viaje entra por el
+    //  «armó la semana» y renombra el plan con lo que devuelva ESE trozo.
+    //
+    //  Resultado, visto el 15 de diciembre: el plan pasó a llamarse «Plan
+    //  de martes para Eduardo» y luego «Plan del miércoles para Eduardo».
+    //  Gana el último viaje, y el plan de una persona acaba con nombre de
+    //  un día suelto. Hubo que devolverle el nombre a mano por SQL.
+    //
+    //  El nombre del plan es de la PERSONA, no de lo que se armó hoy. Así
+    //  que un trozo no lo toca nunca. Y si estaba vacío -plan recién
+    //  creado-, se pone el que la app sabe construir, que es el de
+    //  siempre; el de la IA hablaría del trozo.
     var campoN = document.getElementById('peNombre');
     var campoNota = document.getElementById('peNota');
-    if(r.nombre && (semana || !campoN.value.trim()))   campoN.value = r.nombre;
+    // El `semana` de aqui es cinturon y no tirantes: hoy el unico sitio
+    // que NO es semana pasa `dias` en nulo, asi que quitarlo no cambiaria
+    // nada y ninguna prueba lo cazaria. Se queda porque el dia que ese
+    // sitio empiece a pasar su dia en una lista, sin el `semana` pasaria
+    // a contar como trozo y le cambiaria el nombre sin que nadie lo pida.
+    var unTrozo = !!(semana && dias && dias.length < 7);
+    if(unTrozo){
+      if(!campoN.value.trim()){
+        campoN.value = ('Plan de ' + String((planEditando && planEditando.nombre) || '')).trim();
+      }
+    } else if(r.nombre && (semana || !campoN.value.trim())){
+      campoN.value = r.nombre;
+    }
     // Y LAS RESPUESTAS DE LA HOJA SOBREVIVEN A ESO.
     //
     //  Armar la semana pisa la nota entera con la que devuelve la IA. Eso
