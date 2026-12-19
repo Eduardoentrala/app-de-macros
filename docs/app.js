@@ -11196,6 +11196,26 @@
       // porque si falla siempre, alguien se queda sin su felicitación y la
       // única forma de enterarse sería que lo dijera.
       apuntarFallo('cumple', e);
+
+      // Y SE DEJA VOLVER A INTENTARLO.
+      //
+      //  La marca se pone ANTES de llamar, que es lo correcto: sin eso,
+      //  abrir cuatro pantallas pediría cuatro felicitaciones. Pero si la
+      //  llamada se cae, la marca se queda puesta y en toda esa sesión ya
+      //  no se vuelve a pedir.
+      //
+      //  Y la ventana es de cuatro días: el día y tres más. Pasada, el
+      //  servidor contesta «hoy_no» y no se felicita con retraso, que es
+      //  peor que no felicitar. O sea que unos cuantos cortes de red
+      //  seguidos le cuestan a alguien su felicitación — y del año que
+      //  viene no se entera nadie, porque esto es callado a propósito.
+      //
+      //  Pasó el 16 de diciembre: «[cumple] Load failed».
+      //
+      //  Volver a pedirla no duplica nada: la de cada año la guarda el
+      //  servidor con un `unique (user_id, anio)` y devuelve la que ya
+      //  hay. El intento perdido lo paga la red, no la cuota del día.
+      CUMPLE_PEDIDO = false;
     });
   }
 

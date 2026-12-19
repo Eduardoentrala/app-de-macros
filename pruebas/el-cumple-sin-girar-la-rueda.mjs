@@ -161,5 +161,77 @@ console.log('\nY una fecha a medias se dice, no se calla');
      'y se siguen rechazando el futuro y el siglo XIX');
 }
 
+// ------------------------------------------------------------------
+console.log('\nY si la felicitación se cae, se puede volver a pedir');
+{
+  // `revisarCumple` DE VERDAD, sacada de app.js. La marca que evita
+  // pedirla cuatro veces vive fuera de la función, así que se inyecta y
+  // se lee de vuelta con dos funciones.
+  const cab = '  function revisarCumple(){';
+  const d = APP.slice(APP.indexOf(cab));
+  const cuerpo = d.slice(0, d.indexOf('\n  }') + 4);
+
+  const montar = (quePasa) => {
+    const apuntados = [];
+    const pedidas = [];
+    const api = new Function(
+      'sesion', 'MI_PERFIL', 'iaLlamar', 'mostrarCumple', 'apuntarFallo',
+      'var CUMPLE_PEDIDO = false;\n' + cuerpo +
+      '\nreturn { revisar: revisarCumple, marca: function(){ return CUMPLE_PEDIDO; } };'
+    )(
+      { user: { id: 'u1' } },
+      { nacimiento: '1990-12-19' },
+      (c) => { pedidas.push(c); return quePasa(); },
+      () => {},
+      (d, e) => apuntados.push(d)
+    );
+    return { api, apuntados, pedidas };
+  };
+
+  // 1) Cuando va bien, no se pide dos veces. Esto es lo que la marca
+  //    está ahí para impedir y no se puede romper al arreglar lo otro.
+  {
+    const m = montar(() => Promise.resolve({ estado: 'ok', anio: 2026, mensaje: 'felicidades' }));
+    m.api.revisar();
+    m.api.revisar();
+    await new Promise((r) => setTimeout(r, 30));
+    m.api.revisar();
+    ok(m.pedidas.length === 1,
+       'cuando llega bien, se pide UNA vez', 'se pidió ' + m.pedidas.length);
+  }
+
+  // 2) Cuando se cae, se puede volver a pedir. Era el fallo: la marca se
+  //    quedaba puesta y en toda la sesión no se volvía a intentar. Con la
+  //    ventana de cuatro días, unos cuantos cortes de red seguidos dejan
+  //    a alguien sin su felicitación —y del año que viene no se entera
+  //    nadie, porque esto es callado a propósito—.
+  {
+    const m = montar(() => Promise.reject(new Error('Load failed')));
+    m.api.revisar();
+    await new Promise((r) => setTimeout(r, 30));
+    ok(m.apuntados.length === 1 && m.apuntados[0] === 'cumple',
+       'el corte de red queda apuntado', JSON.stringify(m.apuntados));
+    ok(m.api.marca() === false,
+       'y la marca se suelta, para poder volver a intentarlo',
+       'sigue puesta: en toda la sesión ya no se pide');
+    m.api.revisar();
+    ok(m.pedidas.length === 2,
+       'así que el siguiente intento SÍ pide', 'se pidió ' + m.pedidas.length);
+  }
+
+  // 3) Y si vuelve a caerse, se sigue pudiendo. Sin esto, soltar la marca
+  //    una sola vez pasaría por bueno.
+  {
+    const m = montar(() => Promise.reject(new Error('Load failed')));
+    m.api.revisar();
+    await new Promise((r) => setTimeout(r, 30));
+    m.api.revisar();
+    await new Promise((r) => setTimeout(r, 30));
+    m.api.revisar();
+    ok(m.pedidas.length === 3,
+       'y dos caídas seguidas tampoco lo cierran', 'se pidió ' + m.pedidas.length);
+  }
+}
+
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');
 process.exit(fallan ? 1 : 0);
