@@ -2282,21 +2282,28 @@
   //  persona y una persona escribe «Peso muerto femoralcon barra».
   //
   //  Visto en datos de verdad el 19 de diciembre de 2026: de 24 ejercicios
-  //  suyos, tres tenian el historial partido en dos.
+  //  suyos, DOS tenian el historial partido en dos.
   //
-  //    · «Dominadas al fallo» y «Domindas al fallo»            -falta una a-
-  //    · «Laterales con mancuerna» y «...con mancuernas»       -sobra una s-
-  //    · «Peso muerto femoral con barra» y «...femoralcon barra»  -un espacio-
+  //    · «Dominadas al fallo» y «Domindas al fallo»       -falta una a-  (4 y 17 sesiones)
+  //    · «Laterales con mancuerna» y «...con mancuernas»  -sobra una s-  (6 y 14)
   //
   //  Partido el historial, se parte todo lo que cuelga: dos tarjetas, dos
-  //  graficas, y un consejo calculado sobre una sola sesion. El tercero es
-  //  el peor de los tres porque es invisible: en la pantalla los dos
-  //  nombres se LEEN igual.
+  //  graficas, y un consejo calculado sobre media historia. Los dos se
+  //  juntaron ese mismo dia con `renombrar_ejercicio`.
   //
-  //  Esta llave arregla ese tercero -mayusculas, acentos, espacios y
-  //  signos- y no los dedazos, que son letras de verdad y los caza la
-  //  pantalla de agregar. Se usa en los dos lados, al escribir y al leer,
-  //  asi que no depende de en que orden carguen la rutina y las sesiones.
+  //  ESTA LLAVE NO ARREGLA ESOS DOS: son letras de verdad y los caza la
+  //  pantalla de agregar, no esto. Lo que tapa la llave es la otra clase,
+  //  la invisible -mayusculas, acentos, espacios, signos-, donde los dos
+  //  nombres se LEEN igual en la pantalla y nadie entiende por que hay
+  //  dos tarjetas. De esa no habia ningun caso suyo: hubo un tercero en
+  //  la lista -«Peso muerto femoralcon barra»- y resulto ser un error de
+  //  MEDICION, un espacio perdido al traerse los datos a trozos. En la
+  //  base solo habia un nombre. Asi que esto es preventivo, y se escribe
+  //  aqui para que nadie lo lea como «arreglo algo que estaba roto».
+  //
+  //  Se usa en los dos lados, al escribir y al leer, asi que no depende
+  //  de en que orden carguen la rutina y las sesiones. Y es lo que hace
+  //  seguro adoptar el nombre que ya existe al agregar uno nuevo.
   function llaveEjercicio(n){
     var s = String(n == null ? '' : n).toLowerCase();
     // `normalize` separa la tilde de la letra y luego se tira la tilde.

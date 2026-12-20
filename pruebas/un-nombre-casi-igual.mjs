@@ -7,15 +7,21 @@
 //
 //  Visto en datos de verdad el 19 de diciembre de 2026, corriendo las
 //  funciones del fichero contra el historial real de la base: de 24
-//  ejercicios suyos, TRES tenian el historial partido en dos.
+//  ejercicios suyos, DOS tenian el historial partido en dos.
 //
-//    · «Dominadas al fallo» y «Domindas al fallo»            -falta una a-
-//    · «Laterales con mancuerna» y «...con mancuernas»       -sobra una s-
-//    · «Peso muerto femoral con barra» y «...femoralcon barra»  -un espacio-
+//    · «Dominadas al fallo» y «Domindas al fallo»       -falta una a-  (4 y 17)
+//    · «Laterales con mancuerna» y «...con mancuernas»  -sobra una s-  (6 y 14)
 //
 //  Partido el historial, se parte todo lo que cuelga: dos tarjetas, dos
-//  graficas, y un consejo calculado sobre UNA sesion. El tercero es el
-//  peor porque es invisible: en la pantalla los dos nombres se leen igual.
+//  graficas, y un consejo calculado sobre media historia.
+//
+//  HUBO UN TERCERO EN LA LISTA y no era suyo, era mio: «Peso muerto
+//  femoralcon barra». Al traerme sus datos en trozos de 4000 caracteres
+//  se perdio un espacio justo en la juntura. En la base solo hay un
+//  nombre. Queda escrito porque la mitad invisible de este arreglo -la
+//  llave- se justifico con ese caso, y no es verdad que lo hubiera: es
+//  preventiva. Los casos de abajo la prueban igual, pero que nadie lea
+//  que arreglo algo que estaba roto.
 import { readFileSync } from 'node:fs';
 const APP = readFileSync(new URL('../docs/app.js', import.meta.url), 'utf8');
 
