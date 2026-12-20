@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'bc6066cb29';
+    var SELLO = '39db3e8438';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -2715,14 +2715,28 @@
         </div>
       </div>
 
-      <div class="sheet-backdrop" id="preguntaSheet">
-        <div class="sheet">
-          <h4 id="preguntaTitulo">Confirmar</h4>
-          <p class="hint" id="preguntaTexto">&nbsp;</p>
-          <div class="pregunta-botones">
-            <button id="preguntaNo">Cancelar</button>
-            <button class="btn-primary" id="preguntaSi">S&iacute;</button>
+      <!-- UNA ACTION SHEET DE iOS, y no un recuadro con dos botones.
+           La forma importa porque la forma es la que avisa: en iOS, cuando
+           algo se va a borrar, la hoja sube desde abajo, el titulo se
+           encoge a letra gris -deja de ser un encabezado y pasa a ser una
+           advertencia-, la accion se queda sola y en rojo, y «Cancelar»
+           se separa en su propia tarjeta. Esa separacion es lo que evita
+           el toque de mas: el dedo que venia bajando no encuentra el
+           boton peligroso donde estaba el anterior.
+
+           `accion-pila` envuelve los dos bloques solo para la animacion:
+           animandolos por separado cada uno sube su propia altura y se
+           desincronizan. -->
+      <div class="sheet-backdrop hoja-accion" id="preguntaSheet">
+        <div class="accion-pila">
+          <div class="accion-grupo">
+            <div class="accion-cab">
+              <h4 id="preguntaTitulo">Confirmar</h4>
+              <p id="preguntaTexto"></p>
+            </div>
+            <button class="accion-btn" id="preguntaSi">S&iacute;</button>
           </div>
+          <button class="accion-btn accion-cancelar" id="preguntaNo">Cancelar</button>
         </div>
       </div>
 
@@ -2938,7 +2952,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'bc6066cb29';
+    var SELLO = '39db3e8438';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

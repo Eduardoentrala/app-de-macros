@@ -56,7 +56,15 @@ function montar({ pintada = true, falta = null } = {}) {
   const oyentes = {};
   const hoja = {
     clases: new Set(),
-    classList: { add: (c) => hoja.clases.add(c), remove: (c) => hoja.clases.delete(c) },
+    classList: {
+      add: (c) => hoja.clases.add(c),
+      remove: (c) => hoja.clases.delete(c),
+      // `toggle` con segundo argumento: es el que usa la hoja para pintar
+      // de rojo la accion destructiva. Sin el, `preguntar` revienta antes
+      // de registrar sus botones y la promesa no se resuelve nunca -el
+      // fallo exacto que vigila este fichero, llegando por otra puerta-.
+      toggle: (c, on) => (on ? hoja.clases.add(c) : hoja.clases.delete(c)),
+    },
     get offsetParent() { return pintada ? {} : null; },
     addEventListener: (ev, fn) => { (oyentes.hoja = oyentes.hoja || []).push(fn); },
     removeEventListener: () => {},
@@ -80,7 +88,7 @@ function montar({ pintada = true, falta = null } = {}) {
 }
 
 const preguntarCon = (ctx) => new Function('document', 'toast',
-  sacar('function preguntar(titulo, texto, textoSi){') + '; return preguntar;')(
+  sacar('function preguntar(titulo, texto, textoSi, rojo){') + '; return preguntar;')(
     ctx.document, ctx.toast);
 
 // Una carrera: o contesta la promesa, o se declara colgada.
@@ -152,7 +160,7 @@ console.log('\nY la comprobación sigue teniendo sentido');
   ok(/position:absolute/.test(regla), 'las hojas siguen siendo `absolute`',
      'con `position:fixed`, `offsetParent` es null aunque se vea, y esta ' +
      'guarda cancelaría todas las confirmaciones. Regla: ' + regla);
-  const f = sacar('function preguntar(titulo, texto, textoSi){');
+  const f = sacar('function preguntar(titulo, texto, textoSi, rojo){');
   ok(/offsetParent/.test(f), 'y la guarda mira si se está pintando');
 }
 
@@ -162,6 +170,31 @@ console.log('\nY se sigue usando desde varias pantallas');
   // hoja podría vivir dentro y nada de esto haría falta.
   const usos = (APP.match(/\n\s*preguntar\(/g) || []).length;
   ok(usos >= 2, `se llama desde ${usos} sitios`);
+}
+
+// ------------------------------------------------------------------
+// EL ROJO SE QUITA, NO SOLO SE PONE. La hoja es una sola para toda la
+// app. Si al preguntar en rojo la clase se quedara pegada, la siguiente
+// pregunta -«Copiar el plan», que no borra nada- saldria tambien en rojo
+// y el color dejaria de querer decir nada.
+console.log('\nEl aviso rojo es de quien lo pide, y de nadie mas');
+{
+  const ctx = montar({ pintada: true });
+  const preguntar = preguntarCon(ctx);
+
+  preguntar('¿Quitar?', 'texto', 'Quitar', true);
+  ok(ctx.hoja.clases.has('rojo'), 'preguntando en rojo, la hoja se pone roja');
+  ctx.oyentes.si();
+
+  preguntar('Copiar el plan', 'texto', 'Sí, copiar');
+  ok(!ctx.hoja.clases.has('rojo'),
+     'y la siguiente pregunta normal ya no lo está',
+     'una pregunta que no borra nada no puede heredar el color de alarma');
+  ctx.oyentes.no();
+
+  preguntar('¿Borrar?', 'texto', 'Sí, borrar', true);
+  ok(ctx.hoja.clases.has('rojo'), 'y vuelve a ponerse cuando toca');
+  ctx.oyentes.no();
 }
 
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');
