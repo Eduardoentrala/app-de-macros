@@ -1076,7 +1076,46 @@
     var techo = ultimos.reduce(function(m, x){
       return x ? Math.max(m, x.peso) : m;
     }, 0);
-    if(semanasSinSubir(dias) >= 3 && ult.peso > 0 && ult.peso >= techo){
+    //  Y NO SI YA LLEGO AL TECHO DE REPETICIONES. Ahi no esta atorado:
+    //  esta esperando el disco siguiente, y lo unico que le falta es que
+    //  alguien se lo diga.
+    //
+    //   Quien cierra el rango arriba semana tras semana no necesita una
+    //   semana al 90%: necesita el disco. Bajarle el peso es mandarle
+    //   justo al reves de lo que su propia serie esta pidiendo —y como la
+    //   descarga va ANTES que «toca peso», ganaba ella y la otra regla no
+    //   llegaba a ejecutarse nunca.
+    //
+    //   Es la otra mitad del fallo del techo. Antes de que `TOPE_REPS`
+    //   existiera, el rango era `ult.reps + 4` y «toca peso» no se
+    //   cumplia JAMAS, asi que para un atorado la descarga era lo unico
+    //   que habia. Al poner el techo, «toca peso» por fin podia dispararse
+    //   —pero la descarga le sigue tapando la puerta—.
+    //
+    //   Visto en datos de verdad el 19 de diciembre de 2026, corriendo
+    //   esta funcion contra el historial real:
+    //
+    //     · Curl con mancuerna inclinado: SEIS sesiones de 3x12 con 12 kg,
+    //       techo 12 —o sea, cerrando el rango arriba cada vez—, y el
+    //       consejo era «baja a 11». Tocaba 13.
+    //     · Cristos con mancuernas: 3x12 con 17, techo 12, «baja a 15».
+    //       Tocaba 18.
+    //
+    //   Las otras tres descargas de ese mismo repaso SI estaban bien: 10
+    //   repeticiones con el techo en 12 es un atasco de verdad y ahi la
+    //   semana al 90% es lo que toca. Por eso la guardia mira el techo y
+    //   no el numero de semanas.
+    //
+    //   Con `paso` en 0 —ligas, peso corporal— no hay disco siguiente, asi
+    //   que «estar en el techo» no significa nada y no se exime: igual que
+    //   abajo. De todos modos la descarga no se alcanzaria, porque `baja`
+    //   sale NaN al dividir entre cero —y porque `paso` solo es cero
+    //   cuando el peso es cero, que la descarga ya descarta—. O sea que
+    //   el `paso > 0` de aqui NO lo puede cazar ninguna prueba: quitarlo
+    //   no cambia nada. Se queda porque dice lo que significa «estar en
+    //   el techo», que es «tiene un disco siguiente esperando».
+    var enElTecho = ult.reps >= r.techo && paso > 0;
+    if(semanasSinSubir(dias) >= 3 && ult.peso > 0 && ult.peso >= techo && !enElTecho){
       var baja = Math.round((ult.peso * 0.9) / paso) * paso;
       if(baja > 0 && baja < ult.peso){
         return { tipo:'descarga', peso: baja, reps: ult.reps,

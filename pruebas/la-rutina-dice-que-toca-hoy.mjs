@@ -514,12 +514,66 @@ ok(r && r.tipo !== 'descarga',
 
 // Pero atorado DE VERDAD -ni peso ni reps en cuatro meses- sigue siendo
 // atorado. El arreglo afina la descarga, no la apaga.
+// CON 10 REPETICIONES Y NO 12, que es el detalle que importa: 12 es el
+// techo, y quien cierra el rango arriba NO esta atorado -espera disco, y
+// eso se prueba abajo-. Este estaba escrito con 12 por casualidad, asi
+// que comprobaba la descarga en el unico sitio donde ya no toca.
 const plano = ['2026-08-04','2026-09-10','2026-10-11','2026-11-10','2026-12-09']
-  .map(f => dia(f, 3, 12, 60));
+  .map(f => dia(f, 3, 10, 60));
 ok(M.semanasSinSubir(plano) >= 3,
    'y el que no mueve NI peso NI reps sigue contando como atorado',
    'dice ' + M.semanasSinSubir(plano) + ' semanas');
 ok(M.queTocaHoy(plano).tipo === 'descarga', 'ese si se lleva su descarga');
+
+// ------------------------------------------------------------------
+console.log('\nPero atorado EN EL TECHO no es atorado: es que falta el disco');
+
+// LA OTRA MITAD DEL FALLO DEL TECHO.
+//
+//  La descarga va ANTES que «toca peso», asi que ganaba ella y la otra
+//  regla no llegaba a ejecutarse nunca. Antes de que `TOPE_REPS`
+//  existiera eso no se notaba, porque el rango era `ult.reps + 4` y
+//  «toca peso» no se cumplia jamas: para un atorado la descarga era lo
+//  unico que habia.
+//
+//  Visto en datos de verdad el 19 de diciembre de 2026, corriendo
+//  `queTocaHoy` contra el historial real: SEIS sesiones de 3x12 con 12
+//  kg -el techo es 12, o sea cerrando el rango arriba cada vez- y el
+//  consejo era «baja a 11». Llevaba seis semanas pidiendo la mancuerna
+//  siguiente.
+{
+  const enTecho = ['2026-11-12','2026-11-20','2026-11-26','2026-12-02','2026-12-08','2026-12-14']
+    .map(f => dia(f, 3, 12, 12));
+  ok(M.semanasSinSubir(enTecho) >= 3,
+     'lleva mas de tres semanas sin mover nada',
+     'dice ' + M.semanasSinSubir(enTecho) + ' semanas');
+  const r2 = M.queTocaHoy(enTecho);
+  ok(r2 && r2.tipo === 'peso',
+     'y aun asi no se le descarga: se le manda poner disco',
+     JSON.stringify(r2));
+  ok(r2 && r2.peso === 13,
+     'con el disco que toca, no bajando', JSON.stringify(r2));
+  ok(r2 && r2.peso > 12,
+     'y desde luego nunca por debajo de lo que ya mueve', JSON.stringify(r2));
+
+  // Y PASADO EL TECHO, igual: hacer 15 donde el techo son 12 es la señal
+  // mas fuerte que hay de que falta peso.
+  const pasado = ['2026-11-12','2026-11-20','2026-11-26','2026-12-02','2026-12-08','2026-12-14']
+    .map(f => dia(f, 3, 15, 12));
+  const r3 = M.queTocaHoy(pasado);
+  ok(r3 && r3.tipo === 'peso',
+     'y pasado el techo tampoco se descarga', JSON.stringify(r3));
+
+  // CON LIGAS NO HAY DISCO SIGUIENTE, asi que el techo no exime de nada.
+  // Lo que pasa es que la descarga tampoco se alcanza, porque el paso es
+  // cero: lo que toca es otra repeticion.
+  const conLiga = ['2026-11-12','2026-11-20','2026-11-26','2026-12-02','2026-12-08','2026-12-14']
+    .map(f => dia(f, 3, 12, 0));
+  const r4 = M.queTocaHoy(conLiga);
+  ok(r4 && r4.tipo === 'reps' && r4.reps === 13,
+     'y con ligas, donde no hay disco, se sube de repeticiones',
+     JSON.stringify(r4));
+}
 
 // Bajar de reps al mismo peso no es subir, aunque cambie el numero.
 const atras = [dia('2026-10-11', 3, 12, 60), dia('2026-11-10', 3, 10, 60),
