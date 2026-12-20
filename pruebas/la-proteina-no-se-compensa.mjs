@@ -42,6 +42,7 @@ const ctx = new Function(`
   ${fn('function quitarCalorias(')}
   ${fn('function sueloDelDia(')}
   ${fn('function acotarMeta(')}
+  ${fn('function sinNegativos(')}
   ${fn('function metaDelDia(')}
   return { metaDelDia, acotarMeta, sueloDelDia, calDe };`)();
 

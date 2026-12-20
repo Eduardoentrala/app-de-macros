@@ -45,6 +45,7 @@ const { calDe, metaDelDia, acotarMeta, sueloDelDia } = new Function(`
   ${fn('function quitarCalorias(')}
   ${fn('function sueloDelDia(')}
   ${fn('function acotarMeta(')}
+  ${fn('function sinNegativos(')}
   ${fn('function metaDelDia(')}
   return { calDe, metaDelDia, acotarMeta, sueloDelDia };`)();
 

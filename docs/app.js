@@ -4586,11 +4586,42 @@
   //  de las otras dos, y si no cabe ahi, para eso esta el suelo.
   function metaDelDia(meta, antes, diasCuenta, diasRestantes){
     var n = Math.max(1, diasRestantes);
-    return quitarCalorias({
+    return sinNegativos(quitarCalorias({
       P: meta.P,
       C: (meta.C * diasCuenta - antes.C) / n,
       G: (meta.G * diasCuenta - antes.G) / n
-    }, ((antes.A || 0) * 7) / n);
+    }, ((antes.A || 0) * 7) / n));
+  }
+
+  // NADIE PUEDE COMER MENOS DE CERO GRAMOS DE NADA.
+  //
+  //  Visto en su pantalla el 20 de diciembre de 2026: «Grasas 0/-10g».
+  //
+  //  Carbo y grasa se reparten POR SEPARADO -cada uno su resta-, asi que
+  //  pasarse mucho de uno solo mete a ese en negativo mientras el otro
+  //  sigue alto. Con 164 P, 292 C y -10 G salen 1.734 calorias, que estan
+  //  por ENCIMA del suelo del dia (1.347), asi que `acotarMeta` no se
+  //  entera: para ella la cuenta cuadra. Solo esta rota por dentro.
+  //
+  //  Y no era solo feo en la pantalla. Esa misma cuenta la leen el plan
+  //  de comidas y la IA que lo escribe: se le estaba pidiendo un menu con
+  //  menos diez gramos de grasa.
+  //
+  //  LA DEUDA NO SE PERDONA, SE MUEVE. Poner la grasa a cero y ya seria
+  //  regalarle 90 calorias, y entonces la semana deja de cuadrar -que es
+  //  lo unico que hace toda esta funcion-. Se pasa al otro, que es de
+  //  donde la regla dice que se saca: «lo que no se recorta de proteina
+  //  se recorta de las otras dos, y si no cabe ahi, para eso esta el
+  //  suelo». Asi que las calorias del dia salen EXACTAMENTE las mismas:
+  //  292 C y -10 G se vuelven 269,5 C y 0 G.
+  //
+  //  Si los dos quedan en cero, el dia se queda en pura proteina; eso cae
+  //  por debajo del suelo y `acotarMeta` lo sube. Esa es la red.
+  function sinNegativos(m){
+    var C = m.C, G = m.G;
+    if(G < 0){ C += (G * 9) / 4; G = 0; }
+    if(C < 0){ G += (C * 4) / 9; C = 0; }
+    return { P: m.P, C: Math.max(0, C), G: Math.max(0, G) };
   }
 
   // LA META DE HOY, EN UN SOLO SITIO.
