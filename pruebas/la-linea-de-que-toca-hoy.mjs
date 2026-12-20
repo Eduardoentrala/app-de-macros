@@ -72,6 +72,13 @@ let GASTO = 2500, META = 2600; // sin deficit por defecto
 const ctx = new Function('SERIES_DE', 'SEMANAS', 'HOY', 'gastoEstimado',
                          'calDe', 'leerMetas', `
   var TOPE_REPS = ${(APP.match(/var TOPE_REPS = (\d+);/) || [])[1]};
+    // llaveEjercicio vive fuera del trozo que se corta, y de ella cuelgan
+    // ahora las lecturas del historial. Va DE VERDAD, sacada del fichero:
+    // un doble que devolviera el nombre tal cual taparia justo lo que
+    // esta funcion arregla. (Sin comillas invertidas en este comentario:
+    // esto esta DENTRO de una plantilla y una sola la parte en dos.)
+    ${(APP.match(/  function llaveEjercicio\([^)]*\)[\s\S]*?\n  \}/) || [''])[0]}
+
   ${fn('function repsQueCuestaElDisco(')}
   ${fn('function rangoDeTrabajo(')}
   ${fn('function seriesQueCuentan(')}
@@ -93,7 +100,7 @@ const ctx = new Function('SERIES_DE', 'SEMANAS', 'HOY', 'gastoEstimado',
   ${fn('function serieX(')}
     ${fn('function pintarQueToca(')}
   ${fn('function aplicarQueToca(')}
-  return { pintarQueToca, aplicarQueToca, kg };`)(
+  return { pintarQueToca, aplicarQueToca, kg, llaveEjercicio };`)(
   SERIES_DE, SEMANAS, new Date('2026-12-16T12:00:00'),
   () => ({ gasto: GASTO }), () => META, () => ({}));
 
@@ -101,7 +108,13 @@ const dia = (fecha, n, reps, peso) => ({
   fecha, series: Array.from({ length: n }, () => ({ reps, peso, hecho: true }))
 });
 const lunes = (i) => new Date(Date.UTC(2026, 9, 5) + i * 604800000).toISOString().slice(0, 10);
-const poner = (nombre, dias) => { SERIES_DE[nombre] = dias; };
+// POR LA LLAVE, Y LA DE VERDAD. El historial ya no se guarda bajo el
+// nombre tal cual sino bajo su llave -sin mayusculas, acentos ni
+// espacios-, asi que los casos de prueba tienen que dejarlo donde la app
+// lo va a buscar. Se usa la que exporta el montaje, sacada del fichero:
+// una copia escrita aqui se quedaria atras el dia que la llave cambie.
+const LL = ctx.llaveEjercicio;
+const poner = (nombre, dias) => { SERIES_DE[LL(nombre)] = dias; };
 
 // ---------------------------------------------------------------
 console.log('\nLos kilos como los escribe la gente');
@@ -198,7 +211,7 @@ ok(/11 reps/.test(c.linea.textContent) && !/\u00d7/.test(c.linea.textContent),
 // ---------------------------------------------------------------
 console.log('\nArrancar demasiado pesado se ve en la tarjeta');
 // Tres semanas perdiendo seis reps de la primera serie a la ultima.
-SERIES_DE['Press inclinado'] = [0, 1, 2].map((i) => ({
+SERIES_DE[LL('Press inclinado')] = [0, 1, 2].map((i) => ({
   fecha: lunes(i),
   series: [12, 10, 8, 6].map((n) => ({ reps: n, peso: 60, hecho: true }))
 }));

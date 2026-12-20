@@ -230,7 +230,10 @@ console.log('\n— El porcentaje se mueve mientras entrenas —');
   const iRef = APP.indexOf('function ponerReferencias(');
   const ref = iRef > 0 ? APP.slice(iRef, iRef + 900) : '';
   check('la referencia se repone al cargar', iRef > 0);
-  check('sale del historial de sesiones', /var hist = HISTORIAL\[nombre\];/.test(ref));
+  // POR LA LLAVE, no por el nombre tal cual: tres ejercicios suyos tenian
+  // el historial partido en dos por un espacio o una letra de mas.
+  check('sale del historial de sesiones',
+    /var hist = HISTORIAL\[llaveEjercicio\(nombre\)\];/.test(ref));
   check('y es el volumen de la última', /hist\[hist\.length - 1\]/.test(ref));
   // Por nombre y no por id de fila: así sobrevive a reordenar la rutina, y
   // si borras un ejercicio y lo recreas sigue comparando contra lo que

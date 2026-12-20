@@ -1196,7 +1196,7 @@
       enDeficit = !!(b && b.gasto > 0 && meta > 0 && meta < b.gasto * 0.95);
     }catch(e){}
 
-    var r = queTocaHoy(sinDiasMalos(SERIES_DE[nombre] || [], malos),
+    var r = queTocaHoy(sinDiasMalos(SERIES_DE[llaveEjercicio(nombre)] || [], malos),
                        semanaDeAguante(SEMANAS && SEMANAS[0], enDeficit, HOY));
     if(!r){ el.hidden = true; return; }
 
@@ -1225,7 +1225,7 @@
       pre.setAttribute('data-si-peso', r.peso);
       pre.setAttribute('data-si-reps', r.reps);
       pre.setAttribute('data-no-peso', r.antes);
-      pre.setAttribute('data-no-reps', ult2(SERIES_DE[nombre], malos));
+      pre.setAttribute('data-no-reps', ult2(SERIES_DE[llaveEjercicio(nombre)], malos));
       pre.setAttribute('data-desde', r.desde);
       pre.hidden = false;
       return;
@@ -1376,7 +1376,7 @@
       var el = card.querySelector('.ex-name');
       if(!el) return;
       var nombre = el.childNodes[0].textContent.trim();
-      var hist = HISTORIAL[nombre];
+      var hist = HISTORIAL[llaveEjercicio(nombre)];
       if(hist && hist.length) card.setAttribute('data-prev-vol', hist[hist.length - 1]);
       else card.removeAttribute('data-prev-vol');
       try{ pintarQueToca(card, nombre, malos); }
@@ -1414,16 +1414,59 @@
 
   document.getElementById('addExerciseBtn').addEventListener('click', function(){
     exNameInput.value = '';
+    if(typeof revisarParecido === 'function') revisarParecido();
     addExSheet.classList.add('open');
     setTimeout(function(){ exNameInput.focus(); }, 60);
   });
   function cerrarAddEx(){ addExSheet.classList.remove('open'); }
   addExSheet.addEventListener('click', function(e){ if(e.target === addExSheet) cerrarAddEx(); });
 
+  // ---- EL AVISO DE «YA TIENES UNO CASI IGUAL» ----
+  //
+  //  Se enseña MIENTRAS ESCRIBE y no al guardar, porque es el unico
+  //  momento en que arreglarlo no cuesta nada: despues hay que borrar el
+  //  ejercicio, crearlo bien y el historial ya quedo partido.
+  var exParecido = document.getElementById('exParecido');
+  var exParecidoTexto = document.getElementById('exParecidoTexto');
+  var exParecidoUsar = document.getElementById('exParecidoUsar');
+  var exSugerido = null;
+
+  function revisarParecido(){
+    var p = ejercicioParecido(exNameInput.value.trim());
+    // El que esta escribiendo tal cual no cuenta como parecido a si mismo.
+    if(p && p.nombre === exNameInput.value.trim()) p = null;
+    exSugerido = p ? p.nombre : null;
+    if(!p){ exParecido.hidden = true; return; }
+    exParecidoTexto.textContent = p.mismo
+      ? 'Ya tienes este ejercicio, escrito «' + p.nombre + '».'
+      : '¿Es el mismo que «' + p.nombre + '»? Si lo es, usa ese nombre o el historial se parte en dos.';
+    exParecidoUsar.textContent = 'Usar «' + p.nombre + '»';
+    exParecido.hidden = false;
+  }
+
+  exNameInput.addEventListener('input', revisarParecido);
+  exParecidoUsar.addEventListener('click', function(){
+    if(!exSugerido) return;
+    exNameInput.value = exSugerido;
+    revisarParecido();
+    exNameInput.focus();
+  });
+
   function agregarEjercicioEscrito(){
     var nombre = exNameInput.value.trim();
     if(!nombre){ exNameInput.focus(); return; }
+
+    // MISMA LLAVE, MISMO EJERCICIO: se adopta la forma que ya usaba, sin
+    // preguntar nada. «Peso muerto femoralcon barra» y «Peso muerto
+    // femoral con barra» no son dos ejercicios, son dos maneras de
+    // teclear uno; dejar las dos en la pantalla es enseñar dos tarjetas
+    // que se leen igual. Lo que se parece pero no es igual NO se toca:
+    // ahi puede haber un ejercicio nuevo de verdad, y ya se aviso arriba.
+    var p = ejercicioParecido(nombre);
+    if(p && p.mismo) nombre = p.nombre;
+
     exList.appendChild(nuevaTarjetaEjercicio(nombre));
+    recordarNombre(nombre);
     recalcAll();
     syncEmptyState();
     cerrarAddEx();
@@ -1592,9 +1635,20 @@
         // gráfica y la nota SIN volver a pedir nada. Sin esto, abrir la
         // gráfica justo después enseñaría «necesitas dos sesiones» sobre un
         // ejercicio con meses detrás.
-        if(HISTORIAL[viejo]){
-          HISTORIAL[nuevo] = (HISTORIAL[nuevo] || []).concat(HISTORIAL[viejo]);
-          delete HISTORIAL[viejo];
+        // CON LLAVE, «viejo» y «nuevo» PUEDEN SER LA MISMA, y entonces
+        // esto se duplicaria a si mismo y se borraria entero: arreglar
+        // «femoralcon» a «femoral con» dejaria el historial en nada. Son
+        // la misma siempre que el cambio sea solo de espacios, acentos o
+        // mayusculas, que es justo el caso que esta llave existe para
+        // tapar —y por tanto el que mas se va a usar—.
+        var lvV = llaveEjercicio(viejo), lvN = llaveEjercicio(nuevo);
+        if(lvV !== lvN && HISTORIAL[lvV]){
+          HISTORIAL[lvN] = (HISTORIAL[lvN] || []).concat(HISTORIAL[lvV]);
+          delete HISTORIAL[lvV];
+        }
+        if(lvV !== lvN && SERIES_DE[lvV]){
+          SERIES_DE[lvN] = (SERIES_DE[lvN] || []).concat(SERIES_DE[lvV]);
+          delete SERIES_DE[lvV];
         }
         if(NOTAS[viejo]){
           NOTAS[nuevo] = NOTAS[nuevo] ? (NOTAS[nuevo] + '\n\n' + NOTAS[viejo]) : NOTAS[viejo];
@@ -2123,8 +2177,10 @@
               : Number(e.volumen) || 0;
 
             if(!(vol > 0)) return;
-            (HISTORIAL[e.nombre] = HISTORIAL[e.nombre] || []).push(Math.round(vol));
-            (SERIES_DE[e.nombre] = SERIES_DE[e.nombre] || []).push({
+            var lv = llaveEjercicio(e.nombre);
+            recordarNombre(e.nombre);
+            (HISTORIAL[lv] = HISTORIAL[lv] || []).push(Math.round(vol));
+            (SERIES_DE[lv] = SERIES_DE[lv] || []).push({
               fecha: s.session_date,
               series: (Array.isArray(e.series) ? e.series : []).map(function(x){
                 return { reps: Number(x && x.reps) || 0,
@@ -2218,6 +2274,109 @@
   // Historial de volumen por sesión; "Guardar sesión" agrega el punto de hoy.
   // Volumen de sesiones anteriores por ejercicio. Se llena al guardar
   // sesiones; hasta entonces la gráfica avisa de que faltan datos.
+  // ---- LA LLAVE DEL HISTORIAL ----
+  //
+  //  `HISTORIAL` y `SERIES_DE` van por NOMBRE, y eso esta bien: sobrevive
+  //  a reordenar la rutina y a borrar y recrear un ejercicio. Lo que no
+  //  puede ir por nombre es la COMPARACION, porque el nombre lo teclea una
+  //  persona y una persona escribe «Peso muerto femoralcon barra».
+  //
+  //  Visto en datos de verdad el 19 de diciembre de 2026: de 24 ejercicios
+  //  suyos, tres tenian el historial partido en dos.
+  //
+  //    · «Dominadas al fallo» y «Domindas al fallo»            -falta una a-
+  //    · «Laterales con mancuerna» y «...con mancuernas»       -sobra una s-
+  //    · «Peso muerto femoral con barra» y «...femoralcon barra»  -un espacio-
+  //
+  //  Partido el historial, se parte todo lo que cuelga: dos tarjetas, dos
+  //  graficas, y un consejo calculado sobre una sola sesion. El tercero es
+  //  el peor de los tres porque es invisible: en la pantalla los dos
+  //  nombres se LEEN igual.
+  //
+  //  Esta llave arregla ese tercero -mayusculas, acentos, espacios y
+  //  signos- y no los dedazos, que son letras de verdad y los caza la
+  //  pantalla de agregar. Se usa en los dos lados, al escribir y al leer,
+  //  asi que no depende de en que orden carguen la rutina y las sesiones.
+  function llaveEjercicio(n){
+    var s = String(n == null ? '' : n).toLowerCase();
+    // `normalize` separa la tilde de la letra y luego se tira la tilde.
+    if(s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return s.replace(/[^a-z0-9]/g, '');
+  }
+
+  // CON QUE NOMBRE SE ESCRIBIO CADA UNO. La llave de arriba junta lo que
+  // es el mismo ejercicio, pero para AVISAR hace falta poder enseñar el
+  // nombre tal cual lo escribio la persona: «ya tienes Laterales con
+  // mancuernas» dice algo; «ya tienes lateralesconmancuernas» no.
+  var NOMBRE_DE = {};
+
+  // LA ULTIMA FORMA GANA, y es una decision, no un descuido.
+  //
+  //  Las sesiones se cargan con `order=session_date.asc` —de la mas vieja
+  //  a la mas nueva—, asi que la ultima que se recuerda es la mas
+  //  reciente: la que esta ahora mismo escrita en su tarjeta. Es la que
+  //  tiene sentido ofrecerle. Quedarse con la primera le propondria una
+  //  forma que lleva meses sin usar y que no reconoceria.
+  function recordarNombre(n){
+    var lv = llaveEjercicio(n);
+    if(lv) NOMBRE_DE[lv] = String(n);
+  }
+
+  // ---- CUANTAS LETRAS SEPARAN DOS NOMBRES ----
+  //
+  //  Levenshtein sobre las LLAVES, no sobre los nombres: comparar «Press
+  //  Banca» con «press  banca» daria tres de distancia por mayusculas y
+  //  un espacio, y son el mismo. Sobre las llaves esos dan cero y los
+  //  caza el aviso de «es el mismo»; aqui quedan los dedazos de verdad.
+  function letrasDeDiferencia(a, b){
+    if(a === b) return 0;
+    if(!a.length || !b.length) return Math.max(a.length, b.length);
+    var fila = [], i, j;
+    for(j = 0; j <= b.length; j++) fila[j] = j;
+    for(i = 1; i <= a.length; i++){
+      var ant = fila[0]; fila[0] = i;
+      for(j = 1; j <= b.length; j++){
+        var tmp = fila[j];
+        fila[j] = a.charAt(i-1) === b.charAt(j-1)
+          ? ant : Math.min(ant, fila[j], fila[j-1]) + 1;
+        ant = tmp;
+      }
+    }
+    return fila[b.length];
+  }
+
+  // ---- ¿YA TIENE UNO CASI IGUAL? ----
+  //
+  //  Devuelve `{ nombre, mismo }`. `mismo` en cierto es «esto ES el que ya
+  //  tiene, escrito distinto» —misma llave— y se puede adoptar sin
+  //  preguntar. En falso es «se parece mucho», y eso solo se avisa: puede
+  //  ser un ejercicio nuevo de verdad.
+  //
+  //  EL LISTON SUBE CON EL LARGO, y no es un adorno. Una letra de
+  //  diferencia entre «Curl» y «Cur» es media palabra; entre «Peso muerto
+  //  rumano con barra» y «Peso muerto romano con barra» es un dedazo. Con
+  //  un liston fijo de dos, «Remo» y «Remo T» saldrian como el mismo.
+  function ejercicioParecido(nombre){
+    var lv = llaveEjercicio(nombre);
+    if(!lv) return null;
+    if(NOMBRE_DE[lv]) return { nombre: NOMBRE_DE[lv], mismo: true };
+
+    var cerca = Math.min(2, Math.floor(lv.length / 6));
+    // NOMBRES CORTOS: NO SE ADIVINA. Y esto NO lo puede cazar ninguna
+    // prueba: con `cerca` en cero el bucle de abajo tampoco encontraria
+    // nada, porque distancia cero es la misma llave y esa ya se atrapo
+    // arriba. Quitarlo no cambia el resultado —solo recorre la lista
+    // entera en cada tecla—. Se queda por eso y porque dice la regla.
+    if(cerca < 1) return null;
+
+    var mejor = null, suya = 99;
+    Object.keys(NOMBRE_DE).forEach(function(k){
+      var d = letrasDeDiferencia(lv, k);
+      if(d <= cerca && d < suya){ suya = d; mejor = NOMBRE_DE[k]; }
+    });
+    return mejor ? { nombre: mejor, mismo: false } : null;
+  }
+
   var HISTORIAL = {};
 
   // LAS SERIES, no solo el volumen. `HISTORIAL` guarda un numero por sesion
@@ -2231,7 +2390,7 @@
   //  reordenar la rutina y a borrar y recrear un ejercicio.
   var SERIES_DE = {};
   function abrirGrafica(card, nombre){
-    var hist = (HISTORIAL[nombre] || []).slice();
+    var hist = (HISTORIAL[llaveEjercicio(nombre)] || []).slice();
     var volHoy = 0;
     Array.from(card.querySelectorAll('.sets-table tr')).forEach(function(tr){
       var ins = tr.querySelectorAll('.set-input');
@@ -7169,11 +7328,13 @@
         series.push({ reps: reps, peso: peso, hecho: !!tr.querySelector('.set-check.done') });
       });
       if(vol > 0){
-        if(!HISTORIAL[nombre]) HISTORIAL[nombre] = [];
-        HISTORIAL[nombre].push(vol);
+        var lvG = llaveEjercicio(nombre);
+        recordarNombre(nombre);
+        if(!HISTORIAL[lvG]) HISTORIAL[lvG] = [];
+        HISTORIAL[lvG].push(vol);
         // Y sus series, para que el consejo de la proxima vez cuente con
         // hoy sin esperar a recargar la app.
-        (SERIES_DE[nombre] = SERIES_DE[nombre] || []).push({
+        (SERIES_DE[lvG] = SERIES_DE[lvG] || []).push({
           fecha: fecha, series: series.slice()
         });
 
@@ -7374,8 +7535,9 @@
       // sería mentir al revés.
       if(!habiaSesion) delete SESIONES[fecha];
       detalle.forEach(function(d){
-        if(HISTORIAL[d.nombre]) HISTORIAL[d.nombre].pop();
-        if(SERIES_DE[d.nombre]) SERIES_DE[d.nombre].pop();
+        var lvD = llaveEjercicio(d.nombre);
+        if(HISTORIAL[lvD]) HISTORIAL[lvD].pop();
+        if(SERIES_DE[lvD]) SERIES_DE[lvD].pop();
       });
       // Y lo que se VE, que era lo que faltaba por deshacer.
       palomitasAntes.forEach(function(v){ v.classList.add('done'); });

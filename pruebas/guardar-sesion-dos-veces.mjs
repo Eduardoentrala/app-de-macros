@@ -137,6 +137,15 @@ function montar({ filasQueYaHay = [], fallaLaConsulta = false,
     // pestanas, y lo que esta prueba mira es cuantas filas salen.
     marcarDiaEntrenado: () => {},
     pintarDiasHechos: () => {},
+    // Tambien fuera del trozo que se corta. Sin esto el fallo que sale no
+    // es el de verdad: el nombre nuevo revienta DENTRO del `.then`, corre
+    // el deshacer, y lo que se ve es el error de OTRA cosa.
+    apuntarFallo: () => {},
+    // La llave del historial. Aqui va un doble porque esta prueba cuenta
+    // filas, no mira el historial; el que lo mira es `chequeo`.
+    llaveEjercicio: (n) => String(n || ''),
+    // Y el mapa de «con que nombre se escribio», que vive al lado.
+    recordarNombre: () => {},
     // Lo que pide el selector de día, que vive en el mismo trozo que se
     // corta y se evalúa al registrarse los manejadores. No es parte de lo
     // que esta prueba mira; es el precio de cortar por bloques y no por
