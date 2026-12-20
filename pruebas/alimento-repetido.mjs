@@ -84,7 +84,7 @@ console.log('\nLa hoja para preguntar');
   ok(/id="preguntaTitulo"/.test(HTML) && /id="preguntaTexto"/.test(HTML),
      'y el título y el texto se ponen desde el código: sirve para más preguntas');
 
-  const f = sacar('  function preguntar(titulo, texto, textoSi){', '\n  }');
+  const f = sacar('  function preguntar(titulo, texto, textoSi, rojo){', '\n  }');
   ok(!!f && /new Promise/.test(f), 'devuelve una promesa, para poder esperarla');
   ok(!!f && /if\(e\.target === hoja\) cerrar\(false\)/.test(f),
      'y tocar fuera es cancelar, como en el resto de las hojas');

@@ -1558,3 +1558,53 @@
   flex:none;padding:6px 11px;font-size:12.5px;border-radius:9px;
   border-color:currentColor;color:inherit;
 }
+
+/* ---- Hoja de accion, como las de iOS ----
+   Medidas tomadas del sistema y no inventadas: esquinas de 14, altura de
+   boton de 57, texto de 20 para la accion y de 13 para la cabecera, y
+   media raya de separacion. Son las que hacen que se lea como del
+   telefono y no como de una pagina web. */
+.hoja-accion{
+  flex-direction:column;justify-content:flex-end;
+  padding:0 8px calc(8px + var(--sab));
+}
+.accion-pila{
+  width:100%;max-width:520px;display:flex;flex-direction:column;gap:8px;
+}
+.hoja-accion.open .accion-pila{
+  /* La curva de iOS: sale rapido y frena largo. Un ease-out normal se
+     nota plano al lado de esta. */
+  animation:subirAccion .36s cubic-bezier(.32,.72,0,1);
+}
+@keyframes subirAccion{ from{ transform:translateY(102%); } to{ transform:translateY(0); } }
+.accion-grupo,.accion-cancelar{
+  border-radius:14px;overflow:hidden;background:var(--accion-bg);
+  -webkit-backdrop-filter:blur(20px) saturate(180%);
+  backdrop-filter:blur(20px) saturate(180%);
+}
+.accion-cab{
+  padding:17px 16px 15px;text-align:center;
+  border-bottom:.5px solid var(--accion-linea);
+}
+.accion-cab h4{margin:0 0 3px;font:600 13px/1.3 sans-serif;color:var(--ink-soft);}
+.accion-cab p{
+  margin:0;font:400 13px/1.38 sans-serif;color:var(--ink-soft);
+  /* Los saltos del texto llegan como saltos de linea de verdad -«Copiar
+     el plan» manda dos-, y sin esto salen como un espacio y el parrafo
+     se vuelve un ladrillo. */
+  white-space:pre-line;
+}
+.accion-cab p:empty{display:none;}
+.accion-btn{
+  width:100%;min-height:57px;padding:0 16px;border:none;background:none;
+  -webkit-appearance:none;appearance:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  font:400 20px/1.2 sans-serif;color:var(--azul);
+  transition:background .12s;
+}
+.accion-btn:active{background:var(--accion-pulsado);}
+.accion-cancelar{font-weight:600;}
+/* LA DESTRUCTIVA, EN ROJO. Solo la de arriba: «Cancelar» nunca es roja,
+   porque cancelar no rompe nada y pintarlo de alarma lo confunde con lo
+   que si la rompe. */
+.hoja-accion.rojo .accion-grupo .accion-btn{color:var(--red);}

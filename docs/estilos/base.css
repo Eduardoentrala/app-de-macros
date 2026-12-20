@@ -22,6 +22,11 @@
   --azul-linea:#bfe3f0;
   --red:#e0473e;
   --red-soft:#fbe9e8;
+  /* El material de una hoja de accion: translucido y con desenfoque
+     detras, que es lo que la separa del fondo sin una sombra dura. */
+  --accion-bg:rgba(255,255,255,.82);
+  --accion-linea:rgba(60,60,67,.18);
+  --accion-pulsado:rgba(0,0,0,.08);
   --amber:#c8790a;
   --amber-soft:#fdf1de;
   --shadow:0 1px 2px rgba(20,20,25,.04), 0 8px 24px -12px rgba(20,20,25,.12);
@@ -62,6 +67,9 @@
   --azul-linea:#1b3b48;
   --red:#ff6b62;
   --red-soft:#2c1615;
+  --accion-bg:rgba(37,37,39,.84);
+  --accion-linea:rgba(120,120,128,.40);
+  --accion-pulsado:rgba(255,255,255,.10);
   --amber:#e2a13a;
   --amber-soft:#2e2411;
   --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
@@ -98,6 +106,9 @@
     --azul-linea:#1b3b48;
     --red:#ff6b62;
     --red-soft:#2c1615;
+    --accion-bg:rgba(37,37,39,.84);
+    --accion-linea:rgba(120,120,128,.40);
+    --accion-pulsado:rgba(255,255,255,.10);
     --amber:#e2a13a;
   --amber-soft:#2e2411;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);

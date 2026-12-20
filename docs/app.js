@@ -1597,7 +1597,7 @@
       preguntar('¿Quitar ' + nombre + '?',
                 'Se va de este día. Lo que ya entrenaste no se borra: si lo vuelves '
                 + 'a agregar con el mismo nombre, su historial y su gráfica siguen ahí.',
-                'Quitar')
+                'Quitar', true)
         .then(function(si){
           if(!si) return;
           card.remove();
@@ -6770,7 +6770,7 @@
   //  «eduardoentrala.github.io dice:» encima, que delata que esto es una
   //  pagina web. Los cuatro `confirm()` que quedan son de cosas que se hacen
   //  una vez al ano -suspender a alguien, borrar-; este se va a ver seguido.
-  function preguntar(titulo, texto, textoSi){
+  function preguntar(titulo, texto, textoSi, rojo){
     return new Promise(function(listo){
       var hoja = document.getElementById('preguntaSheet');
       var si = document.getElementById('preguntaSi');
@@ -6800,6 +6800,11 @@
       tit.textContent = titulo;
       txt.textContent = texto;
       si.textContent = textoSi || 'Sí';
+      // SE PONE Y SE QUITA EN CADA APERTURA, no solo se anade. La hoja es
+      // una sola para toda la app: si solo se anadiera, la primera
+      // pregunta roja dejaria rojas todas las siguientes, incluida
+      // «Copiar el plan», que no borra nada.
+      hoja.classList.toggle('rojo', !!rojo);
 
       var cerrar = function(respuesta){
         hoja.classList.remove('open');
@@ -21912,7 +21917,7 @@
     preguntar('¿Borrar la conversación?',
               'Se va entera y no se puede recuperar. Las consultas que ya ' +
               'gastaste no vuelven.',
-              'Sí, borrar').then(function(si){
+              'Sí, borrar', true).then(function(si){
       if(!si) return;
       // En el sitio y no reasignando: `apuntarPropuesta` y el envío guardan
       // referencias a este mismo array.
