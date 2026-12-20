@@ -62,7 +62,8 @@ function fn(cabecera) {
   return null;
 }
 
-const partes = [fn('function quitarCalorias('), fn('function metaDelDia(')];
+const partes = [fn('function quitarCalorias('), fn('function sinNegativos('),
+                fn('function metaDelDia(')];
 if (partes.some((p) => !p)) {
   console.log('\n  FALLA  no existen `quitarCalorias` / `metaDelDia`: el alcohol de ' +
               'los días de antes\n         sigue sin descontarse del saldo de la semana');
