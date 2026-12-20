@@ -435,19 +435,12 @@ table.week-table tr.today td{font-weight:800;}
 }
 
 
-/* ---- Preguntar antes de hacer algo ----
-   Dos botones en una fila: cancelar a la izquierda y confirmar a la
-   derecha, como en iOS. El de cancelar NO es rojo ni gris apagado -no es
-   una advertencia, es la otra mitad de una pregunta normal- y va con el
-   mismo peso visual que las pastillas del resto de la app. */
-.pregunta-botones{display:flex;gap:10px;margin-top:16px;}
-.pregunta-botones button{
-  flex:1;height:48px;border:none;border-radius:14px;cursor:pointer;
-  font:700 14px/1 sans-serif;
-}
-#preguntaNo{background:var(--pill-bg);color:var(--ink);}
-.pregunta-botones .btn-primary{margin:0;width:auto;}
-.pregunta-botones button:active{opacity:.6;}
+/* ---- Preguntar antes de hacer algo ---- */
+/* La hoja de «¿seguro?» ya no tiene dos botones en fila: es una hoja de
+   acción de iOS y se viste en pantallas.css, con `.accion-btn`. Lo que
+   había aquí se quedó colgado del diseño anterior, y `#preguntaNo` pintaba
+   «Cancelar» de negro: un selector de id gana a cualquier clase, así que
+   la regla nueva no se aplicaba y nadie veía por qué. */
 
 
 /* ---- «Aceptar» de las metas de macros ----
