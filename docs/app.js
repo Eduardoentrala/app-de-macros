@@ -1570,8 +1570,42 @@
     var card = act.closest('.exercise-card');
     var nombre = card.querySelector('.ex-name').childNodes[0].textContent.trim();
 
+    // PREGUNTAR ANTES DE QUITAR.
+    //
+    //  El tache está a un dedo del de notas y del de subir, y esto se usa
+    //  en el gimnasio con el teléfono en una mano. Quitar un ejercicio sin
+    //  preguntar se hace sin querer, y rehacerlo es volver a escribir el
+    //  nombre y las series.
+    //
+    //  SE DICE LO QUE NO SE PIERDE, que es lo que da miedo al leer la
+    //  pregunta. La rutina vive en `routine_exercises` y el historial en
+    //  `workout_sessions`; quitar la tarjeta solo toca la primera, porque
+    //  `guardarDia` no escribe sesiones. Volviendo a agregarlo CON EL
+    //  MISMO NOMBRE, su gráfica y su consejo siguen enteros. De ahí que la
+    //  frase diga «con el mismo nombre» y no «vuelve a agregarlo» a secas:
+    //  con otro nombre el historial se queda donde estaba y la tarjeta
+    //  nueva nace vacía.
+    //
+    //  Y HAY QUE VOLVER A PROGRAMAR EL GUARDADO. El `click` ya disparó
+    //  `programarGuardado` al pulsar el tache, pero ese guarda la pantalla
+    //  TAL COMO ESTABA -la tarjeta aún estaba ahí-. Si contestar lleva más
+    //  de 900 ms, ese guardado ya salió y nadie encola otro: la tarjeta
+    //  desaparecería de la pantalla y volvería al recargar. Sin la
+    //  pregunta esto no pasaba, porque el borrado era síncrono y el reloj
+    //  de 900 ms siempre le veía ya fuera.
     if(act.dataset.act === 'quitar'){
-      card.remove(); syncEmptyState(); toast('toastRutina', 'Ejercicio quitado'); return;
+      preguntar('¿Quitar ' + nombre + '?',
+                'Se va de este día. Lo que ya entrenaste no se borra: si lo vuelves '
+                + 'a agregar con el mismo nombre, su historial y su gráfica siguen ahí.',
+                'Quitar')
+        .then(function(si){
+          if(!si) return;
+          card.remove();
+          syncEmptyState();
+          programarGuardado();
+          toast('toastRutina', nombre + ' quitado');
+        });
+      return;
     }
     if(act.dataset.act === 'subir'){
       var prev = card.previousElementSibling;
