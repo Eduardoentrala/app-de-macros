@@ -3623,6 +3623,101 @@
     document.getElementById('gastoNota').textContent =
       'Medido con ' + g.semanas + ' semanas y ' + g.dias + ' días apuntados: ' +
       comparado + '.';
+
+    pintarDesvioMetas();
+  }
+
+  // ---- CUANDO SUS METAS YA NO VAN CON SU OBJETIVO ----
+  //
+  //  La app mide su gasto real y lo enseña justo aquí arriba. Y sabe qué
+  //  objetivo tiene. Lo que no hacía era RESTAR una cosa de la otra.
+  //
+  //  Pasa sin que nadie toque nada. Las metas se ponen una vez; el gasto
+  //  medido se afina solo, semana a semana, con lo que se va apuntando.
+  //  Los dos números se separan en silencio, y quien lo mira ve su
+  //  objetivo y unas calorías sin manera de saber que ya no van juntos:
+  //  la pantalla le sigue prometiendo un ritmo de kilos por semana que
+  //  esas metas dejaron de dar hace tiempo.
+  //
+  //  NO SE TOCAN LOS GRAMOS. Dos líneas más arriba pone «Tú pones los
+  //  gramos» y eso es deliberado: son las calorías de todos los días.
+  //  Esto las resta y lo dice; moverlas es de quien las puso.
+  //
+  //  SE CALLA SIN MEDICIÓN. Comparar contra la fórmula sería comparar
+  //  contra la estimación de población que esta misma app ya decidió no
+  //  creerse. Sin `medido`, no hay aviso.
+  //
+  //  Y SE CALLA POR DEBAJO DE 100. Es el paso más pequeño que el propio
+  //  afinado se permite mover en una semana (`nivelDeAfinado`); por debajo
+  //  de eso el aviso sería ruido sobre algo que no se va a mover.
+  //
+  //  Se reutiliza `macrosPara`, que es la cuenta de verdad —con su suelo,
+  //  su t.m.b. y los topes de la salud declarada—. Escribir aquí un
+  //  `gasto * 0,80` a mano habría dado un número distinto del que la app
+  //  le pondría si tocara el objetivo, y entonces el aviso mentiría.
+  function desvioDeMetas(){
+    if(!AJUSTE || !reg || !AJUSTE[reg.objetivo]) return null;
+    var base, quiere;
+    try{
+      base = gastoParaDecidir();
+      if(!base || !base.medido) return null;
+      quiere = macrosPara(base, reg.objetivo, condicionesElegidas());
+    }catch(e){ return null; }
+    if(!quiere || !(quiere.cal > 0) || !(base.gasto > 0)) return null;
+
+    var tiene = Math.round(calDe(metasVigentes || leerMetas()));
+    if(!(tiene > 0)) return null;
+
+    var dif = tiene - quiere.cal;
+    if(Math.abs(dif) < 100) return null;
+
+    return {
+      tiene: tiene,
+      pide: quiere.cal,
+      dif: dif,
+      // Los dos ritmos con la MISMA cuenta que usa el registro, para que
+      // las dos cifras de la frase sean comparables entre sí.
+      ritmoAhora: (tiene - base.gasto) * 7 / KCAL_POR_KG,
+      ritmoPide: quiere.kgSemana
+    };
+  }
+
+  function pintarDesvioMetas(){
+    var caja = document.getElementById('desvioBox');
+    if(!caja) return;
+
+    var d = null;
+    try{ d = desvioDeMetas(); }catch(e){}
+    if(!d){ caja.hidden = true; return; }
+
+    caja.hidden = false;
+    var sobran = d.dif > 0;
+
+    document.getElementById('desvioTit').textContent =
+      sobran ? 'Tus metas van por encima' : 'Tus metas van por debajo';
+
+    document.getElementById('desvioCal').textContent =
+      (sobran ? '+' : '−') + mil(Math.abs(d.dif)) + ' cal';
+
+    // Se dicen los DOS RITMOS y no solo la diferencia en calorías: un
+    // puñado de calorías no le dice nada a nadie, y «~0,20 en vez de
+    // ~0,45 kg por semana» sí.
+    // Es la misma razón por la que el registro enseña kilos por semana y
+    // no «déficit del 20%», escrita en el comentario de `textoRitmo`.
+    document.getElementById('desvioNota').textContent =
+      'Tienes puestas ' + mil(d.tiene) + ' cal al día. Con tu gasto medido, '
+      + (NOMBRE_OBJ[reg.objetivo] || '').toLowerCase() + ' pide ' + mil(d.pide)
+      + ': con las tuyas vas a ' + textoRitmo(d.ritmoAhora)
+      + ' en vez de ' + ritmoCorto(d.ritmoPide)
+      + '. Los gramos los pones tú: esto solo te lo resta.';
+  }
+
+  // El segundo ritmo de la frase, sin repetir «kg por semana» ni el verbo
+  // que ya puso el primero: «bajar ~0,20 kg por semana en vez de ~0,45»,
+  // y no «... en vez de bajar ~0,45 kg por semana».
+  function ritmoCorto(k){
+    return Math.abs(k) < 0.05 ? 'mantener el peso'
+         : '~' + Math.abs(k).toFixed(2).replace('.', ',');
   }
 
   // Cambiar los macros pide confirmación, enseñando las calorías de antes y

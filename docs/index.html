@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '36b9bd9e8a';
+    var SELLO = 'd935b007a1';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -2335,7 +2335,19 @@
                 <span>Tu gasto real</span>
                 <b id="gastoReal">—</b>
               </div>
-              <div class="calc-note" id="gastoNota">—</div>
+              <div class="calc-note" id="gastoNota">&mdash;</div>
+            </div>
+
+            <!-- La resta que nadie hacía: lo que tiene puesto contra lo que
+                 su objetivo pide con su gasto MEDIDO. Va pegada a la
+                 tarjeta del gasto porque es su continuación: ese número
+                 solo sirve si alguien lo compara con algo. -->
+            <div class="calc-box desvio-metas" id="desvioBox" hidden style="margin-top:10px;">
+              <div class="calc-line">
+                <span id="desvioTit">&mdash;</span>
+                <b id="desvioCal">&mdash;</b>
+              </div>
+              <div class="calc-note" id="desvioNota">&mdash;</div>
             </div>
           </div>
 
@@ -2952,7 +2964,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '36b9bd9e8a';
+    var SELLO = 'd935b007a1';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

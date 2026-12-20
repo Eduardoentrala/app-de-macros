@@ -530,3 +530,11 @@ table.week-table tr.today td{font-weight:800;}
 #recetaPreview{
   margin:9px 0 0;font:700 13px/1.4 sans-serif;color:var(--ink);text-align:left;
 }
+
+/* ---- Cuando sus metas ya no van con su objetivo ---- */
+/*  Se separa de la tarjeta del gasto que tiene encima con una franja, no
+    con un fondo de alarma: no es una urgencia, es una resta que nadie
+    estaba haciendo. El ámbar es el mismo de los recordatorios del Diario,
+    que en esta app ya significa «esto es para ti, cuando puedas». */
+.desvio-metas{border-left:3px solid var(--rec-peso-ink);}
+.desvio-metas .calc-line b{color:var(--rec-peso-ink);}
