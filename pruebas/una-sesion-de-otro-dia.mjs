@@ -144,6 +144,10 @@ console.log('\nEl cronómetro de hoy no se le cuelga a la sesión de ayer');
       // La marca de dia hecho, que vive fuera de `guardarSesionAhora`.
       'marcarDiaEntrenado', 'pintarDiasHechos', `
       var guardandoSesion = false;
+      // La llave del historial, que tambien vive fuera del trozo. Un doble
+      // basta: esta prueba mira a que FECHA va la sesion, no el historial.
+      function llaveEjercicio(n){ return String(n || ''); }
+      function recordarNombre(){}
       function diaDeLaSesion(){ return DIA_SESION || HOY; }
       ${sinC(f)}
       return guardarSesionAhora;

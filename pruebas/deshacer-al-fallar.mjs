@@ -160,7 +160,12 @@ console.log('\n— Y una sesión de entreno que no se guarda —');
   // que el cierre automatico de las dos horas no meta el entrenamiento de
   // anoche en el dia de hoy.
   check('se deshace la sesión', /delete SESIONES\[fecha\];/.test(fn));
-  check('y el historial de volumen', /HISTORIAL\[d\.nombre\]\.pop\(\);/.test(fn));
+  // Por la llave, igual que al escribirlo: deshacer tiene que quitar la
+  // fila de donde se puso, y se puso bajo la llave.
+  check('y el historial de volumen',
+    /var lvD = llaveEjercicio\(d\.nombre\);/.test(fn) &&
+    /HISTORIAL\[lvD\]\.pop\(\);/.test(fn) &&
+    /SERIES_DE\[lvD\]\.pop\(\);/.test(fn));
 
   // LO QUE FALTABA, y era justo lo que se ve.
   check('se apunta qué palomitas estaban puestas',

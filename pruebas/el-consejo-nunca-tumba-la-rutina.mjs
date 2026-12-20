@@ -60,7 +60,19 @@ function montar(nombre) {
 
 // `ponerReferencias` de verdad, con todo lo que toca, y los fallos
 // apuntados en una lista para poder mirarlos.
+// LA LLAVE DE VERDAD, sacada del fichero. El historial ya no se guarda
+// bajo el nombre tal cual sino bajo su llave -sin mayusculas, acentos ni
+// espacios-, y los casos de prueba se escriben con el nombre tal cual.
+// Una copia escrita aqui se quedaria atras el dia que la llave cambie.
+const LL = new Function(
+  `${(APP.match(/  function llaveEjercicio\([^)]*\)[\s\S]*?\n  \}/) || [''])[0]}
+   return llaveEjercicio;`)();
+
 function correr(SERIES_DE, nombre, masNombres) {
+  // Los casos se escriben por nombre; aqui se dejan donde la app mira.
+  const porLlave = {};
+  Object.keys(SERIES_DE || {}).forEach((k) => { porLlave[LL(k)] = SERIES_DE[k]; });
+  SERIES_DE = porLlave;
   const cards = [nombre].concat(masNombres || []).map(montar);
   const card = cards[0];
   const fallos = [];
@@ -68,6 +80,13 @@ function correr(SERIES_DE, nombre, masNombres) {
   new Function('exList', 'SERIES_DE', 'HISTORIAL', 'SEMANAS', 'HOY',
     'gastoEstimado', 'calDe', 'leerMetas', 'recalcAll', 'apuntarFallo', `
     var TOPE_REPS = ${(APP.match(/var TOPE_REPS = (\d+);/) || [])[1]};
+    // llaveEjercicio vive fuera del trozo que se corta, y de ella cuelgan
+    // ahora las lecturas del historial. Va DE VERDAD, sacada del fichero:
+    // un doble que devolviera el nombre tal cual taparia justo lo que
+    // esta funcion arregla. (Sin comillas invertidas en este comentario:
+    // esto esta DENTRO de una plantilla y una sola la parte en dos.)
+    ${(APP.match(/  function llaveEjercicio\([^)]*\)[\s\S]*?\n  \}/) || [''])[0]}
+
     ${fn('function repsQueCuestaElDisco(')}
     ${fn('function rangoDeTrabajo(')}
     ${fn('function seriesQueCuentan(')}
