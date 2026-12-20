@@ -634,3 +634,131 @@
   padding-left:2px;
 }
 .chq-pend:active{transform:scale(.985);}
+
+/* ================================================================
+   EL DIARIO CABE EN UNA PANTALLA, EN CUALQUIER TELEFONO
+   ================================================================
+
+   Antes esto se apreto a mano -«el anillo encogio a 112 px»- contra un
+   telefono concreto. Dejo de caber en cuanto crecio el contenido, y en
+   un Android pequeno no habia cabido nunca.
+
+   Ahora cada hueco se mide contra EL ESPACIO QUE DE VERDAD HAY, con
+   `cqh`: la altura del propio `.scroll`. No sirve `vh`, porque la app
+   vive de dos formas distintas -instalada ocupa `100dvh` menos la isla
+   dinamica, y en el navegador de escritorio es un marco de tamano
+   fijo-, y `vh` solo acierta en una de las dos. `cqh` acierta en las
+   dos porque mide el hueco, no la ventana.
+
+   ESA ISLA ERA MEDIA EXPLICACION. En un iPhone 16 Pro la pantalla son
+   852, pero `padding-top:var(--sat)` se queda 59 para la isla: el hueco
+   real son 739, no 798. Midiendolo en el navegador -donde `--sat` vale
+   0- parecia que cabia de sobra.
+
+   Cada medida va en `clamp(suelo, coeficiente x apriete, techo)`:
+
+     · El TECHO es lo que habia antes. Nada crece ni se estira nunca.
+     · El SUELO es hasta donde encoge sin leerse mal. Por debajo NO se
+       sigue encogiendo: se vuelve a poder deslizar. Una pantalla con
+       scroll es mejor que una ilegible.
+     · `--apriete` es UN SOLO NUMERO para los veintiuno. Si algun dia se
+       anade una fila fija aqui, se baja ese numero y ya; no hay que
+       volver a repartir hueco a mano. Esta en 0.86 porque es el valor
+       que midiendo hace que quepa el DIA PEOR: con el recordatorio de
+       pesarte abierto, en un Android de 800 de alto. Sin ese aviso
+       sobraria sitio, pero ese aviso tambien es un dia normal.
+
+   Medido con el recordatorio abierto: iPhone Pro, iPhone 14, mini/SE,
+   Pixel, Galaxy y Android de 800 caben. Un Android de 640 toca suelo y
+   se desliza; ahi no hay sitio y encoger mas seria mentir.
+   ================================================================ */
+
+.app-view[data-view="diario"] > .scroll{
+  /* El contenedor contra el que se miden los `cqh` de aqui abajo. Es el
+     hueco visible, no el contenido: justo lo que hay que repartir. */
+  container-type:size;
+  container-name:diario;
+  --apriete:.86;
+
+  /* Y ADEMAS SE REPARTE EL SOBRANTE.
+     Solo con encoger, en una pantalla holgada quedaba un agujero de 110
+     px entre «Snack» y la barra de abajo: cabia, pero se veia encogido,
+     no comodo. Con esto la tarjeta del anillo se queda el sitio que
+     sobre y el agujero baja a 18 px. */
+  display:flex;
+  flex-direction:column;
+}
+
+/* NADIE PUEDE ENCOGER. Esto no es adorno y casi se me cuela:
+   `.meals-wrap` lleva `overflow:hidden` por las esquinas redondeadas,
+   asi que si el flex le quita alto, las filas de abajo -Cena y Snack-
+   se CORTAN DENTRO y desaparecen. Y como el contenido ya "cabia", no
+   salia barra de desplazamiento: no habia forma de llegar a ellas.
+   Con `flex-shrink:0` el contenido manda; si no cabe, se desliza, que
+   es molesto pero no esconde nada. */
+.app-view[data-view="diario"] > .scroll > *{flex-shrink:0;}
+#pane-hoy{flex:1 0 auto;display:flex;flex-direction:column;}
+#pane-hoy > *{flex-shrink:0;}
+/* La unica que crece. Centra lo suyo, asi que el sobrante se reparte
+   arriba y abajo del anillo en vez de amontonarse al final. */
+#pane-hoy .ring-card{flex:1 0 auto;justify-content:center;}
+
+/* ---- La cabecera ---- */
+.app-view[data-view="diario"] .header{
+  padding:clamp(8px,calc(1.75cqh * var(--apriete)),14px) 20px
+          clamp(5px,calc(1.25cqh * var(--apriete)),10px);
+}
+.app-view[data-view="diario"] .greeting{
+  font-size:clamp(18px,calc(2.76cqh * var(--apriete)),22px);
+}
+.app-view[data-view="diario"] .subdate{
+  margin-top:clamp(1px,calc(.4cqh * var(--apriete)),3px);
+}
+
+/* ---- Las dos pestanas y los dos accesos ---- */
+.app-view[data-view="diario"] .tabrow{
+  padding:clamp(2px,calc(.75cqh * var(--apriete)),6px) 20px 0;
+}
+.app-view[data-view="diario"] .tabrow button{
+  padding:clamp(6px,calc(1.25cqh * var(--apriete)),10px) 0;
+}
+.app-view[data-view="diario"] .quickrow{
+  padding:clamp(6px,calc(1.5cqh * var(--apriete)),12px) 16px
+          clamp(2px,calc(.5cqh * var(--apriete)),4px);
+}
+.app-view[data-view="diario"] .quick-item{
+  padding:clamp(6px,calc(1.13cqh * var(--apriete)),9px) 12px;
+}
+
+/* ---- Los dos rotulos: «Tu dia de hoy» y «Mis comidas» ---- */
+#pane-hoy .section-label{
+  padding:clamp(4px,calc(1.13cqh * var(--apriete)),9px) 20px
+          clamp(2px,calc(.75cqh * var(--apriete)),6px);
+}
+
+/* ---- El anillo ----
+   El SVG llevaba `width="132" height="132"` en el atributo, que manda
+   sobre el tamano del envoltorio. Con `width:100%` pasa a seguirlo, y
+   como tiene `viewBox` y `pathLength="100"` escala solo: el trazo sigue
+   midiendose en porcentaje y el JavaScript no se entera de nada. */
+#pane-hoy .ring-card{
+  padding:clamp(8px,calc(2cqh * var(--apriete)),16px) 18px
+          clamp(3px,calc(.75cqh * var(--apriete)),6px);
+  margin:0 16px clamp(4px,calc(1cqh * var(--apriete)),8px);
+}
+#pane-hoy .ring-label{margin-bottom:clamp(4px,calc(1.25cqh * var(--apriete)),10px);}
+#pane-hoy .ring-wrap{
+  width:clamp(92px,calc(16.54cqh * var(--apriete)),132px);
+  height:clamp(92px,calc(16.54cqh * var(--apriete)),132px);
+}
+#pane-hoy .ring-wrap svg{width:100%;height:100%;}
+#pane-hoy .ring-num{font-size:clamp(22px,calc(3.76cqh * var(--apriete)),30px);}
+#pane-hoy .macros{margin-top:clamp(6px,calc(1.75cqh * var(--apriete)),14px);}
+#pane-hoy .dots{
+  margin:clamp(3px,calc(.75cqh * var(--apriete)),6px) 0
+         clamp(2px,calc(.5cqh * var(--apriete)),4px);
+}
+
+/* ---- Las cuatro comidas ---- */
+#pane-hoy .meal-row{padding:clamp(7px,calc(1.63cqh * var(--apriete)),13px) 18px;}
+#pane-hoy .meals-wrap{margin:0 16px clamp(6px,calc(2.5cqh * var(--apriete)),20px);}
