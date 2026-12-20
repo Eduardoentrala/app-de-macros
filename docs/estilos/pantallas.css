@@ -1603,7 +1603,15 @@
   transition:background .12s;
 }
 .accion-btn:active{background:var(--accion-pulsado);}
-.accion-cancelar{font-weight:600;}
+.accion-cancelar{
+  font-weight:600;
+  /* EL FONDO SE REPITE AQUI A PROPOSITO. «Cancelar» lleva las dos clases,
+     y `.accion-btn{background:none}` esta mas abajo con la misma
+     especificidad, asi que gana el orden y la tarjeta se quedaba
+     transparente: se veia el texto azul flotando sobre el fondo oscuro,
+     sin nada que lo recogiera. Visto en la app, no leyendo el fichero. */
+  background:var(--accion-bg);
+}
 /* LA DESTRUCTIVA, EN ROJO. Solo la de arriba: «Cancelar» nunca es roja,
    porque cancelar no rompe nada y pintarlo de alarma lo confunde con lo
    que si la rompe. */

@@ -190,5 +190,36 @@ console.log('\nY no queda ningún borrado de tarjeta sin preguntar');
      'buscado en el fichero sin comentarios: un comentario no es la regla');
 }
 
+// ------------------------------------------------------------------
+// LA TARJETA DE «CANCELAR» TIENE FONDO. Lleva las dos clases
+// -`accion-btn` y `accion-cancelar`- y las dos pesan igual, así que
+// decide el ORDEN en el fichero. Con `.accion-btn{background:none}`
+// debajo, la tarjeta se quedaba transparente y el texto azul flotaba
+// sobre el fondo oscuro sin nada que lo recogiera. Leyendo el CSS la
+// regla parecía correcta; solo se vio mirando la app.
+console.log('\nY la hoja se ve como una hoja de iOS');
+{
+  // SIN COMENTARIOS. Uno de ellos cita `.accion-btn{background:none}`, y
+  // esa llave de cierre parte cualquier búsqueda de «dentro de la regla».
+  // Es la misma trampa que ya costó un rato en otra prueba: lo que se
+  // mide es la regla, nunca su explicación.
+  const CSS = readFileSync(join(RAIZ, 'docs', 'estilos', 'pantallas.css'), 'utf8')
+    .replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '');
+  const iBtn = CSS.indexOf('.accion-btn{');
+  const iCan = CSS.lastIndexOf('.accion-cancelar{');
+  ok(iBtn >= 0 && iCan > iBtn,
+     'la regla de «Cancelar» va DESPUÉS de la de los botones',
+     'si no, `background:none` le quita el fondo y la tarjeta desaparece');
+  ok(/\.accion-cancelar\{[^}]*background:var\(--accion-bg\)/s.test(CSS.slice(iCan)),
+     'y se repite su fondo ahí, para ganar el orden');
+  ok(/\.hoja-accion\.rojo [^{]*\.accion-btn\{color:var\(--red\)/.test(CSS),
+     'la acción destructiva es roja');
+  ok(!/\.accion-cancelar[^{]*\{[^}]*color:var\(--red\)/s.test(CSS),
+     'y «Cancelar» nunca lo es',
+     'cancelar no rompe nada: pintarlo de alarma lo confunde con lo que sí');
+  ok(/env\(safe-area-inset/.test(CSS) === false,
+     'y usa `var(--sab)`, no `env()` a mano, como el resto de la app');
+}
+
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan\n');
 process.exit(fallan ? 1 : 0);
