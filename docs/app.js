@@ -1506,7 +1506,13 @@
     if(clock){
       var card = clock.closest('.exercise-card');
       var row = clock.closest('tr');
-      var name = card ? card.querySelector('.ex-name').textContent : 'Ejercicio';
+      // `.childNodes[0]` y no el `.textContent` del div entero, que es lo que
+      // había: dentro vive también la hojita de «tiene notas», y delante de
+      // ella hay un espacio. El cronómetro decía «Sentadilla con barra ,
+      // set 1». Las otras cinco lecturas de `.ex-name` del fichero ya lo
+      // hacían así; esta se quedó atrás.
+      var name = card ? card.querySelector('.ex-name').childNodes[0].textContent.trim()
+                      : 'Ejercicio';
       var setNo = row ? row.querySelector('td').textContent : '';
 
       // Poner el descanso ES haber terminado la serie: nadie descansa antes
@@ -20204,8 +20210,46 @@
 
   // Ordenadas de la más vieja a la más nueva, que es lo que espera la recta,
   // y recortadas por si alguien lleva años.
+  // ¿CAEN ESTAS DOS SEMANAS EN LA MISMA CASILLA DE LA RECTA?
+  //
+  //  `posicionesEnSemanas` redondea a semanas: dos arranques a menos de
+  //  cuatro días caen en el mismo sitio y la recta no puede distinguirlos.
+  //  O sea que el criterio no es inventado: es exactamente el que ya usa
+  //  el eje.
+  //
+  //  Hace falta porque el día de arranque de la semana SE MOVIÓ. Quien
+  //  pasó de martes a lunes tiene las semanas viejas guardadas con el
+  //  martes y las nuevas recalculadas con el lunes, y como claves son
+  //  distintas: los mismos siete días entran DOS VECES, con números
+  //  distintos cada uno porque los cortan por sitios distintos.
+  function mismaCasilla(a, b){
+    var ta = Date.parse(String(a) + 'T00:00:00Z'), tb = Date.parse(String(b) + 'T00:00:00Z');
+    // Sin fecha legible no se descarta nada: perder una semana de verdad
+    // es peor que contar una de más.
+    if(!isFinite(ta) || !isFinite(tb)) return false;
+    return Math.abs(tb - ta) < 4 * 86400000;
+  }
+
   function enOrdenParaLaRecta(por){
-    return Object.keys(por).sort().slice(-GM.LARGO).map(function(k){ return por[k]; });
+    var claves = Object.keys(por).sort();
+
+    // EL ÚLTIMO FRENO, para lo que llegue ya duplicado de la base. El
+    // camino de uno mismo ya limpia antes, en `serieParaMedir`, donde se
+    // sabe cuál de las dos es la recalculada y por tanto la buena. Aquí no
+    // se sabe, así que se queda la que midió más días; a igualdad, la más
+    // nueva. Sin esto, la ficha de un cliente con el arranque movido mide
+    // su gasto con semanas repetidas.
+    var limpias = [];
+    claves.forEach(function(k){
+      var ant = limpias.length ? limpias[limpias.length - 1] : null;
+      if(ant && mismaCasilla(ant, k)){
+        if(por[k].dias_apuntados >= por[ant].dias_apuntados) limpias[limpias.length - 1] = k;
+        return;
+      }
+      limpias.push(k);
+    });
+
+    return limpias.slice(-GM.LARGO).map(function(k){ return por[k]; });
   }
 
   function serieParaMedir(){
@@ -20214,6 +20258,37 @@
     resumenDeSemanas(8).forEach(function(x){
       if(x.media_cal == null || x.peso_medio == null) return;
       if(x.dias_apuntados < GM.DIAS || x.dias_con_peso < GM.PESAJES) return;
+
+      // ---- LO FRESCO PISA A LO GUARDADO. Y «LA MISMA SEMANA» NO ES
+      //      «LA MISMA CLAVE» ----
+      //
+      //  Esta línea de abajo ya pisaba lo guardado, pero solo cuando las
+      //  dos claves coincidían al carácter. Y dejaron de coincidir el día
+      //  que el arranque de la semana se movió de martes a lunes: lo
+      //  guardado quedó con el martes, lo recalculado sale con el lunes, y
+      //  los mismos siete días entraban DOS VECES en la recta.
+      //
+      //  Se midió sobre un historial real: veintiuna semanas en la serie,
+      //  de las cuales SEIS eran pares del mismo periodo con números
+      //  distintos —una decía 1.934 calorías al día y su gemela 1.634—.
+      //  Las dos pesaban en la recta. La pantalla además presumía de
+      //  «veintiuna semanas completas» cuando eran quince, y de ese número
+      //  sale cuánto se permite mover las calorías: con doce ya se mueven
+      //  200 a la semana, con ocho 150. O sea que el duplicado no solo
+      //  torcía la medición: le daba una confianza que no tenía.
+      //
+      //  Lo recalculado manda siempre: sale del diario de ahora y de la
+      //  rejilla de ahora. Lo guardado es una foto tomada con la rejilla
+      //  de entonces, y solo vale para lo que ya no se puede recalcular.
+      //  El `k !== x.semana` no cambia el resultado -la línea de abajo
+      //  vuelve a poner esa clave de todas formas-, y una prueba no puede
+      //  cazar quitarlo. Se queda porque borrar lo que estás a punto de
+      //  escribir es una forma rara de decir lo que haces, y el día que
+      //  alguien mueva esas dos líneas de orden dejará de ser inofensivo.
+      Object.keys(por).forEach(function(k){
+        if(k !== x.semana && mismaCasilla(k, x.semana)) delete por[k];
+      });
+
       por[x.semana] = {
         semana: x.semana,
         dias_apuntados: x.dias_apuntados,
