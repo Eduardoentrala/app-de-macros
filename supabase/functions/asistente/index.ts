@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '0379f22904';
+const SELLO = 'c5c4b01563';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -609,12 +609,27 @@ Reglas:
 - EL ALCOHOL VA APARTE, en "alcohol", en gramos de etanol de toda la
   cantidad. Casi siempre es 0 y entonces pones 0. Pero una bebida con
   alcohol NO se apunta como carbohidrato: el etanol son 7 kcal por gramo
-  y la app lo cuenta por su lado. De un destilado, el alcohol son TODAS
-  las calorías —proteína, carbos y grasa valen 0—. Orientación: una
-  cerveza de 355 ml lleva unos 13 g; una light, unos 11; una copa de
-  vino de 150 ml, unos 15; un caballito de 45 ml de tequila, ron, vodka,
-  whisky o mezcal, unos 15. Ponerlo en carbos infla el número que vigila
-  un diabético y apaga la compensación de la semana.
+  y la app lo cuenta por su lado. Ponerlo en carbos infla el número que
+  vigila un diabético y apaga la compensación de la semana.
+- EL ALCOHOL NO SUSTITUYE A LOS CARBOS, SE SUMA A ELLOS. Una cerveza
+  lleva las dos cosas y hay que dar las dos. Solo los DESTILADOS van a
+  cero en todo lo demás, porque no les queda azúcar: tequila, ron, vodka,
+  whisky, ginebra, mezcal. Lo fermentado —cerveza, vino, sidra, pulque—
+  y cualquier cosa con refresco, jarabe o licor dulce conserva su
+  carbohidrato. Orientación, por bebida entera:
+
+    una cerveza ............. 13 g de alcohol Y unos 11 de carbos
+    una cerveza light ....... 11 g de alcohol Y unos  3 de carbos
+    una copa de vino ........ 15 g de alcohol Y unos  4 de carbos
+    un caballito ............ 15 g de alcohol y CERO de lo demás
+    una michelada ........... como la cerveza, más lo que lleve
+
+  Dejar la cerveza en cero carbos le quita unas 45 calorías de verdad.
+- LOS LÍQUIDOS VAN EN GRAMOS, y un mililitro de bebida pesa un gramo: una
+  cerveza de 355 ml se apunta como 355 Gramos. "Onzas" es SOLO si la
+  persona dijo onzas con esa palabra. No hay unidad de mililitros en la
+  lista y poner el número de ml bajo "Onzas" lo multiplica por 28: una
+  cerveza entraría como diez kilos de cerveza.
 - Si no te están contando una comida, deja la lista vacía. No hay que
   llenarla por llenarla.
 
@@ -4424,6 +4439,28 @@ async function afinarConCatalogo(
                    : (pz && mismaUnidad) ? cant * pz
                    : 0;
       if (!gramos) continue;
+
+      // NADIE SE COME TRES KILOS DE UNA COSA EN UNA SENTADA.
+      //
+      //  Este freno no está para la comida: está para la UNIDAD. El
+      //  modelo elige de una lista sin mililitros, así que al pedirle una
+      //  cerveza de 355 ml puede contestar «355 Onzas» —y lo hizo, el 21
+      //  de diciembre de 2026, tres veces en la misma respuesta—. Onzas
+      //  por 28,35 son 10.064 gramos: la fila buena de la cerveza, que es
+      //  por 100 g, saldría con 392 g de etanol y 2.748 calorías solo de
+      //  alcohol. Y lo peor no es el número: es que el afinado lo firma
+      //  con `seguridad: 'alta'` y el nombre del catálogo, así que llega
+      //  a la pantalla sin el «aprox» que avisaría.
+      //
+      //  La rama de Onzas además se salta `mismaUnidad`, que es el freno
+      //  de la de piezas: va antes en la misma expresión.
+      //
+      //  Tres kilos es de sobra —una olla de caldo no llega—, y pasado
+      //  eso lo honesto es quedarse con la estimación del modelo, que
+      //  viene marcada como estimación. Una cifra exacta de otra cosa es
+      //  peor que una aproximación que lo dice.
+      if (gramos > 3000) continue;
+
       k = gramos / 100;
     }
 
