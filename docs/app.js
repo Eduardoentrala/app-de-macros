@@ -13184,6 +13184,62 @@
     (MI_PLAN.nota ? '<div class="plan-nota">' + escapar(MI_PLAN.nota) + '</div>' : '');
   }
 
+  // LA CUENTA DE UNA COMIDA, ATADA AL TEXTO DEL QUE SALIÓ.
+  //
+  //  Las kcal de cada comida se borraban al guardar, y la razón era buena:
+  //  el texto se puede reescribir cinco segundos después y el número le
+  //  sobreviviría, quedándose a hablar de una comida que ya no es esa.
+  //
+  //  Pero borrarlas dejó sin fuerza a `avisoDeHoyContraElPlan`, que es
+  //  justo quien dice «hoy te tocan 1.650 y este plan trae 2.050» cuando
+  //  alguien vuelve al plan a mitad de semana. Pedía kcal en TODAS las
+  //  comidas del día y no había ninguna en ningún plan: escrito,
+  //  desplegado, probado, y sin poder salir nunca.
+  //
+  //  Así que la cuenta se guarda CON LA HUELLA DEL TEXTO del que salió. Si
+  //  el texto cambia —aquí, desde otro teléfono o a mano en la base— la
+  //  huella deja de casar y el número se ignora solo. Es la misma garantía
+  //  de antes y no depende de que nadie se acuerde de borrar nada, pero sin
+  //  tirar el dato cuando el texto NO cambió.
+  //
+  //  FNV-1a de 32 bits en base 36: siete u ocho caracteres por comida.
+  //  Guardar otra vez el texto entero sería duplicar el plan en la base
+  //  para poder comparar dos cadenas.
+  function huellaTexto(s){
+    var h = 0x811c9dc5;
+    s = String(s == null ? '' : s);
+    for(var i = 0; i < s.length; i++){
+      h ^= s.charCodeAt(i);
+      // h * 16777619, con sumas: en JavaScript el producto de dos enteros
+      // grandes pierde bits por el camino del doble.
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return h.toString(36);
+  }
+
+  // La cuenta de una comida, SOLO si sigue siendo la de este texto. Null
+  // significa «no sé cuánto pesa», y quien pregunta se calla: un total
+  // corto daría el aviso al revés, «te sobran 600», por no saber sumar
+  // una comida.
+  function kcalDe(c){
+    if(!c || c.kcal == null) return null;
+    var n = Number(c.kcal);
+    if(!(n > 0)) return null;
+    return c.kcal_de === huellaTexto(c.texto) ? n : null;
+  }
+
+  // Una comida lista para guardar. La cuenta solo viaja si la IA la trajo,
+  // y nunca sin su huella: un `kcal` suelto es justo el número huérfano
+  // que esto viene a evitar.
+  function comidaConCuenta(c){
+    var m = { dia: c.dia, momento: c.momento, texto: c.texto };
+    if(c.kcal != null && Number(c.kcal) > 0){
+      m.kcal = Math.round(Number(c.kcal));
+      m.kcal_de = huellaTexto(c.texto);
+    }
+    return m;
+  }
+
   // LO QUE TE TOCA HOY CONTRA LO QUE DICE EL PLAN.
   //
   //  Un plan escrito SE CONGELA. Se arma el miércoles con las calorías que
@@ -13205,8 +13261,11 @@
   //  Y solo el día de hoy: al plan del sábado no hay nada que compararle.
   function avisoDeHoyContraElPlan(delDia, esHoy){
     if(!esHoy || !delDia.length) return '';
-    var completas = delDia.every(function(c){ return c.kcal != null && Number(c.kcal) > 0; });
-    if(!completas) return '';
+    // TODAS, y todas con su huella buena. Una sola comida reescrita a
+    // mano después de armar deja el día sin total fiable, y medio total
+    // es peor que ninguno.
+    var cuentas = delDia.map(kcalDe);
+    if(cuentas.some(function(n){ return n === null; })) return '';
 
     var m = leerMetas();
     if(!m) return '';
@@ -13216,7 +13275,7 @@
 
     var toca = Math.round(calDe(comp.meta));
     var trae = 0;
-    delDia.forEach(function(c){ trae += Number(c.kcal) || 0; });
+    cuentas.forEach(function(n){ trae += n; });
     trae = Math.round(trae);
 
     // El mismo 5% que se le exige a la IA al armar y que usa
@@ -14243,7 +14302,16 @@
       var i = planComidas.findIndex(function(x){
         return x.momento === t.dataset.momento && x.dia === planDia; });
       if(txt){
-        if(i >= 0) planComidas[i].texto = txt;
+        if(i >= 0){
+          // Y SI LO REESCRIBIÓ, LA CUENTA SE VA CON EL TEXTO VIEJO. La
+          // huella ya la invalidaría al leerla, pero dejarla guardada es
+          // dejar basura en la base que confunde a quien la mire.
+          if(planComidas[i].texto !== txt){
+            delete planComidas[i].kcal;
+            delete planComidas[i].kcal_de;
+          }
+          planComidas[i].texto = txt;
+        }
         else planComidas.push({ dia: planDia, momento: t.dataset.momento, texto: txt });
       } else if(i >= 0) planComidas.splice(i, 1);
     });
@@ -14518,9 +14586,7 @@
           })).filter(function(c){ return !yaPuesto[clavePlan(c.dia, c.momento)]; });
           juntadas.forEach(function(c){ yaPuesto[clavePlan(c.dia, c.momento)] = true; });
 
-          planComidas = planComidas.concat(juntadas.map(function(c){
-            return { dia: c.dia, momento: c.momento, texto: c.texto };
-          }));
+          planComidas = planComidas.concat(juntadas.map(comidaConCuenta));
           juntadas.forEach(function(c){
             if(c.kcal != null) planKcal[clavePlan(c.dia, c.momento)] = Number(c.kcal) || 0;
           });
@@ -14871,9 +14937,7 @@
     // cual a la base; con el `kcal` dentro, el número sobreviviría a
     // reescribir el texto, que es justo lo que el editor borra en
     // cuanto alguien teclea. Las calorías van por su tabla aparte.
-    var nuevas = juntadas.map(function(c){
-      return { dia: c.dia, momento: c.momento, texto: c.texto };
-    });
+    var nuevas = juntadas.map(comidaConCuenta);
 
     // QUÉ SE SUSTITUYE. Un día suelto, ese día. Unos días pedidos, esos
     // —y NO los que el modelo haya escrito de más, que por eso se filtra

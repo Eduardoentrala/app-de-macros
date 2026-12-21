@@ -45,11 +45,33 @@ const correr = (delDia, esHoy, tocaHoy, metas) => new Function('delDia', 'esHoy'
     var r = (${tocaHoy} - P*4) / (C*4 + G*9);
     return { meta: { P: P, C: C*r, G: G*r } };
   }
+  ${fn('function huellaTexto(')}
+  ${fn('function kcalDe(')}
   ${fn('function avisoDeHoyContraElPlan(')}
   return avisoDeHoyContraElPlan(delDia, esHoy);`)(delDia, esHoy);
 
-const dia = (kcals) => kcals.map((k, i) =>
-  ({ dia: 'Lunes', momento: ['Desayuno','Comida','Snack','Cena'][i], texto: 'x', kcal: k }));
+// LAS COMIDAS SE ARMAN CON `comidaConCuenta`, LA DE VERDAD, y no a mano.
+//
+//  Esta prueba estuvo en verde mientras el aviso estaba MUERTO. Montaba
+//  las comidas a mano con su `kcal` puesto, y asi el aviso salia aqui
+//  perfecto; en la app no salia nunca, porque `volcarPlan` borraba esas
+//  kcal al guardar y ningun plan las tenia. Verde contra un dato que no
+//  existe en la realidad.
+//
+//  Desde el 21-dic la cuenta se guarda atada a la huella de su texto, y
+//  estas comidas se construyen con la MISMA funcion que las guarda. Si
+//  alguien vuelve a romper esa cadena, estas pruebas caen con ella.
+const { huellaTexto, comidaConCuenta } = new Function(`
+  ${fn('function huellaTexto(')}
+  ${fn('function comidaConCuenta(')}
+  return { huellaTexto, comidaConCuenta };`)();
+
+const dia = (kcals) => kcals.map((k, i) => comidaConCuenta({
+  dia: 'Lunes',
+  momento: ['Desayuno','Comida','Snack','Cena'][i],
+  texto: ['Huevos con frijol', 'Pollo con arroz', 'Yogur', 'Atun con tostadas'][i],
+  kcal: k,
+}));
 
 console.log('1. CUANDO EL PLAN TRAE DE MÁS, LO DICE');
 {
@@ -146,6 +168,29 @@ console.log('\n7. Y ESTÁ ENCHUFADO DONDE SE VE');
   const CSS = readFileSync(new URL('../docs/estilos/pantallas.css', import.meta.url), 'utf8');
   ok(/\.plan-desfase\{/.test(CSS), 'y tiene estilo, no sale como texto suelto');
   ok(/\.plan-desfase\.sobra\{/.test(CSS), 'con su variante de ámbar para cuando sobra');
+}
+
+console.log('5. Y SI ALGUIEN REESCRIBE UNA COMIDA, SE CALLA');
+{
+  // El caso que mato a este aviso durante semanas, ahora por escrito: una
+  // comida cuya cuenta ya no es la de su texto no cuenta, y sin las cuatro
+  // no hay total. Medio total diria «te faltan 500» por no saber cuanto
+  // pesa una de las cuatro.
+  const bueno = dia([550, 720, 260, 517]);
+  ok(/Hoy te tocan 1797/.test(correr(bueno, true, 1797)),
+     'con las cuatro cuentas buenas, habla');
+
+  const tocado = bueno.slice();
+  tocado[1] = { ...tocado[1], texto: tocado[1].texto + ' y una tortilla' };
+  ok(correr(tocado, true, 1797) === '',
+     'reescribe una comida y se calla',
+     'la huella deja de casar: la cuenta vieja hablaba de un plato que ya ' +
+     'no es ese');
+
+  const viejo = bueno.map(({ kcal_de, ...resto }) => resto);
+  ok(correr(viejo, true, 1797) === '',
+     'y un plan guardado ANTES de esto, sin huellas, tampoco habla',
+     'no se le inventa un total a un plan que nunca guardo sus cuentas');
 }
 
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');

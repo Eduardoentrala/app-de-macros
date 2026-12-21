@@ -67,7 +67,8 @@ function fn(cabecera) {
 
 // Con `clavePlan` de verdad: es quien decide qué cuenta como «el mismo
 // hueco», y un doble que juntara por otra cosa probaría otra función.
-const fuente = [fn('function clavePlan('), fn('function juntarPorMomento(')]
+const fuente = [fn('function huellaTexto('), fn('function comidaConCuenta('),
+                fn('function clavePlan('), fn('function juntarPorMomento(')]
   .filter(Boolean).join('\n');
 if (!fn('function juntarPorMomento(') || !fn('function clavePlan(')) {
   console.log('\n  FALLA  no existe `juntarPorMomento`: dos comidas con el mismo momento\n' +
@@ -179,7 +180,9 @@ console.log('\nY el armado entero, con lo que de verdad devuelve el modelo');
     // volcado solo reemplaza los días que vinieron en ESE viaje. Nulo es
     // «vinieron todos», que es como se comportaba antes de partirla.
     'dias',
-    canon + ';\nvar planComidas = [], planKcal = {};\n' + bloque +
+    canon + ';\n' + fn('function huellaTexto(') + ';\n' +
+      fn('function comidaConCuenta(') + ';\n' +
+      'var planComidas = [], planKcal = {};\n' + bloque +
     '; return { comidas: planComidas, kcal: planKcal };'
   )({ comidas }, 'Lunes', ['Lunes', 'Martes'],
     (d, m) => (d || '') + '|' + m, semana, juntar, null);
@@ -194,10 +197,29 @@ console.log('\nY el armado entero, con lo que de verdad devuelve el modelo');
   ok(a.kcal['Lunes|Snack'] === 335,
      'y su clave lleva las dos sumadas',
      'salió ' + a.kcal['Lunes|Snack'] + ', esperaba 335');
-  ok(a.comidas.every((c) => c.kcal === undefined),
-     'y lo que se guarda sigue sin llevar la cuenta dentro',
-     '`planComidas` se manda tal cual a la base: ahí el número sobreviviría a ' +
-     'reescribir\n         el texto, que es lo que el editor borra al teclear');
+  // ESTA REGLA CAMBIÓ EL 21-DIC, Y LA DE ANTES ERA ÉSTA:
+  //
+  //    «lo que se guarda sigue sin llevar la cuenta dentro», porque
+  //    `planComidas` se manda tal cual a la base y ahí el número
+  //    sobreviviría a reescribir el texto.
+  //
+  // El miedo era bueno y sigue siéndolo. Lo que no se vio entonces es
+  // que borrarla dejaba `avisoDeHoyContraElPlan` sin poder salir NUNCA:
+  // pedía la cuenta de las cuatro comidas del día y no había ninguna en
+  // ningún plan. Escrito, desplegado, probado y muerto.
+  //
+  // Ahora la cuenta viaja ATADA A LA HUELLA DE SU TEXTO: si el texto
+  // cambia, la huella no casa y el número se ignora solo. Se gana el
+  // aviso sin traer de vuelta el número huérfano.
+  ok(a.comidas.every((c) => c.kcal != null),
+     'lo que se guarda lleva la cuenta',
+     JSON.stringify(a.comidas));
+  ok(a.comidas.every((c) => c.kcal_de != null),
+     'y nunca sin su huella: un `kcal` suelto es justo el número huérfano ' +
+     'que\n         esto viene a evitar');
+  ok(a.comidas[0].kcal === 335,
+     'y al juntar los dos snacks, la cuenta guardada es la de los dos',
+     'salió ' + a.comidas[0].kcal);
 
   // UNA SIN DÍA, que el modelo devuelve de vez en cuando. Tiene que caer
   // en el lunes Y juntarse con la que ya está ahí, no quedarse suelta en
