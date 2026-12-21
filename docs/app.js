@@ -14128,6 +14128,26 @@
   var planKcal = {};                 // 'Lunes|Desayuno' -> calorías
   var planMetaCal = null;            // las de esa persona, para comparar
 
+  // CON CUÁNTAS CALORÍAS SE ARMÓ ESTE PLAN. No es lo mismo que `planMetaCal`
+  // y por eso es otra variable.
+  //
+  //  Al armar su propia semana a mitad de semana, la IA escribe para la meta
+  //  COMPENSADA —pongamos 1.700— mientras su perfil sigue diciendo 1.940. Son
+  //  dos preguntas distintas sobre el mismo plan:
+  //
+  //    · «¿escribió la IA lo que se le pidió?» → contra lo COMPENSADO;
+  //    · «¿se le movieron las calorías desde que se escribió?» → contra el
+  //      PERFIL, que es de lo que vive `planDesfasado` y lo que va en la
+  //      columna `cal_objetivo`.
+  //
+  //  Con un solo número, la primera pregunta mandaba a revisar un plan
+  //  perfecto: «suma 1.700 cal de 1.940 · se pasa del 5%, revísalo».
+  //
+  //  Null mientras no se arme nada en esta sesión: de un plan traído de la
+  //  base no se sabe con qué se escribió, y ahí la de perfil es la mejor
+  //  aproximación que hay.
+  var planCalArmada = null;
+
   function clavePlan(dia, momento){ return (dia || '') + '|' + momento; }
 
   // DOS COMIDAS CON EL MISMO MOMENTO SON UNA.
@@ -14193,7 +14213,13 @@
     // Se calla si no hay nada que decir: sin meta no hay con qué comparar, y
     // sin plan armado por la IA no hay cuentas que sumar. Un «—» ahí es una
     // fila de ruido en una pantalla que ya tiene bastante.
-    if(!planMetaCal || !delDia.length || !conCuenta.length){
+    // CONTRA QUE SE COMPARA. Las calorias con las que SE ARMO, si se armo en
+    // esta sesion; si no, las de su perfil, que es lo unico que se sabe.
+    var contra = planCalArmada || planMetaCal;
+    var compensado = planCalArmada && planMetaCal &&
+                     Math.abs(planCalArmada - planMetaCal) > 1;
+
+    if(!contra || !delDia.length || !conCuenta.length){
       caja.hidden = true;
       return;
     }
@@ -14217,9 +14243,13 @@
     // El 5% es el margen que se le pide al modelo en su prompt. Si aquí se
     // aceptara más, la comprobación diría que está bien algo que el propio
     // prompt llama mal hecho.
-    var fuera = Math.abs(suma - planMetaCal) / planMetaCal > 0.05;
+    var fuera = Math.abs(suma - contra) / contra > 0.05;
     caja.className = 'plan-suma' + (fuera ? ' fuera' : '');
-    caja.textContent = planDia + ' suma ' + mil(suma) + ' cal de ' + mil(planMetaCal) +
+    // SE DICE QUE EL NUMERO ES EL COMPENSADO. Ver «suma 1.700 cal de 1.700»
+    // cuando el perfil dice 1.940 parece un error de la app si no se explica
+    // de donde sale el 1.700.
+    caja.textContent = planDia + ' suma ' + mil(suma) + ' cal de ' + mil(contra) +
+      (compensado ? ' (lo que te queda de la semana)' : '') +
       (fuera ? ' · se pasa del 5%, revísalo' : ' · cuadra');
   }
 
@@ -14356,6 +14386,9 @@
     planMetaCal = cliente.metas
       ? Math.round(cliente.metas.P * 4 + cliente.metas.C * 4 + cliente.metas.G * 9)
       : null;
+    // Y lo armado es de UN plan: abrir el de otra persona no puede heredar
+    // las calorías con las que se armó el anterior.
+    planCalArmada = null;
     // Las cuentas son de un plan concreto: abrir el de otra persona no puede
     // heredar las del anterior.
     planKcal = {};
@@ -15154,6 +15187,10 @@
           gustos: document.getElementById('peNota').value.trim()
         };
 
+        // LO QUE SE LE PIDE A LA IA, APUNTADO. Aquí arriba y no abajo: el
+        // ramal de un solo día se va por el `return` de la línea siguiente.
+        planCalArmada = base.calorias;
+
         if(!semana) return iaLlamar(base).then(function(r){ volcarPlan(r, quien, semana, null); });
 
         // ---- QUÉ DÍAS SE ARMAN, Y CON CUÁNTAS CALORÍAS ----
@@ -15184,6 +15221,9 @@
             base.carbos   = Math.round(mc.meta.C);
             base.grasas   = Math.round(mc.meta.G);
             base.calorias = Math.round(calDe(mc.meta));
+            // REAPUNTADO. Se puso unas lineas mas arriba con la de perfil,
+            // porque el ramal de un solo dia se va antes de llegar aqui.
+            planCalArmada = base.calorias;
           }
         }
 

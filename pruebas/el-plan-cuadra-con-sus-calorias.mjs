@@ -74,6 +74,10 @@ console.log('\nY la app hace la cuenta del día');
     const caja = { hidden: false, className: '', textContent: '' };
     new Function(
       'planComidas', 'planKcal', 'planMetaCal', 'planDia', 'document', 'mil',
+      // `planCalArmada` nulo: estos casos son planes traidos de la base, no
+      // armados en esta sesion, asi que se comparan contra el perfil. Lo que
+      // pasa cuando SI se arman esta en `el-plan-armado-no-se-revisa-solo`.
+      'var planCalArmada = null;' +
       sinC(fn('function clavePlan(dia, momento){')) +
       sinC(fn('function pintarSumaDelDia(){')) + '; pintarSumaDelDia();'
     )(comidas, kcal, meta, dia,
