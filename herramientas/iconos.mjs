@@ -19,8 +19,7 @@
 //  probaron cruzadas y superpuestas y en pequeño se emborronaban.
 //
 //  El color va a la manera de Apple, que es como se pidió: el fondo lleva
-//  el degradado vertical de un color del sistema —aquí systemGreen, que es
-//  el de Mensajes y Teléfono y el más cercano al --green de la app— y el
+//  un degradado vertical —aquí el grafito del sistema, por lo de abajo— y el
 //  glifo va en BLANCO PURO y sin degradado. Eso último es lo que hace que
 //  se lea como un icono de Apple: una marca degradada sobre un fondo
 //  degradado se ve de otra tienda.
@@ -99,9 +98,21 @@ function barrasDeLaPesa() {
 // MISMO archivo sirve de icono normal y de maskable.
 const OCUPA = (ARO.radio + ARO.grosor / 2) * 2;
 
-// systemGreen de Apple (#34C759), aclarado arriba y rebajado abajo, que es
-// como llevan el degradado sus iconos.
-const FONDO_A = [0x5a, 0xe2, 0x7e], FONDO_B = [0x1b, 0xa8, 0x47];
+// ---- POR QUÉ DEJÓ DE SER VERDE ----
+//
+//  Era systemGreen (#34C759) aclarado arriba y rebajado abajo. Buen color,
+//  mal vecino: WhatsApp es #25D366 y en el conmutador de apps del teléfono
+//  los dos cuadritos eran el mismo. Un icono que se confunde con otro no
+//  cumple su único trabajo, que es que lo encuentres sin leer.
+//
+//  Ahora va el grafito del sistema, que además es el único que concuerda
+//  con la app: dentro no hay un solo color, todo es blanco y negro. El
+//  verde era lo único que no seguía esa regla.
+//
+//  Se descartaron el naranja y el rosa por lo mismo que el verde: Claude e
+//  Instagram. Y el blanco porque desaparece sobre un fondo de pantalla
+//  claro; el grafito se sostiene sobre cualquiera.
+const FONDO_A = [0x3a, 0x3a, 0x3c], FONDO_B = [0x0b, 0x0b, 0x0c];
 const TINTA = [0xff, 0xff, 0xff];
 
 const mezcla = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
