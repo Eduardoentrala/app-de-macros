@@ -11203,8 +11203,21 @@
     var n = Math.round((l - inicioPrograma) / 604800000) + 1;
     return n > 0 ? n : 1;
   }
+  // ---- Y EL AÑO TAMBIÉN, CUANDO NO ES EL MISMO ----
+  //
+  //  Esto ponía un solo año, el del domingo, pegado al final. En la semana
+  //  que cruza el 1 de enero eso es mentira para la primera mitad: «28 dic
+  //  – 3 ene 2027» se lee como si el 28 de diciembre fuera de 2027, y es de
+  //  2026. En la pantalla de fotos esa etiqueta es lo único que dice de
+  //  qué semana son, y en enero son dos semanas distintas separadas por un
+  //  año entero.
+  //
+  //  Es el mismo cruce de año que ya se arregló en `claveSemana` -ahí
+  //  borraba fotos-. Aquello era el dato; esto es lo que se lee.
   function rangoSemana(d){
     var l = lunesDe(d), f = new Date(l); f.setDate(f.getDate() + 6);
+    if(l.getFullYear() !== f.getFullYear())
+      return fmtFecha(l) + ' ' + l.getFullYear() + ' – ' + fmtFecha(f) + ' ' + f.getFullYear();
     return fmtFecha(l) + ' – ' + fmtFecha(f) + ' ' + f.getFullYear();
   }
   function kb(b){ return b < 1024*1024 ? Math.round(b/1024) + ' KB' : (b/1048576).toFixed(1) + ' MB'; }

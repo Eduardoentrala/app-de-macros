@@ -227,5 +227,64 @@ console.log('\nY restar semanas en el servidor tampoco puede hacerse a ojo');
      malos + ' pares mal contados');
 }
 
+// ---------------------------------------------------------------------
+//  Y LA ETIQUETA QUE SE LEE, NO SOLO LA CLAVE QUE SE GUARDA
+// ---------------------------------------------------------------------
+//
+//  La clave quedo bien arriba. La ETIQUETA de la pantalla de fotos
+//  -`rangoSemana`- seguia poniendo un solo ano, el del domingo, pegado al
+//  final: «28 dic - 3 ene 2027». El 28 de diciembre es de 2026, y esa
+//  etiqueta es lo unico que dice de que semana son esas cuatro fotos.
+//
+//  En enero, mirando hacia atras, «28 dic - 3 ene 2027» y la semana de
+//  verdad de 2027 son dos cosas distintas separadas por un ano.
+console.log('\n\u2014 Y la etiqueta dice los dos anos cuando no son el mismo \u2014');
+{
+  const MESES = APP.match(/var MESES\s*=\s*\[[^\]]*\]/)[0] + ';';
+  const srcEtiqueta = MESES + '\n' + sacar('function lunesDe(d){') + '\n' +
+                      sacar('function fmtFecha(') + '\n' +
+                      sacar('function rangoSemana(d){');
+  const rangoSemana = new Function(srcEtiqueta + '; return rangoSemana;')();
+  const el = (iso) => rangoSemana(new Date(iso + 'T12:00:00'));
+
+  // Una semana que no cruza nada: un solo ano, al final, como siempre.
+  ok(el('2026-12-21') === '21 dic \u2013 27 dic 2026',
+     'una semana corriente lleva un solo ano', el('2026-12-21'));
+
+  // La que cruza: los dos.
+  ok(/2026/.test(el('2026-12-28')) && /2027/.test(el('2026-12-28')),
+     'la que cruza el ano los lleva los dos', el('2026-12-28'));
+  ok(el('2026-12-28') === '28 dic 2026 \u2013 3 ene 2027',
+     'y en su sitio: cada fecha con el suyo', el('2026-12-28'));
+
+  // Desde cualquier dia de esa semana se lee igual: la etiqueta es de la
+  // SEMANA, no del dia que la abrio.
+  ok(el('2026-12-31') === el('2026-12-28') && el('2027-01-03') === el('2026-12-28'),
+     'y se lee igual desde cualquier dia de esa semana');
+
+  // La primera entera del ano nuevo vuelve a llevar uno solo.
+  ok(el('2027-01-04') === '4 ene \u2013 10 ene 2027',
+     'la primera entera del ano nuevo vuelve a llevar uno', el('2027-01-04'));
+
+  // Y en toda la decada: lleva dos anos exactamente cuando lunes y domingo
+  // no coinciden, ni una vez mas ni una menos.
+  let mal = 0;
+  for (let y = 2023; y <= 2032; y++) {
+    for (let dia = 1; dia <= 365; dia += 1) {
+      const d = new Date(y, 0, dia);
+      if (d.getFullYear() !== y) break;
+      const l = new Date(d); l.setHours(0, 0, 0, 0);
+      l.setDate(l.getDate() - ((l.getDay() + 6) % 7));
+      const f = new Date(l); f.setDate(f.getDate() + 6);
+      const cruza = l.getFullYear() !== f.getFullYear();
+      const texto = rangoSemana(d);
+      const anos = (texto.match(/\d{4}/g) || []).length;
+      if (cruza ? anos !== 2 : anos !== 1) mal++;
+    }
+  }
+  ok(mal === 0, 'y en toda la decada lleva dos solo cuando cruza',
+     mal + ' dias con la etiqueta mal');
+}
+
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');
 process.exit(fallan ? 1 : 0);
