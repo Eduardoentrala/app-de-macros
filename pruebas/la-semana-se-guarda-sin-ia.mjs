@@ -143,7 +143,11 @@ console.log('\nEl bloque del chequeo no se da por contestado con una fila autom�
 
 console.log('\nY se intenta al arrancar, no solo si alguien pulsa algo');
 {
-  ok(/\n        guardarSemanaSinCierre\(\);/.test(APP), 'el arranque lo llama',
+  // Desde el 21-dic-2026 la llamada va encadenada con `revisarSemanaPrevia`,
+  // que necesita saber si ESTA acaba de escribir la fila. Sueltas, las dos
+  // salían a la vez y ganaba la que contestara antes.
+  ok(/\n        Promise\.resolve\(guardarSemanaSinCierre\(\)\)\.then\(revisarSemanaPrevia\);/.test(APP),
+     'el arranque lo llama',
      'con la IA apagada no hay nada que pulsar: el bloque ni se enseña, así ' +
      'que si no se intenta aquí no se intenta nunca');
 
@@ -158,7 +162,7 @@ console.log('\nY se intenta al arrancar, no solo si alguien pulsa algo');
   //  como se apaga de verdad, desde su ficha.
   const plus = APP.indexOf("if(MI_NIVEL_IA === 'plus'){");
   const cierraPlus = APP.indexOf('\n        }', plus);
-  const llamada = APP.indexOf('\n        guardarSemanaSinCierre();');
+  const llamada = APP.indexOf('\n        Promise.resolve(guardarSemanaSinCierre()).then(revisarSemanaPrevia);');
   ok(plus > 0 && llamada > cierraPlus,
      'y no desde dentro del `if` de Plus',
      'dentro, el caso para el que se escribió —la IA apagada— no entra ' +

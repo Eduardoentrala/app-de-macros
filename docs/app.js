@@ -3268,10 +3268,14 @@
   // El día en que empieza SU semana. Lunes por defecto; cada persona puede
   // tener el suyo, guardado en `profiles.week_start_dow`.
   //
-  // NO HAY CONTROL EN EL PERFIL PARA CAMBIARLO. Se lee de la base y ya. Hoy
-  // el único que no está en lunes es Eduardo, que está en martes porque se
-  // le puso a mano. Aquí decía que se elegía en el Perfil y no era verdad;
-  // queda escrito para que nadie vuelva a buscar ese control.
+  // NO HAY CONTROL EN EL PERFIL PARA CAMBIARLO. Se lee de la base y ya.
+  // Aquí decía que se elegía en el Perfil y no era verdad; queda escrito
+  // para que nadie vuelva a buscar ese control.
+  //
+  // Aquí decía TAMBIÉN que había una cuenta en martes. Ya no: se miraron las
+  // diez y todas están en lunes. El dato de un comentario envejece sin que
+  // nadie lo note, así que si alguien va a apoyarse en esto, que lo vuelva a
+  // mirar en la base antes.
   //
   // OJO CON LO QUE SE ARREGLÓ AQUÍ, porque no es esto.
   //
@@ -3507,6 +3511,37 @@
     return d;
   }
   var anclaSemana = ultimoDia(inicioSemana);
+
+  // ---- EL DOMINGO NO SE PODÍA REPARAR ----
+  //
+  //  Se puede apuntar en un día pasado, pero solo dentro de la semana en
+  //  curso. Y la semana empieza en lunes, así que el domingo es el ÚLTIMO
+  //  día: cuando uno cae en la cuenta el lunes por la mañana, el domingo ya
+  //  pertenece a la semana anterior y el selector lo rechaza. El único día
+  //  que se olvida sin remedio es el que más se olvida.
+  //
+  //  Y no es una sospecha. Se contaron los días sin apuntar de cinco meses
+  //  de uso real: diecisiete, de los cuales ONCE caen en domingo o lunes.
+  //  Cuatro rachas murieron en domingo, una de ellas de cuarenta días.
+  //
+  //  El freno en sí está bien puesto. Una semana que la app ya CERRÓ tiene
+  //  sus números congelados en `chequeos_semanales` y puede haber ajustado
+  //  las calorías con ellos; tocarla después los deja mintiendo sin que
+  //  nadie se entere. Pero el freno saltaba TAMBIÉN cuando la semana no se
+  //  había cerrado todavía, que es justo el lunes por la mañana, que es
+  //  justo cuando hace falta. Nada se había congelado aún; no había nada que
+  //  proteger.
+  //
+  //  Así que el tope baja una semana mientras no exista la fila del cierre,
+  //  y vuelve a su sitio en cuanto existe. Lo pone `revisarSemanaPrevia`.
+  var SEMANA_PREVIA_ABIERTA = false;
+
+  function topeDeApunte(){
+    if(!SEMANA_PREVIA_ABIERTA) return anclaSemana;
+    var d = new Date(anclaSemana);
+    d.setDate(d.getDate() - 7);
+    return d;
+  }
 
   // Suma solo lo registrado desde el ancla hasta hoy (nunca días anteriores al reinicio)
   function sumaDesde(ancla){
@@ -5411,11 +5446,14 @@
     var txt = document.getElementById('mealFechaTxt');
     if(!inp || !btn) return;
     inp.max = isoDe(HOY);
-    // Solo la semana que va corriendo. Retocar días de semanas ya cerradas
-    // es reescribir la historia: son semanas sobre las que la app quizá ya
-    // ajustó calorías, y cambiarlas ahora descuadra ese ajuste sin que nadie
-    // se entere. Lo de esta semana todavía no ha contado para nada.
-    inp.min = isoDe(anclaSemana);
+    // Nunca una semana ya CERRADA. Retocarla es reescribir la historia: son
+    // semanas sobre las que la app quizá ya ajustó calorías, y cambiarlas
+    // ahora descuadra ese ajuste sin que nadie se entere.
+    //
+    // Pero la de la semana pasada sin cerrar sí: ahí todavía no ha contado
+    // para nada, y es donde vive el domingo que se olvidó. Ver
+    // `topeDeApunte`.
+    inp.min = isoDe(topeDeApunte());
     inp.value = isoDe(diaDeApunte());
 
     // "Hoy" en vez de la fecha cuando es hoy: es lo que la persona espera
@@ -5487,9 +5525,13 @@
       // un día futuro -comida que no se ha comido contando ya en la semana- y
       // en una semana ya cerrada, que es lo que el selector dice justamente
       // que no se puede hacer.
-      if(isoDe(d) > isoDe(HOY) || isoDe(d) < isoDe(anclaSemana)){
+      if(isoDe(d) > isoDe(HOY) || isoDe(d) < isoDe(topeDeApunte())){
         pintarSelectorDia();              // devuelve el input a lo que había
-        toast('toastComida', 'Solo puedes apuntar en esta semana, hasta hoy.');
+        // Con la fecha dentro: el tope se mueve según si la semana pasada
+        // está cerrada o no, y «esta semana» a secas mentiría la mitad de
+        // las veces.
+        toast('toastComida', 'Solo puedes apuntar entre el ' +
+              fmtFecha(topeDeApunte()) + ' y hoy.');
         return;
       }
 
@@ -7446,7 +7488,9 @@
     var txt = document.getElementById('sesionFechaTxt');
     if(!inp || !btn || !txt) return;
     inp.max = isoDe(HOY);
-    inp.min = isoDe(anclaSemana);
+    // El mismo tope que la comida, y por el mismo motivo: lo que no se puede
+    // tocar es una semana CERRADA, no una semana pasada. Ver `topeDeApunte`.
+    inp.min = isoDe(topeDeApunte());
     inp.value = isoDe(diaDeLaSesion());
     // "Hoy" en vez de la fecha cuando es hoy, igual que en el Diario: una
     // fecha completa ahí obliga a comprobarla cada vez.
@@ -7476,9 +7520,10 @@
       // `min` y `max` solo mandan en el calendario que abre el teléfono: en
       // el ordenador la fecha se teclea y `change` salta igual con lo que se
       // haya escrito. Es la misma guarda que el selector de la comida.
-      if(isoDe(d) > isoDe(HOY) || isoDe(d) < isoDe(anclaSemana)){
+      if(isoDe(d) > isoDe(HOY) || isoDe(d) < isoDe(topeDeApunte())){
         pintarSelectorDiaSesion();        // devuelve el input a lo que había
-        toast('toastRutina', 'Solo puedes guardar en esta semana, hasta hoy.');
+        toast('toastRutina', 'Solo puedes guardar entre el ' +
+              fmtFecha(topeDeApunte()) + ' y hoy.');
         return;
       }
 
@@ -8733,14 +8778,47 @@
 
   // ---- Racha: días seguidos registrando comida ----
   // Cuenta hacia atrás desde hoy mientras haya comida registrada. Un día sin registrar la corta.
-  function calcularRacha(){
+  //
+  // ---- LA RACHA NO PODÍA PASAR DE 61 DÍAS ----
+  //
+  //  `REGISTRO` solo tiene lo que trajo `cargarDatos()`, y eso son los
+  //  últimos 60 días. El comentario de `DIAS_ATRAS` decía «de sobra para la
+  //  racha», y para la racha no lo era. Se midió ejecutando esta misma
+  //  función contra una racha perfecta de cinco meses: lo correcto son 143
+  //  días y la app enseñaba 61. Se congelaba ahí y dejaba de crecer sin
+  //  decir nada, justo a quien lleva dos meses sin fallar un día, que es a
+  //  quien más le importa el número.
+  //
+  //  No se arregla cargando más diario: serían miles de filas en cada
+  //  arranque para una cuenta que casi nadie necesita. Se arregla
+  //  preguntando SOLO LAS FECHAS, y solo cuando la racha llega al borde de
+  //  lo cargado. Quien se cortó dentro de la ventana no gasta ni una
+  //  petición.
+  //
+  //  Esas fechas viven aquí. No son un registro: no llevan macros y no suman
+  //  en ningún sitio. Solo dicen «ese día sí comiste».
+  var DIAS_SUELTOS = {};
+
+  // El día más viejo del que hay respuesta del servidor. Por debajo de él no
+  // es que no haya apuntes: es que no se ha preguntado. Distinguir las dos
+  // cosas es todo el arreglo.
+  var BORDE_DIARIO = null;
+
+  function hayApunte(k){ return !!(REGISTRO[k] || DIAS_SUELTOS[k]); }
+
+  // Cuántos días lleva la racha Y en qué día se cortó. Las dos salen del
+  // mismo paseo, y `estirarRacha` necesita la segunda para saber si el corte
+  // es de verdad o es el borde de lo cargado.
+  function paseoDeLaRacha(){
     var d = new Date(HOY);
     // Si hoy todavía no registras nada, la racha se mide hasta ayer (no se pierde por ir empezando el día)
-    if(!REGISTRO[isoDe(d)]) d.setDate(d.getDate() - 1);
+    if(!hayApunte(isoDe(d))) d.setDate(d.getDate() - 1);
     var n = 0;
-    while(REGISTRO[isoDe(d)]){ n++; d.setDate(d.getDate() - 1); }
-    return n;
+    while(hayApunte(isoDe(d))){ n++; d.setDate(d.getDate() - 1); }
+    return { dias: n, corte: isoDe(d) };
   }
+
+  function calcularRacha(){ return paseoDeLaRacha().dias; }
   function pintarRacha(){
     var n = calcularRacha();
     var el = document.getElementById('racha');
@@ -8754,6 +8832,63 @@
     el.title = n === 0
       ? 'Registra comida hoy para empezar tu racha'
       : n + (n === 1 ? ' día seguido' : ' días seguidos') + ' registrando comida';
+  }
+
+  // ---- PREGUNTAR MÁS ATRÁS, Y SOLO SI HACE FALTA ----
+  //
+  //  Se piden fechas a secas, de la más nueva a la más vieja. Cada vuelta
+  //  trae hasta mil filas —con lo que apunta una persona normal, unos cuatro
+  //  meses— y se repite mientras la racha siga llegando al borde. El tope de
+  //  vueltas está para que un fallo raro no se vuelva un bucle de
+  //  peticiones.
+  //
+  //  Pedidas en orden descendente, entre el día más viejo que llega y el
+  //  borde anterior no queda ninguna fecha sin enumerar. Por eso el borde
+  //  puede bajar hasta ahí sin dejar huecos inventados por el camino.
+  //
+  //  Los errores se callan a propósito: si no se puede preguntar, lo que se
+  //  ve es la racha corta, que es exactamente lo que ya había. Un aviso aquí
+  //  sería ruido por algo que nadie pidió.
+  function estirarRacha(vueltas){
+    vueltas = vueltas || 0;
+    if(vueltas >= 6) return Promise.resolve();
+    if(!BORDE_DIARIO || !sesion || !sesion.user) return Promise.resolve();
+
+    // ¿Se cortó DENTRO de lo cargado? Entonces el corte es real y no hay
+    // nada que preguntar. Este es el caso de casi todo el mundo.
+    if(paseoDeLaRacha().corte >= BORDE_DIARIO) return Promise.resolve();
+
+    var hasta = BORDE_DIARIO;
+    return sbFetch('/rest/v1/diary_entries?select=entry_date' +
+            '&user_id=eq.' + sesion.user.id +
+            '&entry_date=lt.' + hasta +
+            '&order=entry_date.desc&limit=' + TOPE_FILAS_SB)
+      .then(function(filas){
+        if(!filas || !filas.length) return;      // no hay nada más atrás
+
+        // SI LA PÁGINA NO VINO LLENA, YA ESTÁ TODO lo que hay por debajo del
+        // borde: cualquier hueco que quede ahora es un hueco de verdad. Sin
+        // esto se pedía siempre una vuelta más, solo para que el servidor
+        // repitiera lo mismo y la guarda de abajo cortara. Una petición
+        // regalada por persona, cada vez.
+        var completa = filas.length >= TOPE_FILAS_SB;
+
+        var masViejo = hasta;
+        filas.forEach(function(f){
+          if(!f || !f.entry_date) return;
+          DIAS_SUELTOS[f.entry_date] = true;
+          if(f.entry_date < masViejo) masViejo = f.entry_date;
+        });
+        if(masViejo >= hasta) return;            // no avanzó: parar
+        BORDE_DIARIO = masViejo;
+        pintarRacha();
+        if(!completa) return;
+        return estirarRacha(vueltas + 1);
+      })
+      // Se calla en silencio: sin respuesta se ve la racha corta, que es
+      // exactamente lo que ya había. Nadie pidió esto y no hay nada que la
+      // persona pueda hacer; se reintenta en la siguiente apertura.
+      ['catch'](function(){});
   }
 
   // Lo que agregas o quitas de una comida se refleja en el día (anillos, barras y racha)
@@ -17111,8 +17246,43 @@
       });
   }
 
+  // ---- LA BASE CORTA EN MIL FILAS Y NO LO DICE ----
+  //
+  //  PostgREST devuelve como mucho mil filas y lo cuenta solo en una
+  //  cabecera `content-range` que aquí no mira nadie. Se comprobó contra la
+  //  base de verdad: pidiendo el diario entero contestó `0-999/1504`.
+  //
+  //  Y el diario se pide `created_at.asc`, de más viejo a más nuevo, así que
+  //  lo que se caería al llegar al tope son LOS DÍAS MÁS RECIENTES: la racha
+  //  a cero, el día de hoy en blanco y la persona volviendo a apuntar lo que
+  //  ya estaba, que acaba duplicado. El fallo más caro posible, y sin aviso.
+  //
+  //  Hacen falta unos diecisiete apuntes diarios durante los sesenta días de
+  //  la ventana para llegar, y nadie anda cerca todavía. Pero esto no avisa
+  //  cuando llega: se pagina y se acabó.
+  var TOPE_FILAS_SB = 1000;
+
+  function sbPaginado(ruta, vueltas){
+    var tope = vueltas || 12;      // doce mil filas: más de un año apuntando
+    var todas = [];
+    function pedir(n){
+      if(n >= tope) return Promise.resolve(todas);
+      return sbFetch(ruta + '&limit=' + TOPE_FILAS_SB + '&offset=' + (n * TOPE_FILAS_SB))
+        .then(function(filas){
+          filas = filas || [];
+          todas = todas.concat(filas);
+          // Menos de mil significa que esa era la última página. Pedir otra
+          // para ver si viene vacía sería una petición de más en cada
+          // arranque de cada persona.
+          if(filas.length < TOPE_FILAS_SB) return todas;
+          return pedir(n + 1);
+        });
+    }
+    return pedir(0);
+  }
+
   function sbDiario(desde){
-    return sbFetch('/rest/v1/diary_entries' +
+    return sbPaginado('/rest/v1/diary_entries' +
       '?select=id,entry_date,meal,food_name,unit,quantity,protein_g,carbs_g,fat_g,alcohol_g' +
       '&user_id=eq.' + sesion.user.id +
       '&entry_date=gte.' + desde + '&order=created_at.asc');
@@ -17342,6 +17512,10 @@
   function llenarDiario(filas){
     // Se vacía antes de llenar; si no, se sumaría encima.
     REGISTRO = {};
+    // Y con él lo que se preguntó más atrás para la racha: es la misma foto,
+    // de la misma cuenta. Dejarlo sería arrastrar los días de quien estaba
+    // antes en este teléfono.
+    DIAS_SUELTOS = {};
     COMIDAS.Desayuno = []; COMIDAS.Comida = []; COMIDAS.Cena = [];
     var hoy = isoDe(HOY);
 
@@ -17409,7 +17583,12 @@
     // archivo pero cargarDatos() se llama antes, y aunque la función sí se
     // eleva por hoisting, el valor de un `var` no. La fecha salía NaN y la
     // consulta se iba con `entry_date=gte.NaN-NaN-NaN`.
-    var DIAS_ATRAS = 60;   // de sobra para la racha y la semana en curso
+    var DIAS_ATRAS = 60;   // la semana en curso y el mes largo del Progreso
+
+    // DESDE DÓNDE SE PREGUNTÓ. La racha lo necesita para no confundir «ese
+    // día no comiste» con «ese día no se ha preguntado», que es lo que la
+    // dejaba clavada en 61. Ver `estirarRacha`.
+    BORDE_DIARIO = isoDe(haceDias(DIAS_ATRAS));
 
     // El peso se trae de un año atrás porque la gráfica de
     // peso tiene un rango "el año"; el diario no lo necesita.
@@ -17617,7 +17796,12 @@
         //
         //  La función ya se protege sola: solo escribe si de verdad no va a
         //  haber cierre, y solo si no hay ya una fila de esa semana.
-        guardarSemanaSinCierre();
+        //
+        //  Y detrás de ella va `revisarSemanaPrevia`, encadenada y no suelta:
+        //  si esta acaba de escribir la foto automática, la semana pasada ya
+        //  quedó cerrada y el selector no debe dejar tocarla. Sueltas, las
+        //  dos salen a la vez y gana la que conteste antes.
+        Promise.resolve(guardarSemanaSinCierre()).then(revisarSemanaPrevia);
         // Fuera del `if` de Plus a propósito: las fotos de progreso las sube
         // cualquiera, no son parte de la IA.
         revisarAvisoDeFotos();
@@ -17715,6 +17899,10 @@
         actualizarSemana();
         pintarComida();
         pintarRacha();
+        // Y si la racha llega al borde de los 60 días cargados, preguntar
+        // más atrás. A quien se cortó dentro de la ventana no le cuesta ni
+        // una petición; ver `estirarRacha`.
+        estirarRacha();
         pintarPeso();
         if(typeof pintarEjercicio    === 'function') pintarEjercicio();
         // Repintar Fotos: ya se sabe desde cuándo contar las semanas
@@ -19603,6 +19791,52 @@
         // hacer al respecto. Se reintenta en la siguiente apertura, y
         // mientras la semana siga siendo esta, llega a tiempo.
       });
+  }
+
+  // ---- ¿SIGUE ABIERTA LA SEMANA PASADA? ----
+  //
+  //  De esto depende hasta dónde deja apuntar el selector de día, y por qué
+  //  está explicado largo arriba, en `topeDeApunte`.
+  //
+  //  Cuenta CUALQUIER fila de esa semana, también la `auto` que escribe
+  //  `guardarSemanaSinCierre` para quien lleva la IA apagada: esa guarda la
+  //  foto de la semana igual que el cierre de verdad, así que a partir de
+  //  ella los números ya están congelados y tocarlos los descuadraría. Es la
+  //  diferencia con `revisarChequeoPendiente`, que ahí abajo pide
+  //  `auto=is.false` a propósito porque se pregunta otra cosa.
+  //
+  //  Se busca en los siete días del rango y no por la fecha exacta, por lo
+  //  mismo que las otras dos: el día de arranque se movió y hay filas
+  //  guardadas con el martes.
+  function revisarSemanaPrevia(){
+    SEMANA_PREVIA_ABIERTA = false;
+    if(!sesion || !sesion.user) return Promise.resolve();
+    var semana = isoDe(anclaSemana);
+    var fin = new Date(anclaSemana); fin.setDate(fin.getDate() + 7);
+    return sbFetch('/rest/v1/chequeos_semanales?select=semana' +
+            '&user_id=eq.' + sesion.user.id +
+            '&semana=gte.' + semana +
+            '&semana=lt.' + isoDe(fin) + '&limit=1')
+      .then(function(filas){
+        SEMANA_PREVIA_ABIERTA = !(filas && filas.length);
+        pintarSelectorDia();
+        if(typeof pintarSelectorDiaSesion === 'function') pintarSelectorDiaSesion();
+      })['catch'](function(){
+        // Sin respuesta se queda el tope de siempre. Abrir una semana que
+        // quizá ya se cerró es peor que no poder reparar el domingo: lo
+        // primero descuadra números que ya se usaron, lo segundo solo deja
+        // las cosas como estaban.
+        SEMANA_PREVIA_ABIERTA = false;
+      });
+  }
+
+  // Y el camino de vuelta: cerrada la semana, el tope sube otra vez. Se
+  // llama desde los dos sitios que escriben la fila, porque entre que se
+  // cargó la app y que se contesta el cuestionario pueden pasar días.
+  function cerrarSemanaPrevia(){
+    SEMANA_PREVIA_ABIERTA = false;
+    pintarSelectorDia();
+    if(typeof pintarSelectorDiaSesion === 'function') pintarSelectorDiaSesion();
   }
 
   function revisarChequeoPendiente(){
@@ -21968,20 +22202,27 @@
       apuntarFallo('guardar_chequeo', e);
     };
 
+    // Guardada la fila, la semana pasada queda cerrada: el selector de día
+    // vuelve a su tope. Ver `topeDeApunte`.
+    var guardada = function(){
+      pintarChequeoPendiente(false);
+      cerrarSemanaPrevia();
+    };
+
     enviar(1000)
-      .then(function(){ pintarChequeoPendiente(false); })
+      .then(guardada)
       ['catch'](function(e1){
         // Si no cabe, no se reintenta lo mismo: se manda recortado.
         if(esMotivoLargo(e1)){
           apuntarFallo('motivo_no_cabe', e1);
           return enviar(500)
-            .then(function(){ pintarChequeoPendiente(false); })
+            .then(guardada)
             ['catch'](rendirse);
         }
         // Y si fue otra cosa —casi siempre un tropiezo de red— se repite
         // igual, que es lo que ya hacía.
         return enviar(1000)
-          .then(function(){ pintarChequeoPendiente(false); })
+          .then(guardada)
           ['catch'](rendirse);
       });
   }

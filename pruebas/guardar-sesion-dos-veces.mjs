@@ -153,6 +153,11 @@ function montar({ filasQueYaHay = [], fallaLaConsulta = false,
     isoDe: (d) => ctx.iso(d),
     fmtFecha: () => 'x',
     anclaSemana: new Date('2026-08-25T12:00:00'),
+    // Desde el 21-dic-2026 el selector pregunta por aquí hasta dónde deja
+    // ir hacia atrás. Quién decide eso lo prueba `dia-fuera-de-rango`; aquí
+    // es el mismo precio de cortar por bloques que las tres líneas de
+    // arriba, así que devuelve el ancla y se acabó.
+    topeDeApunte: () => ctx.anclaSemana,
     sinConexion: () => false,
     esperaMejorMomento: () => false,
     pararCrono: () => {},

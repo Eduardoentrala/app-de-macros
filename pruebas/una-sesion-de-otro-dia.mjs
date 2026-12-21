@@ -200,7 +200,11 @@ console.log('\nY no se puede guardar fuera de la semana en curso');
   const h = LIMPIO.slice(i, i + 1400);
   ok(/isoDe\(d\) > isoDe\(HOY\)/.test(h), 'un día futuro se rechaza',
      'guardar un entrenamiento que no ha pasado cuenta ya en la semana');
-  ok(/isoDe\(d\) < isoDe\(anclaSemana\)/.test(h),
+  // El 21-dic-2026 el tope pasó a ser `topeDeApunte()`, que baja una semana
+  // mientras la anterior no se haya CERRADO. Lo que esta prueba defiende
+  // -no tocar una semana que ya dio sus números al cierre- sigue entero:
+  // con la fila guardada, `topeDeApunte()` devuelve `anclaSemana` otra vez.
+  ok(/isoDe\(d\) < isoDe\(topeDeApunte\(\)\)/.test(h),
      'y uno de una semana ya cerrada también',
      'esa semana quizá ya le ajustó las calorías: cambiarla ahora descuadra ' +
      'el ajuste');
@@ -208,8 +212,9 @@ console.log('\nY no se puede guardar fuera de la semana en curso');
 
   const p = fn('function pintarSelectorDiaSesion(){');
   ok(!!p, 'y el selector se pinta con sus límites');
-  ok(p && /inp\.max = isoDe\(HOY\)/.test(p) && /inp\.min = isoDe\(anclaSemana\)/.test(p),
-     'de su lunes a hoy, los mismos que el del Diario');
+  ok(p && /inp\.max = isoDe\(HOY\)/.test(p) && /inp\.min = isoDe\(topeDeApunte\(\)\)/.test(p),
+     'el mismo tope que el del Diario, no uno propio',
+     'dos topes distintos serían dos reglas que se separan en el primer cambio');
 }
 
 // ------------------------------------------------------------------
