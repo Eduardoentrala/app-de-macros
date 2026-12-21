@@ -99,9 +99,24 @@ console.log('\n— La cuenta, con los siete días posibles —');
 
 console.log('\n— El calendario solo deja moverse por esa semana —');
 {
+  // EL 21 DE DICIEMBRE DE 2026 ESTO DEJÓ DE SER `anclaSemana` a secas.
+  //
+  //  La razón de arriba sigue intacta: lo que no se puede tocar es una
+  //  semana ya CERRADA, porque sus números están congelados en
+  //  `chequeos_semanales` y la app pudo haber ajustado calorías con ellos.
+  //  Pero el freno saltaba también con la semana pasada SIN cerrar, y ahí
+  //  no había nada congelado que proteger. Se contaron cinco meses de uso
+  //  real: de diecisiete días sin apuntar, once caían en domingo o lunes,
+  //  o sea en el único día que el lunes por la mañana ya no se podía
+  //  reparar.
+  //
+  //  Ahora el tope lo pone `topeDeApunte()`, que baja una semana solo
+  //  mientras no exista la fila del cierre.
   const i = APP.indexOf('function pintarSelectorDia(');
-  const trozo = i > 0 ? APP.slice(i, i + 900) : '';
-  check('desde el lunes de esta semana', /inp\.min = isoDe\(anclaSemana\);/.test(trozo));
+  const trozo = i > 0 ? APP.slice(i, i + 2200) : '';
+  check('desde donde diga el tope de apunte', /inp\.min = isoDe\(topeDeApunte\(\)\);/.test(trozo));
+  check('y ese tope es el lunes de esta semana mientras la previa esté cerrada',
+    /function topeDeApunte\(\)\{\s*if\(!SEMANA_PREVIA_ABIERTA\) return anclaSemana;/.test(APP));
   // Nadie comió mañana. Y sin tope se podrían apuntar días del futuro, que
   // luego cuentan en la media de la semana como si se hubieran comido.
   check('hasta hoy, no más allá', /inp\.max = isoDe\(HOY\);/.test(trozo));

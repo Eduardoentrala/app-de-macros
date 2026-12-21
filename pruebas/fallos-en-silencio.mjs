@@ -74,9 +74,17 @@ console.log('\n— Cada silencio lleva su porqué —');
   //     nadie la está esperando y la semana sigue siendo esta hasta el
   //     lunes: hay seis días de reintentos por delante.
   //
+  // SUBIÓ A DIEZ el 21 de diciembre de 2026, y el décimo es `estirarRacha`:
+  // la consulta que pregunta por las fechas de más atrás cuando la racha
+  // llega al borde de los sesenta días cargados. Es de la misma familia que
+  // los dos de arriba. Nadie la pide, nadie la espera, y si no contesta lo
+  // que se ve es la racha corta, que es lo que ya había antes de preguntar.
+  // Avisar de esto sería estrenar un aviso para decir que un número que
+  // nadie estaba mirando se quedó como estaba.
+  //
   // El número se sube A MANO y con el motivo escrito a propósito: es lo que
   // obliga a que añadir un silencio sea una decisión y no un descuido.
-  check('y son pocos y contados', vacios.length <= 9,
+  check('y son pocos y contados', vacios.length <= 10,
     `hay ${vacios.length}; cada uno nuevo es un fallo que nadie va a ver`);
 }
 
