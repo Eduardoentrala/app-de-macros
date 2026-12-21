@@ -281,7 +281,10 @@ console.log('\n— El reloj también marca la serie —');
   // hacerla. Eran dos toques -la palomita y el reloj- para decir una sola
   // cosa, y el segundo se olvidaba.
   const i = APP.indexOf("var clock = e.target.closest('.clock-btn');");
-  const trozo = i > 0 ? APP.slice(i, i + 1200) : '';
+  // La ventana creció de 1200 a 2000 el 21-dic-2026: el bloque se llevó un
+  // comentario nuevo y lo que esta prueba mira se salió por abajo. No es
+  // que se comprobara otra cosa; es que dejaba de verla.
+  const trozo = i > 0 ? APP.slice(i, i + 2000) : '';
   check('el reloj existe y se atiende', i > 0);
   check('marca la palomita de SU fila',
     /var palomita = row \? row\.querySelector\('\.set-check'\) : null;/.test(trozo));
