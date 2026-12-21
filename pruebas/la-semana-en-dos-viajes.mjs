@@ -66,6 +66,8 @@ function volcar(partida, r, dias, semana = true) {
     // al «Lunes» de la app. Sin ella, el filtro de días no reconoce la
     // comida como uno de los días pedidos y la borra.
     sinC(fn('function diaCanonico(')) + ';' +
+    sinC(fn('function huellaTexto(')) + ';' +
+    sinC(fn('function comidaConCuenta(')) + ';' +
     sinC(fn('function volcarPlan(r, quien, semana, dias){')) + ';' +
     'return function(r, semana, dias){' +
     '  var salio = volcarPlan(r, 1, semana, dias);' +
@@ -194,6 +196,8 @@ function armar(contesta) {
     // al «Lunes» de la app. Sin ella, el filtro de días no reconoce la
     // comida como uno de los días pedidos y la borra.
     sinC(fn('function diaCanonico(')) + ';' +
+    sinC(fn('function huellaTexto(')) + ';' +
+    sinC(fn('function comidaConCuenta(')) + ';' +
     sinC(fn('function volcarPlan(r, quien, semana, dias){')) + ';' +
     sinC(fn('function textoDeBoton(')) + ';' +
     sinC(fn('function generarPlan(semana){')) + ';' +
@@ -461,6 +465,8 @@ function copiar(fuente, contesta) {
     // `diaCanonico` antes de colocarlo.
     sinC(fn('function diaCanonico(')) + ';' +
     sinC(fn('function textoDeBoton(')) + ';' +
+    sinC(fn('function huellaTexto(')) + ';' +
+    sinC(fn('function comidaConCuenta(')) + ';' +
     sinC(fn('function copiarPlanA(destino){')) + ';' +
     'return function(){ return copiarPlanA({ id: 9, nombre: "Mamá" }); };'
   )(

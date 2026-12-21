@@ -97,6 +97,8 @@ function preparar(ctx, { tardaLaIA = 0 } = {}) {
     APP.slice(APP.indexOf('  var ETIQUETAS = {'),
               APP.indexOf('};', APP.indexOf('  var ETIQUETAS = {')) + 2) + '\n' +
     sacar('function notaSuelta(') + '\n' +
+    sacar('function huellaTexto(') + '\n' +
+    sacar('function comidaConCuenta(') + '\n' +
     sacar('function volcarPlan(') + '\n' +
     // `textoDeBoton` va de verdad: es quien le cambia el rótulo al botón
     // sin llevarse el <svg> por delante. Con un doble no se probaría nada.

@@ -186,14 +186,25 @@ console.log('\nY el número no llega a su plan');
   const caja = new Function('r', 'planDia', 'DIAS_SEMANA', 'clavePlan', 'semana',
     'dias',
     juntarFn + ';\n' +
+    // Desde el 21-dic la cuenta se guarda con la huella de su texto.
+    LIMPIO.slice(LIMPIO.indexOf('function huellaTexto('),
+                 LIMPIO.indexOf('\n  }', LIMPIO.indexOf('function huellaTexto(')) + 4) + ';\n' +
+    LIMPIO.slice(LIMPIO.indexOf('function comidaConCuenta('),
+                 LIMPIO.indexOf('\n  }', LIMPIO.indexOf('function comidaConCuenta(')) + 4) + ';\n' +
     'var planComidas = [], planKcal = {};\n' +
     trozo + '; return { planComidas: planComidas, planKcal: planKcal };'
   )(r, 'Miércoles', ['Lunes', 'Martes'], (d, m) => d + '|' + m, false, null);
 
-  ok(caja.planComidas.every((c) => c.kcal === undefined),
-     'lo que se guarda no lleva la cuenta',
-     JSON.stringify(caja.planComidas) + ' — `planComidas` se manda tal cual a ' +
-     'la base: ahí dentro, el número sobreviviría a reescribir el texto');
+  // ESTA REGLA CAMBIÓ EL 21-DIC. Decía «lo que se guarda no lleva la
+  // cuenta», porque dentro de `planComidas` el número sobreviviría a
+  // reescribir el texto. Y por eso `avisoDeHoyContraElPlan` —que pide la
+  // cuenta de las cuatro comidas del día— no podía salir nunca.
+  //
+  // Ahora la cuenta se guarda con la HUELLA del texto del que salió, así
+  // que un texto reescrito la invalida sola.
+  ok(caja.planComidas.every((c) => c.kcal != null && c.kcal_de != null),
+     'lo que se guarda lleva la cuenta, y nunca sin su huella',
+     JSON.stringify(caja.planComidas));
   ok(caja.planComidas.every((c) => c.texto && c.momento), 'pero sí el plan entero',
      JSON.stringify(caja.planComidas));
 

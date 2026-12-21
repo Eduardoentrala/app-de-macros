@@ -61,6 +61,10 @@ function fn(cabecera, texto) {
   return null;
 }
 
+// La huella de un texto, de la funcion de verdad: la usan dos bloques
+// distintos de este fichero, asi que vive aqui y no dentro de uno.
+const huella = new Function(fn('function huellaTexto(') + '; return huellaTexto;')();
+
 // ------------------------------------------------------------------
 console.log('\nEl botón está donde se escribe el plan');
 {
@@ -198,6 +202,8 @@ async function copiaDeVerdad(respuesta, deOrigen, notaEnPantalla) {
   // sin llevarse su <svg> por delante.
   const copiar = fn('function diaCanonico(') + '\n' +
                  fn('function textoDeBoton(') + '\n' +
+                 fn('function huellaTexto(') + '\n' +
+                 fn('function comidaConCuenta(') + '\n' +
                  fn('function copiarPlanA(');
   const correr = new Function(
     'planEditando', 'leerEditorPlan', 'sbMetricas', 'iaLlamar', 'toast',
@@ -258,8 +264,24 @@ console.log('\nY lo que VUELVE acaba en el editor');
   ok(v.comidas.every((c) => c.dia === 'Lunes'),
      'y una comida sin día cae en el lunes en vez de perderse',
      JSON.stringify(v.comidas.map((c) => c.dia)));
-  ok(v.comidas.every((c) => c.kcal === undefined),
-     'y la cuenta no viaja pegada a la comida');
+  // ESTA REGLA CAMBIÓ EL 21-DIC. Decía «la cuenta no viaja pegada a la
+  // comida», y el motivo era que el texto se reescribe y el número le
+  // sobreviviría. Pero borrarla dejaba `avisoDeHoyContraElPlan` sin
+  // poder salir nunca: pedía la cuenta de las cuatro comidas del día y
+  // no había ninguna en ningún plan guardado.
+  //
+  // Ahora viaja ATADA A LA HUELLA DE SU TEXTO, así que un texto
+  // reescrito la invalida sola. Y aquí importa el doble: al copiarle el
+  // plan a otra persona, las cantidades cambian, o sea que el texto
+  // cambia, o sea que la cuenta tiene que ser la SUYA y no la de aquel
+  // de quien se copió.
+  ok(v.comidas.every((c) => c.kcal != null && c.kcal_de != null),
+     'la cuenta viaja pegada a la comida, y siempre con su huella',
+     JSON.stringify(v.comidas));
+  ok(v.comidas.every((c) => c.kcal_de === huella(c.texto)),
+     'y la huella es la del texto REESCRITO, el suyo, no la del original',
+     'si casara con el texto de origen, la cuenta que se le enseñaría a ' +
+     'esta persona sería la ración de la otra');
   ok(v.kcal['Lunes|Desayuno'] === 640 && v.kcal['Lunes|Cena'] === 520,
      'sino en su tabla aparte', JSON.stringify(v.kcal));
   ok(campos.peNombre && campos.peNombre.value === 'Plan de Eduardo',
@@ -390,6 +412,8 @@ console.log('\nY el editor pasa a ser el de quien recibe');
   // sin llevarse su <svg> por delante.
   const copiar = fn('function diaCanonico(') + '\n' +
                  fn('function textoDeBoton(') + '\n' +
+                 fn('function huellaTexto(') + '\n' +
+                 fn('function comidaConCuenta(') + '\n' +
                  fn('function copiarPlanA(');
   ok(copiar && /prepararEditorPlan\(/.test(copiar),
      'y al copiar se apunta a la persona que recibe ANTES de guardar',

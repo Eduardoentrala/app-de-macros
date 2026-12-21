@@ -292,6 +292,8 @@ console.log('\nY solo el día de hoy lleva botón');
       // calla sola —que es el caso de quien no tiene metas en el perfil—,
       // así que no estorba a lo que esta prueba mira. Lo suyo se prueba en
       // `el-plan-dice-si-sigue-cuadrando`.
+      sinC(fn('function huellaTexto(')) + ';' +
+      sinC(fn('function kcalDe(')) + ';' +
       sinC(fn('function avisoDeHoyContraElPlan(')) + ';' +
       sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false);'
     )(
