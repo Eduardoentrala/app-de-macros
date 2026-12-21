@@ -67,7 +67,16 @@ console.log('\n2. Y SABE CUÁNDO PONERLO');
 
   // La regla entera, no la palabra suelta: «alcohol» aparece también en
   // el nombre del campo, y con eso una regla borrada seguía pasando.
-  const regla = (/^-\s*EL ALCOHOL[\s\S]*?(?=\n- |\n\n)/m.exec(reglas) || [''])[0];
+  //
+  // AHORA SON DOS VIÑETAS, y por eso se capturan las dos. El 21-dic-2026
+  // la de una sola decía «de un destilado, el alcohol son TODAS las
+  // calorías» justo antes de la lista que nombra la cerveza, y el modelo
+  // lo generalizó: contestó una cerveza con 13 g de alcohol y CERO
+  // carbos. Son unas 45 calorías de menos por cerveza. La regla se partió
+  // en dos —el alcohol va aparte, y el alcohol no sustituye a los
+  // carbos— y esta captura tuvo que crecer con ella.
+  const trozos = reglas.match(/^-\s*EL ALCOHOL[\s\S]*?(?=\n- [A-ZÁÉÍÓÚ]|\n\n)/gm) || [];
+  const regla = trozos.join('\n');
   ok(regla.length > 200,
      'las reglas de apuntar explican el alcohol, y no de pasada',
      'encontré ' + regla.length + ' caracteres de regla');
