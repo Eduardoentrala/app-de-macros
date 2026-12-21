@@ -3657,6 +3657,27 @@
   //  le pondría si tocara el objetivo, y entonces el aviso mentiría.
   function desvioDeMetas(){
     if(!AJUSTE || !reg || !AJUSTE[reg.objetivo]) return null;
+
+    // SI EL CIERRE DE LOS LUNES YA LE LLEVA EL NUMERO, AQUI NO SE OPINA.
+    //
+    //  Este aviso compara sus metas contra una FORMULA: gasto medido por
+    //  0,80 si quiere bajar. El cierre no usa una formula, usa su historia
+    //  —lo que paso las veces anteriores que se le movio el numero— y la
+    //  guarda en `aprendido_cierre`.
+    //
+    //  En el primero que lo tuvo delante, lo aprendido ya decia que el
+    //  recorte que este aviso recomienda SE HABIA PROBADO meses antes y no
+    //  habia funcionado, y que lo contrario si. El cierre lo habia subido
+    //  dos veces, a proposito, por eso.
+    //
+    //  Avisar ahi no es informar: es empujar a deshacer una decision tomada
+    //  con mas datos de los que tiene esta funcion, y hacerlo una vez por
+    //  cada vez que se abre el Perfil.
+    //
+    //  Con `aprendido_cierre` escrito, el cierre lleva el numero y este
+    //  aviso se calla. Sin el —alguien que puso sus macros a mano y a quien
+    //  ningun lunes ha ajustado— sigue saliendo, que es para quien se hizo.
+    if(MI_PERFIL && MI_PERFIL.aprendido_cierre) return null;
     var base, quiere;
     try{
       base = gastoParaDecidir();

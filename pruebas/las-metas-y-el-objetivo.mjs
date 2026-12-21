@@ -62,8 +62,10 @@ function sacar(cab) {
 // cosas que lee del mundo —el perfil, el gasto, las condiciones y las
 // metas— puestas desde fuera. Así la prueba cambia los datos sin tocar
 // la pantalla, que es lo único que no se puede montar aquí.
-function montar({ gasto, medido, tmb, peso, objetivo, conds, metas }) {
+function montar({ gasto, medido, tmb, peso, objetivo, conds, metas,
+                  aprendido = null }) {
   return new Function(`
+    var MI_PERFIL = { aprendido_cierre: ${JSON.stringify(aprendido)} };
     var reg = { objetivo: ${JSON.stringify(objetivo)}, dias: 4, sexo: 'h' };
     var metasVigentes = ${JSON.stringify(metas)};
     function leerMetas(){ return metasVigentes; }
@@ -257,6 +259,38 @@ console.log('\nY la pantalla tiene dónde enseñarlo');
   });
   ok(/id="desvioBox"[^>]*hidden/.test(HTML),
      'y nace escondido: sin medición no se enseña hueco ninguno');
+}
+
+console.log('EL CIERRE DE LOS LUNES MANDA SOBRE ESTE AVISO');
+{
+  // POR QUE SE CALLA. Este aviso compara contra una FORMULA: gasto por
+  // 0,80 si quiere bajar. El cierre no usa formula, usa la historia de esa
+  // persona, y la deja escrita en `aprendido_cierre`.
+  //
+  // En el primero que lo tuvo delante, lo aprendido decia que bajar por
+  // escalones ya se habia probado, NO movio el peso y subio el hambre, y
+  // que subir si funciono. O sea que el cierre ya habia probado justo lo
+  // que este aviso recomienda. Seguir avisando no es informar: es empujar
+  // a deshacer una decision tomada con mas datos, cada vez que abre el
+  // Perfil.
+  const d = montarOReventar(UNO, 'sin cierre que le lleve el numero');
+  ok(d && d.dif > 0,
+     'a quien puso sus macros a mano y ningun lunes le ha ajustado, se le avisa',
+     JSON.stringify(d));
+
+  const llevado = montar({ ...UNO,
+    aprendido: 'Objetivo: bajar. Bajar por escalones NO movio peso y subio ' +
+               'hambre; no repetir. Subir si funciono.' })();
+  ok(llevado === null,
+     'pero si el cierre ya le lleva el numero, este aviso se calla',
+     JSON.stringify(llevado));
+
+  // Y no basta con que exista la columna: vacia es «el cierre no ha
+  // aprendido nada todavia», no «el cierre manda».
+  ok(montar({ ...UNO, aprendido: '' })() !== null,
+     'una columna vacia no cuenta como cierre al mando');
+  ok(montar({ ...UNO, aprendido: null })() !== null,
+     'ni una columna nula');
 }
 
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan\n');
