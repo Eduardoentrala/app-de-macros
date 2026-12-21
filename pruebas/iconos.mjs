@@ -114,7 +114,26 @@ console.log('\n— Y el dibujo es el que se quería —');
   // Va a la manera de Apple: el fondo es el color y el glifo es BLANCO. Al
   // revés de como estaba antes, asi que estas dos son las que hay que mirar.
   const blanco = ([r, g, b]) => r > 230 && g > 230 && b > 230;
-  const verde  = ([r, g, b]) => g > r + 40 && g > b + 40;
+  // ---- «FONDO» YA NO ES «VERDE» ----
+  //
+  //  Esto decía `g > r + 40`: daba por hecho que el fondo era verde. El
+  //  21-dic-2026 pasó a grafito -se confundía con WhatsApp en el conmutador
+  //  de apps- y las dos comprobaciones de abajo se cayeron, sin que el
+  //  icono tuviera nada malo.
+  //
+  //  Lo que querían decir no era «es verde», era «aquí NO hay trazo, se ve
+  //  el fondo». Así que ahora el fondo se lee del propio generador y se
+  //  compara con la mezcla vertical que le toca a esa altura. Es más
+  //  estricto que lo de antes -caza un fondo del color equivocado, no solo
+  //  uno pintado de blanco- y aguanta el siguiente cambio de color.
+  const GEN = readFileSync(join(RAIZ, 'herramientas', 'iconos.mjs'), 'utf8');
+  const par = GEN.match(/const FONDO_A = \[([^\]]+)\], FONDO_B = \[([^\]]+)\]/);
+  if (!par) throw new Error('no se encontro FONDO_A/FONDO_B en el generador');
+  const leerTerna = (s) => s.split(',').map(x => parseInt(x.trim(), 16));
+  const A = leerTerna(par[1]), B = leerTerna(par[2]);
+  // El degradado es vertical, así que el color esperado depende de la fila.
+  const fondoEn = (y) => A.map((v, i) => v + (B[i] - v) * (y / (S - 1)));
+  const esFondo = (px, y) => fondoEn(y).every((v, i) => Math.abs(px[i] - v) <= 12);
 
   check('arriba del aro hay trazo blanco', blanco(en(0)), en(0).join(','));
   check('a la derecha también', blanco(en(90)), en(90).join(','));
@@ -122,7 +141,8 @@ console.log('\n— Y el dibujo es el que se quería —');
   // El hueco: el aro cubre el 72% (259.2°) desde arriba, así que de ahí a
   // los 360° tiene que verse el FONDO y no trazo. Si algún día se cierra el
   // aro, esto avisa.
-  check('y arriba a la izquierda queda el hueco', verde(en(310)), en(310).join(','));
+  const yHueco = Math.round(c - R * Math.cos((310 * Math.PI) / 180));
+  check('y arriba a la izquierda queda el hueco', esFondo(en(310), yHueco), en(310).join(','));
 
   // La pesa: el centro cae en mitad de la barra, así que ahí hay blanco. Es
   // lo que distingue este icono del anillo pelado que había antes.
@@ -133,8 +153,42 @@ console.log('\n— Y el dibujo es el que se quería —');
 
   // Las esquinas son fondo: si el rasterizador se desbordara y rellenara de
   // más, esto deja de cumplirse.
+  // ---- Y LA MARCA SE TIENE QUE VER ----
+  //
+  //  Lo de arriba comprueba «aquí hay blanco» y «aquí hay fondo» por
+  //  separado, y las dos cosas pueden cumplirse a la vez con un icono
+  //  invisible: si alguien aclara el degradado hasta el blanco, el glifo
+  //  blanco sigue estando y ya no se distingue de lo que tiene detrás.
+  //  Esto mira la diferencia, que es lo que de verdad decide si lo ves.
+  //  Se mira ARRIBA Y ABAJO. Con un solo punto se escapaba aclarar el
+  //  degradado por el extremo que no se miraba: arriba seguía contrastando
+  //  y abajo el glifo se perdía en el fondo.
+  const separacionEn = (giro, y) => {
+    const trazo = en(giro), detras = fondoEn(y);
+    return Math.max.apply(null, trazo.map((v, i) => Math.abs(v - detras[i])));
+  };
+  const arriba = separacionEn(0, Math.round(c - R));
+  const abajo  = separacionEn(180, Math.round(c + R));
+  check('y se distingue de lo que tiene detrás, arriba', arriba > 60, 'separacion ' + Math.round(arriba));
+  check('y también abajo', abajo > 60, 'separacion ' + Math.round(abajo));
+
+  // ---- CABE EN EL RECORTE DE ANDROID ----
+  //
+  //  El manifest declara los iconos `any maskable`, y Android puede
+  //  recortar un maskable hasta un círculo del 80% del lado. El generador
+  //  calcula cuánto ocupa el dibujo y lo IMPRIME, pero no obliga a nada:
+  //  nadie lee esa línea. Aquí sí obliga.
+  const g = readFileSync(join(RAIZ, 'herramientas', 'iconos.mjs'), 'utf8');
+  const nAro = (campo) => {
+    const m = g.match(new RegExp(campo + ':\\s*([0-9.]+)'));
+    if (!m) throw new Error('no se encontro ARO.' + campo);
+    return parseFloat(m[1]);
+  };
+  const ocupa = (nAro('radio') + nAro('grosor') / 2) * 2;
+  check('el dibujo cabe en el recorte de Android', ocupa < 0.80, (ocupa * 100).toFixed(1) + '% del lado');
+
   const esquina = img.en(4, 4);
-  check('las esquinas son del color de fondo', verde(esquina), esquina.join(','));
+  check('las esquinas son del color de fondo', esFondo(esquina, 4), esquina.join(','));
   // El degradado del fondo: arriba más claro que abajo. Es lo primero que se
   // pierde si alguien simplifica el pintado.
   check('el fondo va degradado', img.en(4, 4)[1] > img.en(4, S - 5)[1] + 20,
