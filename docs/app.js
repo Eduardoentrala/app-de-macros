@@ -4700,13 +4700,53 @@
   //  llevan carbo y grasa, que es de donde se puede sacar. La cuenta de
   //  calorias sigue cuadrando: lo que no se recorta de proteina se recorta
   //  de las otras dos, y si no cabe ahi, para eso esta el suelo.
+  // EL ORDEN IMPORTA: PRIMERO SE ORDENA EL SALDO, LUEGO SE RESTA EL ALCOHOL.
+  //
+  //  `sinNegativos` existe para que una deuda no se perdone: si al carbo le
+  //  sale un reparto negativo, esos gramos se pasan a la grasa y las
+  //  calorias del dia salen las mismas. Pero corria DESPUES de
+  //  `quitarCalorias`, y `quitarCalorias` recorta con `Math.max(0, ...)` en
+  //  cada macro por su cuenta. O sea que el cero llegaba primero y
+  //  `sinNegativos` ya no encontraba ningun negativo que mover.
+  //
+  //  Mientras el alcohol fue siempre cero no se notaba: `quitarCalorias`
+  //  se sale sola en la primera linea cuando no hay nada que quitar, y
+  //  `sinNegativos` hacia su trabajo. El dia que el alcohol empezo a
+  //  llegar de verdad, el atajo dejo de tomarse.
+  //
+  //  Medido con metas inventadas (200 C, 60 G) y el carbo ya pasado: con
+  //  50 g de etanol se perdian 351 calorias; con 80, 420. Sin beber, cero.
+  //  No es un redondeo: es que la semana dejaba de cuadrar justo en el
+  //  caso en que se bebe Y se come de mas, que es como pasa de verdad.
+  //
+  //  Y habia un segundo dano en el mismo sitio. `quitarCalorias` reparte
+  //  la resta segun lo que cada macro aporta —`calC / base`—. Con el carbo
+  //  en negativo esa proporcion se da vuelta: el alcohol le SUBIA la meta
+  //  de carbo y le cargaba a la grasa mas del 100% de la deuda. Saneando
+  //  antes, los dos son positivos y el reparto vuelve a tener sentido.
+  //
+  //  Cuando el saldo de la semana se acaba del todo, los dos quedan en
+  //  cero y el dia se queda en pura proteina. Eso no es un escape: cae
+  //  por debajo del suelo y `acotarMeta` lo sube. Esa es la red, y es la
+  //  de siempre.
+  //
+  //  EL SANEO DE FUERA YA NO HACE TRABAJO, y conviene saberlo: saneado el
+  //  reparto, `quitarCalorias` devuelve siempre `Math.max(0, ...)`, asi
+  //  que de ahi no sale un negativo que mover. Comprobado a lo bruto
+  //  sobre 14.112 combinaciones: quitarlo no cambia ni un numero. Se deja
+  //  porque lo que esta funcion promete a quien la lee -el anillo del
+  //  Diario, la IA que escribe el plan- es que ningun macro sale bajo
+  //  cero, y esa promesa no deberia depender de un `Math.max` que vive
+  //  dentro de otra funcion y que alguien puede quitar manana. Pero es
+  //  cinturon sobre tirantes, no el que sujeta.
   function metaDelDia(meta, antes, diasCuenta, diasRestantes){
     var n = Math.max(1, diasRestantes);
-    return sinNegativos(quitarCalorias({
+    var saldo = sinNegativos({
       P: meta.P,
       C: (meta.C * diasCuenta - antes.C) / n,
       G: (meta.G * diasCuenta - antes.G) / n
-    }, ((antes.A || 0) * 7) / n));
+    });
+    return sinNegativos(quitarCalorias(saldo, ((antes.A || 0) * 7) / n));
   }
 
   // NADIE PUEDE COMER MENOS DE CERO GRAMOS DE NADA.
