@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '93b94a2b1d';
+const SELLO = '0379f22904';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -447,9 +447,30 @@ const ESQUEMA_ALIMENTOS = {
           proteina: { type: 'number' },
           carbos:   { type: 'number' },
           grasas:   { type: 'number' },
+          // EL CUARTO MACRO, Y HASTA AHORA NO SE PEDÍA.
+          //
+          //  La idea era que lo pusiera el afinado con el catálogo, que sí
+          //  lo lee. Pero el afinado solo entra si `buscar_catalogo` casa, y
+          //  casa con el nombre corto: «cerveza» encuentra la fila buena,
+          //  «cerveza clara 355 ml» no encuentra NADA. Y el nombre largo es
+          //  justamente el que escribe el modelo.
+          //
+          //  Resultado comprobado sobre apuntes ya guardados: los de
+          //  bebida alcohólica salían TODOS con el campo en cero y las
+          //  calorías del etanol metidas en el carbohidrato —una cerveza,
+          //  unos 30 g de carbos—. En un diabético ese es el número que
+          //  se vigila.
+          //
+          //  Y el alcohol no es un macro más: la semana lo compensa aparte
+          //  (`quitarCalorias` con `antes.A`), así que en cero esa máquina
+          //  entera no se enciende nunca.
+          //
+          //  No se deja opcional: opcional es cero, y cero es lo que ya
+          //  estaba mal. Que lo diga siempre, aunque sea 0.
+          alcohol:  { type: 'number' },
           seguridad: { type: 'string', enum: ['alta', 'media', 'baja'] },
         },
-        required: ['nombre', 'cantidad', 'unidad', 'proteina', 'carbos', 'grasas', 'seguridad'],
+        required: ['nombre', 'cantidad', 'unidad', 'proteina', 'carbos', 'grasas', 'alcohol', 'seguridad'],
         additionalProperties: false,
       },
     },
@@ -585,6 +606,15 @@ Reglas:
   son dos alimentos, no uno.
 - "seguridad" es tu confianza en los macros. Un huevo es alta; un guisado
   casero del que no sabes la receta es baja.
+- EL ALCOHOL VA APARTE, en "alcohol", en gramos de etanol de toda la
+  cantidad. Casi siempre es 0 y entonces pones 0. Pero una bebida con
+  alcohol NO se apunta como carbohidrato: el etanol son 7 kcal por gramo
+  y la app lo cuenta por su lado. De un destilado, el alcohol son TODAS
+  las calorías —proteína, carbos y grasa valen 0—. Orientación: una
+  cerveza de 355 ml lleva unos 13 g; una light, unos 11; una copa de
+  vino de 150 ml, unos 15; un caballito de 45 ml de tequila, ron, vodka,
+  whisky o mezcal, unos 15. Ponerlo en carbos infla el número que vigila
+  un diabético y apaga la compensación de la semana.
 - Si no te están contando una comida, deja la lista vacía. No hay que
   llenarla por llenarla.
 
@@ -1799,7 +1829,11 @@ async function comidasQueLaAppConoce(
       //  esta casa— y `panes` son productos de marca con el peso de su
       //  pieza. Eso no está en ningún sitio de donde él lo pueda sacar.
       admin.from('alimentos_catalogo')
-        .select('nombre, categoria, estado, kcal, proteina, carbos, grasas, porcion, porcion_g')
+        // CON EL ALCOHOL. Sin él, la única cerveza que el modelo ve aquí
+        // es una fila de categoría 'otros' con el etanol metido en los
+        // carbos, y las filas buenas —las de 'bebidas'— no entran en esta
+        // lista. Se le estaba enseñando el error como si fuera la tabla.
+        .select('nombre, categoria, estado, kcal, proteina, carbos, grasas, alcohol, porcion, porcion_g')
         .eq('activo', true).in('categoria', ['otros', 'panes'])
         .order('categoria').limit(400),
       admin.from('saved_foods')
@@ -1827,8 +1861,14 @@ async function comidasQueLaAppConoce(
     const linea = (r: Record<string, unknown>) => {
       const est = r.estado && r.estado !== 'unico' ? ` (${r.estado})` : '';
       const pz = r.porcion_g ? ` ·${r.porcion} ${n(r.porcion_g)}g` : '';
+      // EL ALCOHOL SOLO CUANDO LO HAY, que es casi nunca: un «/0» en 163
+      // filas son 163 caracteres de nada y aquí el sitio se cuenta. Pero
+      // en las diez que sí lo llevan es EL dato —de un destilado, P, C y G
+      // valen cero y todo lo demás es etanol—, y sin enseñarlo el modelo
+      // no tiene de dónde sacarlo.
+      const alc = n(r.alcohol) ? ` A${n(r.alcohol)}` : '';
       return `${r.nombre}${est} ${n(r.kcal)}/${n(r.proteina)}/` +
-             `${n(r.carbos)}/${n(r.grasas)}${pz}`;
+             `${n(r.carbos)}/${n(r.grasas)}${alc}${pz}`;
     };
 
     const filas = (cat.data ?? []) as Record<string, unknown>[];
@@ -1844,7 +1884,9 @@ async function comidasQueLaAppConoce(
       fuera += `\n--- LO QUE LA APP TIENE DADO DE ALTA (${filas.length} ` +
                `alimentos). Van apretados para que quepan: cada uno es ` +
                `«nombre kcal/proteína/carbos/grasas POR 100 g», y si ` +
-               `lleva «·» detrás, eso es lo que pesa una pieza. ` +
+               `lleva «·» detrás, eso es lo que pesa una pieza. Un «A» con ` +
+               `un número son los gramos de alcohol por 100 g: esos van en ` +
+               `el campo "alcohol", nunca en carbos. ` +
                `Úsalo: cuando una comida se escribe con estos ` +
                `nombres, el botón «Me comí esto» apunta el número exacto en ` +
                `vez de una aproximación. No estás obligado a ceñirte a la ` +
