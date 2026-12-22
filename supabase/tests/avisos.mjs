@@ -94,6 +94,32 @@ await db.exec(`update public.weight_logs set weight_kg = 79.9
 check('a quien mantiene, el peso quieto no es problema',
   (await motivo(U.cris)) === 'racha', `salio ${await motivo(U.cris)}`);
 
+console.log('\n— Sin pesarse no se esta estancado —');
+// El ultimo peso y «el de hace dos semanas» eran la misma fila en cuanto
+// alguien dejaba la bascula: diferencia cero, estancado.
+await db.exec(`update public.profiles set goal='bajar' where id='${U.cris}'`);
+const pesos = async (...ps) => {
+  await db.exec(`delete from public.weight_logs where user_id='${U.cris}'`);
+  for (const [d, kg] of ps)
+    await db.exec(`insert into public.weight_logs(user_id,log_date,weight_kg)
+      values ('${U.cris}', current_date - ${d}, ${kg})`);
+  return motivo(U.cris);
+};
+for (const [que, ps, sale] of [
+  ['un solo peso, de hace 40 dias, no dice nada',        [[40, 80]],             'racha'],
+  ['ni uno solo de hace 16',                             [[16, 80]],             'racha'],
+  ['bajaba y dejo de pesarse: no se sabe',               [[30, 82], [16, 80]],   'racha'],
+  ['un peso de hace tres meses no es "hace dos semanas"', [[90, 80], [0, 80]],    'racha'],
+  ['el nuevo tiene que ser de esta semana',              [[15, 80], [13, 80]],   'racha'],
+  ['con los dos pesos y sin moverse, si: estancado',     [[14, 80], [0, 80.1]],  'estancado'],
+  ['y tambien pesandose una vez por semana',             [[20, 80], [13, 80.1], [6, 80]], 'estancado'],
+]) {
+  const m = await pesos(...ps);
+  check(que, m === sale, `salio ${m}`);
+}
+// Se deja como estaba: las de abajo cuentan con que no le toca este motivo.
+await db.exec(`update public.profiles set goal='mantener' where id='${U.cris}'`);
+
 console.log('\n— Sale uno solo, y el mas urgente —');
 // Ana esta ausente Y estancada. Solo debe salir lo primero.
 await db.exec(`update public.profiles set goal='bajar' where id='${U.ana}'`);
