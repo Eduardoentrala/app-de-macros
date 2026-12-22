@@ -12847,7 +12847,13 @@
   //  numeros que se editan y ya.
   var PRECIO_IA = {
     'claude-opus-5':  { ent: 5,  sal: 25 },   // dolares por millon de tokens
-    'claude-sonnet-5':{ ent: 3,  sal: 15 },
+    // `lee` es lo que cuesta leer la cache, en veces el precio de entrada.
+    // En los 5.6 es la mitad que en los demas. Sin `lee`, vale CACHE_LEE.
+    'claude-opus-5-6':  { ent: 4, sal: 20, lee: 0.05 },
+    'claude-sonnet-5-6':{ ent: 2, sal: 10, lee: 0.05 },
+    // Ponia 3 y 15, que era la subida anunciada para septiembre de 2026 y
+    // que nunca llego: se quedo en 2 y 10.
+    'claude-sonnet-5':{ ent: 2,  sal: 10 },
     'claude-haiku-4-5-20251001': { ent: 1, sal: 5 }
   };
   // La cache no es gratis ni cuesta lo mismo segun se acierte o se falle:
@@ -12878,6 +12884,8 @@
   function nombreDeModelo(m){
     var bonitos = {
       'claude-opus-5': 'Opus 5',
+      'claude-opus-5-6': 'Opus 5.6',
+      'claude-sonnet-5-6': 'Sonnet 5.6',
       'claude-sonnet-5': 'Sonnet 5',
       'claude-haiku-4-5-20251001': 'Haiku 4.5'
     };
@@ -12889,7 +12897,7 @@
     var ent = Number(f.entrada) || 0;
     var lee = Number(f.cache_lee) || 0;
     var esc = Number(f.cache_escribe) || 0;
-    return (((ent + lee * CACHE_LEE + esc * CACHE_ESCRIBE) * p.ent +
+    return (((ent + lee * (p.lee || CACHE_LEE) + esc * CACHE_ESCRIBE) * p.ent +
              (Number(f.salida) || 0) * p.sal) / 1e6) * USD_MXN;
   }
 

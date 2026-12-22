@@ -83,8 +83,9 @@ console.log('\nEl dinero se calcula con el modelo de cada fila');
 console.log('\nY el pie dice el precio DEL MODELO QUE CORRIÓ');
 {
   const son = pintar([fila({ modelo: 'claude-sonnet-5' })]);
-  ok(/\$3 y \$15|\$3 .{0,4} \$15/.test(son),
-     'con Sonnet, dice 3 y 15',
+  // 2 y 10 desde el 21-dic-2026: 3 y 15 era una subida que no llego a haber.
+  ok(/\$2 y \$10/.test(son),
+     'con Sonnet, dice 2 y 10',
      'dice los de Opus (5 y 25) aunque lo que corrió fuera Sonnet: justo ' +
      'cuando se cambia de modelo para gastar menos, el panel que debe ' +
      'confirmarlo enseña los precios del modelo viejo. Pie: «' +
@@ -92,6 +93,26 @@ console.log('\nY el pie dice el precio DEL MODELO QUE CORRIÓ');
 
   const opus = pintar([fila({ modelo: 'claude-opus-5' })]);
   ok(/\$5 y \$25|\$5 .{0,4} \$25/.test(opus), 'y con Opus, 5 y 25');
+}
+
+console.log('\nY el panel conoce los modelos que la funcion usa HOY');
+{
+  // Se leen de la funcion, no se copian: el dia que se cambie de modelo y
+  // nadie toque los precios, el panel cobraria el nuevo como Opus 5.
+  const FN = readFileSync(new URL('../supabase/functions/asistente/index.ts', import.meta.url), 'utf8');
+  const usados = [...FN.matchAll(/^const MODELO\w* = '([^']+)'/gm)].map((m) => m[1]);
+  ok(usados.length >= 2, 'se encuentran los modelos de la funcion', usados.join(', '));
+  for (const m of usados) {
+    const h = pintar([fila({ modelo: m })]);
+    ok(!/sin precio/.test(h), m + ' tiene precio');
+    ok(!h.includes(m), m + ' tiene nombre legible');
+  }
+
+  // Leer cache en los 5.6 cuesta 0.05x y no 0.1x. Solo cache, para que lo
+  // unico que se mida sea eso: 100M x $4 x 0.05 x 18.5 = 370.
+  const c = pintar([fila({ modelo: 'claude-opus-5-6', entrada: 0, salida: 0, cache_lee: 1e8 })]);
+  ok(/<b>\$370<\/b>/.test(c), 'y la cache leida de Opus 5.6 va a la mitad',
+     (c.match(/<b>\$\d+<\/b>/) || [''])[0]);
 }
 
 console.log('\nY si hay dos modelos a la vez, se dicen los dos');
