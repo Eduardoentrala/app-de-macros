@@ -117,6 +117,16 @@ console.log('\nSi piensa, le queda de dónde escribir');
   // gasta de más no se paga: `max_tokens` es un techo, no una compra.
   const SUELO = 3000;
 
+  // OPUS 5.6 PIENSA SIEMPRE, SE LE PIDA O NO, y su esfuerzo por defecto es
+  // `medium` y no `high`. Una llamada que calle cualquiera de las dos cosas
+  // cambia de comportamiento sin error, y sin `thinking:` escrito tampoco
+  // la miraria el bucle de abajo. Asi estaba el aviso, con 600 de tope.
+  for (const l of llamadas) {
+    if (!/model:[^,\n]*\bMODELO\b/.test(l.cuerpo)) continue;
+    ok(/thinking:/.test(l.cuerpo) && /effort:/.test(l.cuerpo),
+       `la llamada de la línea ${l.linea} dice que piensa y cuanto`);
+  }
+
   for (const l of llamadas) {
     if (!/thinking:/.test(l.cuerpo)) continue;
     const topes = [...l.cuerpo.matchAll(/max_tokens:[^,\n]*?(\d+)/g)].map((x) => Number(x[1]));
@@ -254,6 +264,13 @@ console.log('\nY un JSON cortado se explica, no se calla');
 
   const bien = leerJson({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ajusto":false}' }] });
   ok(bien.ajusto === false, 'y uno entero se lee como siempre');
+
+  let conCharla = null;
+  try {
+    conCharla = leerJson({ stop_reason: 'end_turn', content: [
+      { type: 'text', text: 'Voy a revisarlo.' }, { type: 'text', text: '{"ajusto":true}' }] });
+  } catch { /* se queda en null */ }
+  ok(conCharla && conCharla.ajusto === true, 'y si comenta algo antes, se lee el JSON del final');
 }
 
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');

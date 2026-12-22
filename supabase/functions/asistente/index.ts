@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = 'c5c4b01563';
+const SELLO = '38b3454d39';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -103,7 +103,15 @@ const SELLO = 'c5c4b01563';
 // un token robado no vacíe la cuenta en una noche, no para racionar.
 const TOPES = { apagada: 0, normal: 3, plus: 15 } as const;
 
-const MODELO = 'claude-opus-5';
+// OPUS 5.6 DESDE EL 21-DIC-2026: cuesta un 20% menos que Opus 5 (4 y 20
+// dólares por millón, contra 5 y 25). No fue solo cambiar el nombre:
+//
+//  - EL PENSAMIENTO YA NO SE APAGA. Quitar `thinking` no lo quita, y sale
+//    de `max_tokens`. Por eso todas las llamadas con este modelo lo dicen
+//    escrito y ninguna baja de 3.000.
+//  - EL ESFUERZO POR DEFECTO BAJÓ de `high` a `medium`. Quien no lo diga
+//    piensa menos sin avisar, así que se dice siempre.
+const MODELO = 'claude-opus-5-6';
 
 // ---------------------------------------------------------------------
 //  Y UNO MÁS BARATO PARA CHARLAR
@@ -2617,7 +2625,10 @@ Deno.serve(async (req) => {
 
       const r = await ia.messages.create({
         model: MODELO,
-        max_tokens: 600,
+        // Eran 600, de cuando esto no pensaba. Ahora piensa siempre y sale
+        // de aquí. Es un techo, no una compra: el aviso sigue siendo corto.
+        max_tokens: 3000,
+        thinking: { type: 'adaptive' as const },
         system: SISTEMA_AVISO +
           comoHablarle(perfil?.sexo) +
           (nombre ? `\n\nSe llama ${nombre}.` : '') +
@@ -3402,6 +3413,7 @@ Deno.serve(async (req) => {
         max_tokens: 4000,
         system: SISTEMA_FOTOS_VER,
         thinking: { type: 'adaptive' as const },
+        output_config: { effort: 'high' },
         messages: [{
           role: 'user',
           content: [
@@ -3501,6 +3513,7 @@ Deno.serve(async (req) => {
         max_tokens: 3000,
         system: SISTEMA_FOTOS_DECIR + comoHablarle(perfil?.sexo) + numeros,
         thinking: { type: 'adaptive' as const },
+        output_config: { effort: 'high' },
         messages: [{ role: 'user', content: 'Cuéntame mi comparación de este mes.' }],
       });
       const { texto: mensaje, cortada } = textoDe(decirR);
@@ -4007,7 +4020,8 @@ Deno.serve(async (req) => {
       // no en una traducción a medio camino—.
       const flujo = ia.messages.stream({
         model: MODELO,
-        max_tokens: 2000,
+        max_tokens: 4000,
+        thinking: { type: 'adaptive' as const },
         system: SISTEMA_CLIENTE,
         output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_CLIENTE } },
         messages: [{
@@ -4112,6 +4126,7 @@ Deno.serve(async (req) => {
         max_tokens: 3000,
         system: SISTEMA_CUMPLE + comoHablarle(perfil?.sexo) + suyo,
         thinking: { type: 'adaptive' as const },
+        output_config: { effort: 'high' },
         messages: [{ role: 'user', content: 'Escríbele.' }],
       });
 
@@ -4615,7 +4630,9 @@ function cumpleDeQueAnio(hoy: string, nacimiento: string) {
 function leerJson(
   r: { stop_reason?: string | null; content: Array<{ type: string; text?: string }> },
 ) {
-  const bloque = r.content.find((b) => b.type === 'text');
+  // El ÚLTIMO, no el primero: si el modelo comenta algo antes, el JSON es
+  // lo que va al final.
+  const bloque = r.content.filter((b) => b.type === 'text').pop();
   if (!bloque?.text) throw new Error('respuesta sin texto');
   // Un JSON cortado revienta con «Unexpected end of JSON input», y eso no le
   // dice a nadie que lo que pasó fue quedarse sin tokens. Esto corre una vez
