@@ -2,7 +2,7 @@
 --  INSTALACIÓN COMPLETA — pega este archivo entero en el editor SQL
 --  de Supabase y pulsa Run. Una sola vez.
 --
---  Son las 80 migraciones de supabase/migrations/ unidas en orden.
+--  Son las 88 migraciones de supabase/migrations/ unidas en orden.
 --  Se ejecutan como una sola transacción: si algo fallara, no queda nada
 --  a medias — se deshace todo y la base se queda como estaba.
 --
@@ -12696,3 +12696,1428 @@ create unique index if not exists uq_catalogo_nombre_llano
 
 comment on index public.uq_catalogo_nombre_llano is
   'El mismo alimento no se da de alta dos veces por una mayúscula o un espacio.';
+
+
+-- ============================ 0081_el_chile_poblano_era_el_seco.sql ============================
+
+-- =====================================================================
+--  0081 — El chile poblano del catálogo era el SECO
+--
+--  Salió repasando el catálogo con una pregunta sencilla: ¿hay alguna
+--  fruta o verdura con más calorías de las que puede tener? Lo fresco
+--  no pasa de 90 kcal por 100 g salvo el aguacate. Saltó una sola:
+--
+--      Chile poblano · verduras · crudo
+--      345 kcal · P12.4 · C51.1 · G15.9
+--
+--  Doce gramos de proteína y cincuenta de carbohidrato en algo que es
+--  casi todo agua. Esos son los números del chile ANCHO, que es el
+--  poblano seco. Un poblano fresco anda por las 20 kcal: apuntar 100 g
+--  daba 397 por la cuenta de la app, veinte veces de más.
+--
+--  Y NO FUE UN DEDAZO AL TECLEAR. La fila traía `fdc_id = 168579`, que
+--  es la entrada de USDA del chile seco: el error fue elegir mal al
+--  importarlo. Por eso se le quita el identificador —dejarlo apuntando
+--  al seco con números de fresco sería mentir en la pista de auditoría
+--  que esa columna existe para dar— y se deja escrito en `nombre_usda`
+--  de dónde salen los nuevos.
+--
+--  Los demás chiles del catálogo ya estaban bien y sirven de referencia:
+--  jalapeño 29 kcal, serrano 32, pimiento morrón 26. El poblano a 20
+--  queda donde tiene que quedar.
+--
+--  No hay nada que corregir en los diarios: el único «poblano» apuntado
+--  es «Mole poblano preparado», que es un platillo y lleva sus propios
+--  macros.
+--
+--  Depende de 0018.
+-- =====================================================================
+
+update public.alimentos_catalogo
+   set kcal        = 20,
+       proteina    = 0.9,
+       carbos      = 4.6,
+       grasas      = 0.2,
+       fdc_id      = null,
+       nombre_usda = 'Pepper, raw, poblano (FNDDS 75121400)'
+ where nombre = 'Chile poblano'
+   and estado = 'crudo'
+   and kcal > 300;        -- solo si todavía tiene los números del seco
+
+
+-- ============================ 0082_el_chile_seco_recupera_su_nombre.sql ============================
+
+-- =====================================================================
+--  0082 — El chile seco recupera su nombre
+--
+--  La 0081 le devolvió al «Chile poblano» sus números de fresco. Los que
+--  tenía —345 kcal, P12.4, C51.1, G15.9— eran de un chile seco de
+--  verdad, y no tenían por qué perderse: se dan de alta como su propia
+--  fila.
+--
+--  NO SE LLAMA «CHILE ANCHO», que era el nombre obvio y es el
+--  equivocado. El ancho es el poblano seco y anda por las 281 kcal con
+--  8.2 g de grasa. Estos números —345 y 15.85 de grasa— son los de la
+--  PASILLA, que es el chilaca seco, y coinciden al decimal con la
+--  entrada de USDA que la fila ya traía: `fdc_id = 168579`, «Peppers,
+--  pasilla, dried».
+--
+--  O sea que el `fdc_id` nunca estuvo mal: lo que estaba mal era el
+--  nombre encima de él. Ponerle «ancho» habría sido repetir el fallo de
+--  la 0081 con otra etiqueta.
+--
+--  EN `condimentos` Y NO EN `verduras`. Un chile seco no se come como
+--  verdura: se usa para el mole y las salsas, en cantidades de gramos.
+--  Y de paso, la comprobación de «ninguna fruta ni verdura pasa de 95
+--  kcal» —que es la que encontró el fallo del poblano— sigue valiendo
+--  sin tener que hacerle una excepción.
+--
+--  Depende de 0018 y de 0081.
+-- =====================================================================
+
+insert into public.alimentos_catalogo
+  (nombre, categoria, estado, kcal, proteina, carbos, grasas,
+   unidad, macros_por, fdc_id, nombre_usda, activo)
+values
+  ('Chile pasilla', 'condimentos', 'unico', 345, 12.4, 51.1, 15.9,
+   'Gramos', '100g', 168579, 'Peppers, pasilla, dried', true)
+on conflict (nombre, estado) do nothing;
+
+
+-- ============================ 0083_de_donde_venia_cada_ajuste.sql ============================
+
+-- =====================================================================
+--  0083 — De dónde venía cada ajuste
+--
+--  `chequeos_semanales.cal_antes` guardaba el valor de DESPUÉS.
+--
+--  El cierre hacía esto, en el mismo `then` y por este orden:
+--
+--      if(r.ajusto && r.cal_nueva) aplicarCaloriasNuevas(r.cal_nueva);
+--      guardarChequeo(r, laFoto);
+--
+--  y dentro de `guardarChequeo`, `cal_antes` se leía de las metas con
+--  un `datosDeLaSemana().meta_cal`. Para entonces las metas ya estaban
+--  cambiadas, así que la columna «de dónde venía» guardaba a dónde
+--  acababa de llegar.
+--
+--  La app ya no lo hace: desde hoy `cal_antes` sale de la misma foto
+--  que lleva `meta_p/c/g`, tomada antes de hablar con el modelo. Esta
+--  migración arregla las filas que ya estaban escritas.
+--
+--  QUÉ SE ESCRIBIÓ Y QUÉ ERA. Solo las semanas que ajustaron: en las
+--  que no cambian nada, antes y después son lo mismo y la columna
+--  quedó bien.
+--
+--      semana        guardado         de verdad
+--      2026-09-01    2253 -> 2250     2451 -> 2250    (-201, no -3)
+--      2026-09-15    2100 -> 2100     2253 -> 2100    (-153, no  0)
+--      2026-09-29    2001 -> 2000     2100 -> 2000    (-100, no -1)
+--      2026-10-13    1848 -> 1850     2001 -> 1850    (-151, no +2)
+--      2026-10-20    1947 -> 1950     1848 -> 1950    (+99,  no +3)
+--      2026-11-24    2046 -> 2047     1947 -> 2047    (+99,  no +1)
+--
+--  NO SE INVENTA NADA. El valor bueno está en la propia fila: son sus
+--  `meta_p`, `meta_c` y `meta_g`, que son las metas de la semana que se
+--  cerró y se guardaron ANTES de aplicar el cambio. La cuenta es la
+--  misma que hace la app, 4/4/9.
+--
+--  POR QUÉ IMPORTA Y NO ES COSMÉTICO. Dos sitios lo leen:
+--
+--   · La tarjeta de «Mis semanas» pinta `cal_antes` como la meta de esa
+--     semana, al lado de unos macros que suman otra cosa. En la pantalla
+--     del 24 de noviembre: «Calorías 1958 / 2046» con macros de 1947.
+--   · Y el cierre del lunes se lo manda al modelo bajo el rótulo
+--     «AJUSTES QUE YA SE LE HICIERON: de X a Y». Con esto, el modelo
+--     leía que cada escalón había movido tres calorías y decidía el
+--     siguiente sobre esa base.
+--
+--  SOLO DONDE HAY CON QUÉ. Las filas sin `meta_p/c/g` —las de agosto,
+--  anteriores a que la foto se guardara— se quedan como están: no hay
+--  de dónde sacar el número bueno y escribir una estimación en una
+--  columna de historial es peor que dejar lo que hay.
+--
+--  Y SOLO SI NO CUADRA YA. El `where` compara: una fila correcta no se
+--  toca, y volver a correr esto no cambia nada.
+-- =====================================================================
+
+update public.chequeos_semanales
+   set cal_antes = round(meta_p * 4 + meta_c * 4 + meta_g * 9)
+ where ajusto = true
+   and meta_p is not null
+   and meta_c is not null
+   and meta_g is not null
+   and cal_antes is distinct from round(meta_p * 4 + meta_c * 4 + meta_g * 9);
+
+
+-- ---------------------------------------------------------------------
+--  Comprobación
+--
+--    select semana, cal_antes, cal_despues,
+--           round(meta_p*4 + meta_c*4 + meta_g*9) as segun_sus_metas
+--      from public.chequeos_semanales
+--     where ajusto and meta_p is not null
+--     order by semana;
+--
+--  Las dos últimas columnas tienen que coincidir en todas las filas.
+-- ---------------------------------------------------------------------
+
+
+-- ============================ 0084_los_gramos_a_mano.sql ============================
+
+-- =====================================================================
+--  0084 — Los gramos, a mano
+--
+--  La hoja del entrenador no guardaba gramos: guardaba CALORÍAS. Mandaba
+--  `ajustar_calorias(cliente, calorias, motivo)` y el reparto lo hacía
+--  esta base — la proteína se queda, la grasa mantiene su proporción, los
+--  carbohidratos son el resto—. Por eso en pantalla solo había un número
+--  y dos botones de cien.
+--
+--  Y eso cubre el caso de siempre, que es mover cien arriba o cien abajo.
+--  Pero no cubre el de decir «a esta persona, 200 de carbohidratos y 80 de
+--  grasa», que es justo lo que hace falta cuando los gramos los decide una
+--  enfermedad y no una regla de tres.
+--
+--  ESTA FUNCIÓN NO REPARTE NADA. Recibe los tres números y los escribe.
+--  Esa es toda la diferencia con `ajustar_calorias`, que se queda donde
+--  está y se sigue usando: son dos formas de hacer lo mismo y ninguna
+--  sobra.
+--
+--  TODO LO DEMÁS ES IGUAL, Y A PROPÓSITO:
+--
+--  · La misma puerta. `es_super_admin() or mi_rol() in (coach, org_admin)`
+--    y luego `puede_ver`. Es `security definer`: sin la segunda, un
+--    entrenador le cambiaría la comida a los clientes de otro.
+--  · La misma fila en `ajustes_calorias`. Si los gramos a mano no
+--    dejaran rastro, el cierre de los lunes no vería que alguien los
+--    movió y se los volvería a mover al lunes siguiente — que es
+--    exactamente lo que `calorias_movidas_a_mano` existe para impedir.
+--    Lee esa tabla, no cómo se escribió la fila, así que el bloqueo de
+--    siete días sale gratis.
+--  · Los mismos límites de calorías, 800 a 6000, sobre la suma. Fuera de
+--    ahí no es una decisión agresiva: es un dedo que resbaló.
+--
+--  LOS TOPES DE SALUD NO SE APLICAN AQUÍ, Y ES DELIBERADO. Viven en
+--  `REGLAS_SALUD`, en JavaScript, porque es donde se calculan los macros
+--  por primera vez. Quien teclea estos tres números es el entrenador, que
+--  a veces tiene un motivo para pasarse del tope. La pantalla se lo dice
+--  con el número delante —«esto deja los carbohidratos en 48% y su
+--  diabetes 2 los acota al 40%»— y le deja guardar igual. Avisar no es
+--  impedir, y quitarle la última palabra sobre sus propios clientes sería
+--  peor que el riesgo que evita.
+-- =====================================================================
+
+create or replace function public.ajustar_macros(
+  p_cliente uuid, p_prot int, p_carb int, p_grasa int,
+  p_motivo text default null)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v         public.profiles%rowtype;
+  v_cal_ant numeric;
+  v_cal     numeric;
+begin
+  if not (public.es_super_admin() or public.mi_rol() in ('coach', 'org_admin')) then
+    raise exception 'No puedes cambiarle los macros a nadie';
+  end if;
+
+  if not public.puede_ver(p_cliente) then
+    raise exception 'Esa persona no es cliente tuyo';
+  end if;
+
+  select * into v from public.profiles where id = p_cliente;
+  if not found then raise exception 'No existe esa persona'; end if;
+
+  -- Los topes de las columnas, dichos antes de chocar con ellos. Sin esto
+  -- el `update` revienta contra `profiles_goal_carbs_g_check` y a quien
+  -- pulso le sale un error de Postgres en crudo.
+  if p_prot  is null or p_prot  < 0 or p_prot  > 600 then
+    raise exception 'La proteina va de 0 a 600 g';
+  end if;
+  if p_carb  is null or p_carb  < 0 or p_carb  > 900 then
+    raise exception 'Los carbohidratos van de 0 a 900 g';
+  end if;
+  if p_grasa is null or p_grasa < 0 or p_grasa > 400 then
+    raise exception 'La grasa va de 0 a 400 g';
+  end if;
+
+  v_cal_ant := v.goal_protein_g * 4 + v.goal_carbs_g * 4 + v.goal_fat_g * 9;
+  v_cal     := p_prot * 4 + p_carb * 4 + p_grasa * 9;
+
+  if v_cal < 800 or v_cal > 6000 then
+    raise exception 'Esos gramos dan % calorias, y tienen que ir de 800 a 6000',
+      round(v_cal);
+  end if;
+
+  -- NO HACER NADA NO SE APUNTA. Guardar los mismos tres numeros deja una
+  -- fila en el historial y, peor, arranca el bloqueo de siete dias: el
+  -- cierre del lunes se quedaria sin ajustar por un boton que no cambio
+  -- nada. Quien entra a mirar y sale por el boton grande no pide eso.
+  if p_prot = v.goal_protein_g and p_carb = v.goal_carbs_g
+     and p_grasa = v.goal_fat_g then
+    return jsonb_build_object(
+      'cal', round(v_cal_ant), 'p', v.goal_protein_g,
+      'c', v.goal_carbs_g, 'g', v.goal_fat_g,
+      'cal_antes', round(v_cal_ant), 'sin_cambio', true);
+  end if;
+
+  update public.profiles
+     set goal_protein_g = p_prot, goal_carbs_g = p_carb, goal_fat_g = p_grasa
+   where id = p_cliente;
+
+  insert into public.ajustes_calorias (
+    cliente_id, hecho_por,
+    cal_antes, p_antes, c_antes, g_antes,
+    cal_despues, p_despues, c_despues, g_despues, motivo)
+  values (
+    p_cliente, auth.uid(),
+    round(v_cal_ant), v.goal_protein_g, v.goal_carbs_g, v.goal_fat_g,
+    round(v_cal), p_prot, p_carb, p_grasa,
+    nullif(btrim(coalesce(p_motivo, '')), ''));
+
+  return jsonb_build_object(
+    'cal', round(v_cal), 'p', p_prot, 'c', p_carb, 'g', p_grasa,
+    'cal_antes', round(v_cal_ant));
+end $$;
+
+revoke execute on function public.ajustar_macros(uuid, int, int, int, text)
+  from public, anon;
+grant  execute on function public.ajustar_macros(uuid, int, int, int, text)
+  to authenticated;
+
+comment on function public.ajustar_macros(uuid, int, int, int, text) is
+  'Le pone a un cliente los tres macros tal cual, sin repartir. Deja la '
+  'misma fila en ajustes_calorias que ajustar_calorias, asi que el cierre '
+  'de los lunes respeta igual los siete dias. Los topes de salud no se '
+  'aplican aqui: avisa la pantalla y decide el entrenador.';
+
+
+-- ============================ 0085_un_dia_a_medias_tampoco_en_la_ficha.sql ============================
+
+-- Esta migración se escribió y se aplicó como 0079 y se renumeró a 0085.
+-- Iba segunda con ese número: ya había una 0079 —«el plan sabe para cuánto
+-- se escribió»— y esta se escribió sin verla, copiando el cuerpo de
+-- `plan_metricas` de la 0078. Copiar «la anterior» cuando la anterior no es
+-- la última le quita a la función lo que le añadieron en medio, y eso fue
+-- lo que pasó: se cayó `'cal_objetivo', pl.cal_objetivo` y la ficha dejó de
+-- avisar de que el plan se había quedado viejo. Lo repone la 0086.
+--
+-- El número nuevo es el de verdad: se aplicó después de la 0084.
+
+-- 0079 — Un dia a medias no es un dia, tampoco en la ficha
+--
+--  La ficha que ve el entrenador decia que su papa come 1.042 calorias al
+--  dia. Come 1.542.
+--
+--  `cal_dia_7` y `cal_dia_30` promedian sobre TODO dia con un apunte. La
+--  mitad de los dias apuntados de su papa son dias en que solo apunto algo
+--  suelto antes de que se le olvidara, y esos entraban como dias de
+--  trescientas calorias.
+--
+--  Y eso no es un numero feo: es el numero que se mira para decidir si
+--  subirle o bajarle la comida a alguien. Un 1.042 pide a gritos subirle
+--  calorias a quien ya come 1.542.
+--
+--  MEDIDO EN SU BASE, treinta dias:
+--
+--      su papa     4 dias, 2 a medias    1.042  ->  1.542
+--      su mama     6 dias, 2 a medias    1.163  ->  1.483
+--      Ingrid      3 dias, 1 a medias      741  ->    856
+--      el         27 dias, 1 a medias    1.964  ->  2.013
+--
+--  LA REGLA YA EXISTIA, PERO SOLO EN EL TELEFONO. El cierre del lunes tira
+--  los dias por debajo de medio basal desde hace tiempo -`sueloDeDiaCreible`
+--  en la app-, y hoy tambien lo hacen el resumen de las cuatro semanas
+--  anteriores, los huecos del plan y la reconstruccion de las semanas
+--  viejas. El servidor era el unico que contaba a su manera.
+--
+--  Asi que aqui se calcula el MISMO suelo: Mifflin-St Jeor partido por dos,
+--  con el peso, la altura, la edad y el sexo del perfil. Es la misma formula
+--  que usa `gastoEstimado` en la app.
+--
+--  SIN PERFIL COMPLETO, EL SUELO ES CERO y no se tira nada. Es lo mismo que
+--  hace el telefono: sin basal no hay con que juzgar, y es mejor una media
+--  floja que una media inventada.
+--
+--  Y LOS DIAS SE CUENTAN IGUAL QUE SE PROMEDIAN. Dejar `dias_7` contando
+--  cuatro mientras la media se saca de dos es peor que cualquiera de las
+--  dos cifras por separado: no hay forma de leer «4 dias - 1.542 al dia»
+--  sin equivocarse.
+--
+--  Lo unico que NO se filtra es `ultimo`: «cuando apunto por ultima vez» es
+--  cuando abrio la app, aunque solo apuntara el cafe. Esa pregunta es otra.
+
+create or replace function public.plan_metricas(p_cliente uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  v_perfil   public.profiles%rowtype;
+  v_hoy      date := (now() at time zone 'America/Mexico_City')::date;
+  v_meta_cal numeric;
+  v_tmb      numeric;
+  v_suelo    numeric;
+  v_out      jsonb;
+begin
+  -- LA COMPROBACION QUE SOSTIENE TODO. Es security definer: sin esto,
+  -- cualquiera leeria el peso y la comida de cualquiera con solo su id.
+  if not public.puede_ver(p_cliente) then
+    raise exception 'No puedes ver a esa persona';
+  end if;
+
+  select * into v_perfil from public.profiles where id = p_cliente;
+  if not found then
+    raise exception 'No existe esa persona';
+  end if;
+
+  v_meta_cal := v_perfil.goal_protein_g * 4
+              + v_perfil.goal_carbs_g   * 4
+              + v_perfil.goal_fat_g     * 9;
+
+  -- MEDIO BASAL: el suelo de lo que se cree que alguien comio en un dia.
+  -- Mifflin-St Jeor, la misma formula que `gastoEstimado` en la app, y la
+  -- misma mitad que `sueloDeDiaCreible`.
+  --
+  --  El `> 800` es el mismo cinturon que lleva el telefono: un basal
+  --  absurdo -por un peso o una altura mal puestos- daria un suelo absurdo,
+  --  y tirar dias buenos es peor que dejar entrar los malos.
+  --  'm' es mujer: Mifflin resta 161 a una mujer y suma 5 a un hombre.
+  --  Sin sexo no se adivina, porque entre las dos van 166 calorias.
+  v_tmb := case
+    when v_perfil.weight_kg is null or v_perfil.height_cm is null
+      or v_perfil.age is null or v_perfil.sexo is null then 0
+    else 10 * v_perfil.weight_kg
+       + 6.25 * v_perfil.height_cm
+       - 5 * v_perfil.age
+       + case when v_perfil.sexo = 'm' then -161 else 5 end
+  end;
+  v_suelo := case when v_tmb > 800 then v_tmb / 2 else 0 end;
+
+  select jsonb_build_object(
+
+    'nombre',    coalesce(v_perfil.full_name, ''),
+    'objetivo',  coalesce(v_perfil.goal, ''),
+    'meta_cal',  round(v_meta_cal),
+    'meta_p',    v_perfil.goal_protein_g,
+    'meta_c',    v_perfil.goal_carbs_g,
+    'meta_g',    v_perfil.goal_fat_g,
+    'dias_entreno',  v_perfil.dias_entreno,
+    'meta_cardio',   v_perfil.cardio_goal_min,
+
+    -- ---- SU CUERPO, PARA EL TOPE DE CORDURA ----
+    --  No es adorno: son las entradas de Mifflin-St Jeor, y de ahi sale la
+    --  estimacion contra la que se compara el gasto medido para decidir si
+    --  creerselo. La formula NO se calcula aqui a proposito: vive en un
+    --  solo sitio de la app y la ficha la llama pasandole esto.
+    'cuerpo', jsonb_build_object(
+      'peso',   v_perfil.weight_kg,
+      'altura', v_perfil.height_cm,
+      'edad',   v_perfil.age,
+      'sexo',   v_perfil.sexo
+    ),
+
+    -- ---- LO QUE EL CIERRE DEL LUNES APRENDIO DE ELLA ----
+    --  Lo escribe el modelo cada semana y hasta ahora lo leia solo el
+    --  propio cierre. Su entrenador se encontraba decisiones tomadas sobre
+    --  esta persona sin saber con que.
+    'aprendido', v_perfil.aprendido_cierre,
+
+    -- ---- SUS SEMANAS, LAS QUE SIRVEN PARA MEDIR ----
+    --  Las cuatro cosas que pide la medicion y nada mas: lo que comio de
+    --  media, su peso medio, cuantos dias apunto y cuantas veces se peso.
+    --  El filtro de cuales cuentan —cinco dias, dos pesajes— NO se hace
+    --  aqui: lo hace la app, con las mismas reglas que usa para las mias.
+    --  Duplicarlo seria tener dos definiciones de «semana completa».
+    --
+    --  Dieciseis, que son cuatro meses. La medicion pondera por antiguedad
+    --  y a las ocho semanas lo de atras ya pesa la mitad, asi que mas no
+    --  afina; y esto viaja a la IA en un paquete que se corta a 6.000
+    --  caracteres.
+    'semanas', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'semana',         x.semana,
+               'media_cal',      x.media_cal,
+               'peso_medio',     x.peso_medio,
+               'dias_apuntados', x.dias_apuntados,
+               'dias_con_peso',  x.dias_con_peso
+             ) order by x.semana), '[]'::jsonb)
+        from (select q.semana, q.media_cal, q.peso_medio,
+                     q.dias_apuntados, q.dias_con_peso
+                from public.chequeos_semanales q
+               where q.user_id = p_cliente
+                 and q.media_cal is not null
+                 and q.peso_medio is not null
+               order by q.semana desc
+               limit 16) x
+    ),
+
+    -- ---- Peso y cintura ----
+    -- El peso de un dia suelto no dice nada: la gente amanece con dos kilos
+    -- de diferencia por agua y sal. Antes aqui iban «el ultimo contra el de
+    -- hace 7» y «contra el de hace 30», que son DOS DIAS SUELTOS y por tanto
+    -- el mismo problema con otro nombre. Ahora va la serie entera y la recta
+    -- la hace la app, con el mismo codigo que usa en las pantallas de esa
+    -- persona.
+    'peso', (
+      select jsonb_build_object(
+        'ultimo',      (select w.weight_kg from public.weight_logs w
+                         where w.user_id = p_cliente
+                         order by w.log_date desc limit 1),
+        'ultimo_dia',  (select w.log_date  from public.weight_logs w
+                         where w.user_id = p_cliente
+                         order by w.log_date desc limit 1),
+        'apuntes_30',  (select count(*) from public.weight_logs w
+                         where w.user_id = p_cliente
+                           and w.log_date > v_hoy - 30),
+        -- NOVENTA DIAS. Suficiente para ver una tendencia de verdad y para
+        -- dibujarla, y poco para que esto siga siendo una respuesta pequena:
+        -- quien se pesa a diario manda noventa pares de numeros.
+        'serie', (
+          select coalesce(jsonb_agg(jsonb_build_object('d', w.log_date, 'kg', w.weight_kg)
+                                    order by w.log_date), '[]'::jsonb)
+            from public.weight_logs w
+           where w.user_id = p_cliente
+             and w.log_date > v_hoy - 90
+             and w.weight_kg is not null
+        )
+      )
+    ),
+    'cintura', (
+      select jsonb_build_object(
+        'cm',  (select w.cintura_cm from public.weight_logs w
+                 where w.user_id = p_cliente and w.cintura_cm is not null
+                 order by w.log_date desc limit 1),
+        'dia', (select w.log_date   from public.weight_logs w
+                 where w.user_id = p_cliente and w.cintura_cm is not null
+                 order by w.log_date desc limit 1),
+        -- UN ANO, y no noventa dias como el peso: la cintura se mide cada
+        -- quince dias, asi que noventa dias son seis puntos y con seis
+        -- puntos no se ve nada. Un ano son veinticuatro, que siguen siendo
+        -- menos que un mes de pesajes.
+        'serie', (
+          select coalesce(jsonb_agg(jsonb_build_object('d', w.log_date, 'cm', w.cintura_cm)
+                                    order by w.log_date), '[]'::jsonb)
+            from public.weight_logs w
+           where w.user_id = p_cliente
+             and w.cintura_cm is not null
+             and w.log_date > v_hoy - 365
+        )
+      )
+    ),
+
+    -- ---- Adherencia: apuntar es la senal mas honesta que hay ----
+    'diario', (
+      select jsonb_build_object(
+        -- LOS DIAS QUE CUENTAN, que no son los dias que tienen algo. Un dia
+        -- en que solo se apunto el desayuno no es un dia de 420 calorias:
+        -- es un dia que no se apunto. `v_suelo` es medio basal.
+        'dias_7', (
+          select count(*)
+            from (select d2.entry_date, sum(d2.calories) as cal
+                    from public.diary_entries d2
+                   where d2.user_id = p_cliente
+                     and d2.entry_date > v_hoy - 7
+                   group by d2.entry_date) t
+           where t.cal >= v_suelo
+        ),
+        'dias_30', (
+          select count(*)
+            from (select d2.entry_date, sum(d2.calories) as cal
+                    from public.diary_entries d2
+                   where d2.user_id = p_cliente
+                     and d2.entry_date > v_hoy - 30
+                   group by d2.entry_date) t
+           where t.cal >= v_suelo
+        ),
+        -- «Cuando apunto por ultima vez» SI cuenta el cafe suelto: esa
+        -- pregunta es si abrio la app, no si comio.
+        'ultimo',   max(d.entry_date),
+        -- Media por DIA APUNTADO, no por dia del calendario: dividir entre 7
+        -- cuando solo apunto dos dias da una media falsa de la mitad.
+        'cal_dia_7', (
+          select round(avg(t.cal))
+            from (select d2.entry_date, sum(d2.calories) as cal
+                    from public.diary_entries d2
+                   where d2.user_id = p_cliente
+                     and d2.entry_date > v_hoy - 7
+                   group by d2.entry_date) t
+           where t.cal >= v_suelo
+        ),
+        'cal_dia_30', (
+          select round(avg(t.cal))
+            from (select d2.entry_date, sum(d2.calories) as cal
+                    from public.diary_entries d2
+                   where d2.user_id = p_cliente
+                     and d2.entry_date > v_hoy - 30
+                   group by d2.entry_date) t
+           where t.cal >= v_suelo
+        ),
+        -- La proteina se promedia sobre los MISMOS dias que las calorias.
+        -- Filtrada por sus propios gramos saldria otra lista de dias, y
+        -- entonces «2.013 cal con 145 g» serian dos semanas distintas.
+        'prot_dia_7', (
+          select round(avg(t.p))
+            from (select d2.entry_date, sum(d2.protein_g) as p,
+                         sum(d2.calories) as cal
+                    from public.diary_entries d2
+                   where d2.user_id = p_cliente
+                     and d2.entry_date > v_hoy - 7
+                   group by d2.entry_date) t
+           where t.cal >= v_suelo
+        )
+      )
+      from public.diary_entries d
+     where d.user_id = p_cliente
+    ),
+
+    -- ---- Entrenamiento ----
+    'entreno', (
+      select jsonb_build_object(
+        'sesiones_7',  count(*) filter (where s.session_date > v_hoy - 7),
+        'sesiones_30', count(*) filter (where s.session_date > v_hoy - 30),
+        'ultima',      max(s.session_date)
+      )
+      from public.workout_sessions s
+     where s.user_id = p_cliente
+    ),
+
+    -- ---- EL VOLUMEN, QUE NO ESTABA ----
+    --
+    --  «Subio, mantuvo o bajo» es la pregunta que no se podia contestar
+    --  desde aqui. Cada ventana contra la de antes: los ultimos 7 dias
+    --  contra los 7 anteriores, y los 30 contra los 30 anteriores.
+    --
+    --  VA EN SU PROPIA CONSULTA y limitada a 60 dias. La de arriba recorre
+    --  las sesiones de siempre para sacar `ultima`, y abrirle a cada una el
+    --  jsonb de sus series seria pagar un recorrido entero del historial por
+    --  cuatro numeros de los ultimos dos meses.
+    --
+    --  Kilos y repeticiones sin peso SEPARADOS, como en la app. Quien pasa
+    --  de press de banca a dominadas no se derrumbo un 98 %.
+    'volumen', (
+      select jsonb_build_object(
+        'kg_7',       coalesce(sum(kg)     filter (where reciente), 0),
+        'kg_7_antes', coalesce(sum(kg)     filter (where previa7),  0),
+        'kg_30',      coalesce(sum(kg)     filter (where mes),      0),
+        'kg_30_antes',coalesce(sum(kg)     filter (where mes_antes),0),
+        'libres_7',       coalesce(sum(libres) filter (where reciente), 0),
+        'libres_7_antes', coalesce(sum(libres) filter (where previa7),  0),
+        'libres_30',      coalesce(sum(libres) filter (where mes),      0),
+        'libres_30_antes',coalesce(sum(libres) filter (where mes_antes),0)
+      )
+      from (
+        select (public.volumen_de_sesion(s.exercises, s.total_volume)->>'kg')::numeric     as kg,
+               (public.volumen_de_sesion(s.exercises, s.total_volume)->>'libres')::numeric as libres,
+               s.session_date >  v_hoy - 7                                 as reciente,
+               s.session_date <= v_hoy - 7  and s.session_date > v_hoy - 14 as previa7,
+               s.session_date >  v_hoy - 30                                as mes,
+               s.session_date <= v_hoy - 30 and s.session_date > v_hoy - 60 as mes_antes
+          from public.workout_sessions s
+         where s.user_id = p_cliente
+           and s.session_date > v_hoy - 60
+      ) v
+    ),
+    'cardio', (
+      select jsonb_build_object(
+        'min_7',  coalesce(sum(c.minutes) filter (where c.log_date > v_hoy - 7), 0),
+        'min_30', coalesce(sum(c.minutes) filter (where c.log_date > v_hoy - 30), 0)
+      )
+      from public.cardio_logs c
+     where c.user_id = p_cliente
+    ),
+
+    -- ---- Fotos ----
+    -- Solo el RECUENTO. Ni rutas ni nada que permita mirarlas: esto lo lee
+    -- un entrenador en una lista, y las fotos tienen su propio permiso.
+    'fotos', (
+      select jsonb_build_object(
+        'semanas_completas_90', count(*) filter (where t.n >= 4),
+        'ultima_semana',        max(t.week_key) filter (where t.n >= 4)
+      )
+      from (select f.week_key, count(*) as n
+              from public.progress_photos f
+             where f.user_id = p_cliente and f.archivado_en is null
+               and f.taken_at > now() - interval '90 days'
+             group by f.week_key) t
+    ),
+
+    -- ---- Como se siente, la ultima semana ----
+    'chequeo', (
+      select jsonb_build_object(
+        'semana', q.semana, 'hambre', q.hambre,
+        'energia', q.energia, 'sueno', q.sueno, 'nota', q.nota
+      )
+      from public.chequeos_semanales q
+     where q.user_id = p_cliente
+     order by q.semana desc limit 1
+    ),
+
+    -- ---- LOS CIERRES DE SEMANA, CON SUS AJUSTES ----
+    -- Esto es lo nuevo. Cada lunes la app le puede cambiar las calorias, y
+    -- hasta ahora el entrenador no tenia forma de enterarse: veia a alguien
+    -- comiendo distinto sin saber por que ni desde cuando.
+    --
+    -- Van los seis ultimos y no solo el ultimo: un ajuste suelto no dice
+    -- nada, y lo que un entrenador necesita ver es la secuencia -«le
+    -- subimos dos semanas seguidas por hambre y siguio subiendo»-.
+    'chequeos', (
+      select coalesce(jsonb_agg(
+               jsonb_build_object(
+                 'semana',      x.semana,
+                 'hambre',      x.hambre,
+                 'energia',     x.energia,
+                 'sueno',       x.sueno,
+                 'nota',        x.nota,
+                 'ajusto',      x.ajusto,
+                 'motivo',      x.motivo,
+                 'cal_antes',   x.cal_antes,
+                 'cal_despues', x.cal_despues
+               ) order by x.semana desc
+             ), '[]'::jsonb)
+        from (select q.semana, q.hambre, q.energia, q.sueno, q.nota,
+                     q.ajusto, q.motivo, q.cal_antes, q.cal_despues
+                from public.chequeos_semanales q
+               where q.user_id = p_cliente
+               order by q.semana desc
+               limit 6) x
+    ),
+
+    -- ---- Su plan ----
+    -- ---- LOS AJUSTES A MANO ----
+    -- Esto es lo nuevo. Los del cierre de semana ya salian arriba, en
+    -- `chequeos`. Faltaban los que hace una persona, y sin ellos la ficha
+    -- contaba media historia: se veian unas calorias que nadie habia
+    -- decidido, porque quien las decidio fue el entrenador un miercoles.
+    --
+    -- Van juntos a proposito: unas calorias tienen UNA historia, no una de
+    -- la maquina y otra de las personas que hay que juntar de cabeza.
+    'ajustes_mano', (
+      select coalesce(jsonb_agg(
+               jsonb_build_object(
+                 'cuando',      x.creado_en,
+                 'cal_antes',   x.cal_antes,
+                 'cal_despues', x.cal_despues,
+                 'motivo',      x.motivo,
+                 -- El nombre de quien lo hizo, no su id: esto lo lee una
+                 -- persona en una lista, no un programa.
+                 'quien',       coalesce(q.full_name, 'alguien')
+               ) order by x.creado_en desc), '[]'::jsonb)
+        from (select a.* from public.ajustes_calorias a
+               where a.cliente_id = p_cliente
+               order by a.creado_en desc limit 6) x
+        left join public.profiles q on q.id = x.hecho_por
+    ),
+
+    'plan', (
+      select jsonb_build_object(
+        'nombre',  pl.nombre,
+        'comidas', jsonb_array_length(pl.comidas),
+        'desde',   pl.created_at
+      )
+      from public.planes pl
+     where pl.user_id = p_cliente and pl.activo and pl.archivado_en is null
+     limit 1
+    )
+  ) into v_out;
+
+  return v_out;
+end $$;
+
+revoke execute on function public.plan_metricas(uuid) from public, anon;
+grant  execute on function public.plan_metricas(uuid) to authenticated;
+
+
+
+-- ============================ 0086_la_ficha_vuelve_a_avisar_del_plan_viejo.sql ============================
+
+-- La ficha dejó de avisar de que el plan se quedó viejo, y fue al arreglar
+-- otra cosa.
+--
+-- LO QUE PASÓ, QUE ES LO QUE HAY QUE NO REPETIR. La 0079 «el plan sabe para
+-- cuánto se escribió» le añadió a `plan_metricas` una línea:
+-- `'cal_objetivo', pl.cal_objetivo`. Al día siguiente, para meterle a esa
+-- MISMA función el suelo del día creíble, se copió su cuerpo entero de la
+-- 0078 —la anterior— y se volvió a crear con `create or replace`.
+--
+-- Nadie borró nada. La función se reescribió desde una copia que no tenía
+-- esa línea, y en Postgres eso es lo mismo que borrarla. La columna
+-- `cal_objetivo` siguió ahí, llenándose a cada plan; lo que se perdió fue
+-- el único sitio que la leía para la ficha.
+--
+-- Y SALIÓ CON DOS NÚMEROS 0079: dos archivos con el mismo número, y el
+-- segundo escrito sin ver el primero. Rehacer una función copiando «la
+-- anterior» funciona mientras la anterior sea de verdad la última. La
+-- repetida ya se renumeró a 0085, que es cuando se aplicó de verdad.
+--
+-- Así que esta se escribe desde la ÚLTIMA, con las dos cosas dentro: el
+-- suelo del día creíble y el para-cuántas-calorías-se-escribió. Lo que se
+-- comprueba al terminar no es que la línea esté en el archivo, sino que
+-- esté en la función que vive en la base.
+
+create or replace function public.plan_metricas(p_cliente uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  v_perfil   public.profiles%rowtype;
+  v_hoy      date := (now() at time zone 'America/Mexico_City')::date;
+  v_meta_cal numeric;
+  v_tmb      numeric;
+  v_suelo    numeric;
+  v_out      jsonb;
+begin
+  -- LA COMPROBACION QUE SOSTIENE TODO. Es security definer: sin esto,
+  -- cualquiera leeria el peso y la comida de cualquiera con solo su id.
+  if not public.puede_ver(p_cliente) then
+    raise exception 'No puedes ver a esa persona';
+  end if;
+
+  select * into v_perfil from public.profiles where id = p_cliente;
+  if not found then
+    raise exception 'No existe esa persona';
+  end if;
+
+  v_meta_cal := v_perfil.goal_protein_g * 4
+              + v_perfil.goal_carbs_g   * 4
+              + v_perfil.goal_fat_g     * 9;
+
+  -- MEDIO BASAL: el suelo de lo que se cree que alguien comio en un dia.
+  -- Mifflin-St Jeor, la misma formula que `gastoEstimado` en la app, y la
+  -- misma mitad que `sueloDeDiaCreible`.
+  --
+  --  El `> 800` es el mismo cinturon que lleva el telefono: un basal
+  --  absurdo -por un peso o una altura mal puestos- daria un suelo absurdo,
+  --  y tirar dias buenos es peor que dejar entrar los malos.
+  --  'm' es mujer: Mifflin resta 161 a una mujer y suma 5 a un hombre.
+  --  Sin sexo no se adivina, porque entre las dos van 166 calorias.
+  v_tmb := case
+    when v_perfil.weight_kg is null or v_perfil.height_cm is null
+      or v_perfil.age is null or v_perfil.sexo is null then 0
+    else 10 * v_perfil.weight_kg
+       + 6.25 * v_perfil.height_cm
+       - 5 * v_perfil.age
+       + case when v_perfil.sexo = 'm' then -161 else 5 end
+  end;
+  v_suelo := case when v_tmb > 800 then v_tmb / 2 else 0 end;
+
+  select jsonb_build_object(
+
+    'nombre',    coalesce(v_perfil.full_name, ''),
+    'objetivo',  coalesce(v_perfil.goal, ''),
+    'meta_cal',  round(v_meta_cal),
+    'meta_p',    v_perfil.goal_protein_g,
+    'meta_c',    v_perfil.goal_carbs_g,
+    'meta_g',    v_perfil.goal_fat_g,
+    'dias_entreno',  v_perfil.dias_entreno,
+    'meta_cardio',   v_perfil.cardio_goal_min,
+
+    -- ---- SU CUERPO, PARA EL TOPE DE CORDURA ----
+    --  No es adorno: son las entradas de Mifflin-St Jeor, y de ahi sale la
+    --  estimacion contra la que se compara el gasto medido para decidir si
+    --  creerselo. La formula NO se calcula aqui a proposito: vive en un
+    --  solo sitio de la app y la ficha la llama pasandole esto.
+    'cuerpo', jsonb_build_object(
+      'peso',   v_perfil.weight_kg,
+      'altura', v_perfil.height_cm,
+      'edad',   v_perfil.age,
+      'sexo',   v_perfil.sexo
+    ),
+
+    -- ---- LO QUE EL CIERRE DEL LUNES APRENDIO DE ELLA ----
+    --  Lo escribe el modelo cada semana y hasta ahora lo leia solo el
+    --  propio cierre. Su entrenador se encontraba decisiones tomadas sobre
+    --  esta persona sin saber con que.
+    'aprendido', v_perfil.aprendido_cierre,
+
+    -- ---- SUS SEMANAS, LAS QUE SIRVEN PARA MEDIR ----
+    --  Las cuatro cosas que pide la medicion y nada mas: lo que comio de
+    --  media, su peso medio, cuantos dias apunto y cuantas veces se peso.
+    --  El filtro de cuales cuentan —cinco dias, dos pesajes— NO se hace
+    --  aqui: lo hace la app, con las mismas reglas que usa para las mias.
+    --  Duplicarlo seria tener dos definiciones de «semana completa».
+    --
+    --  Dieciseis, que son cuatro meses. La medicion pondera por antiguedad
+    --  y a las ocho semanas lo de atras ya pesa la mitad, asi que mas no
+    --  afina; y esto viaja a la IA en un paquete que se corta a 6.000
+    --  caracteres.
+    'semanas', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'semana',         x.semana,
+               'media_cal',      x.media_cal,
+               'peso_medio',     x.peso_medio,
+               'dias_apuntados', x.dias_apuntados,
+               'dias_con_peso',  x.dias_con_peso
+             ) order by x.semana), '[]'::jsonb)
+        from (select q.semana, q.media_cal, q.peso_medio,
+                     q.dias_apuntados, q.dias_con_peso
+                from public.chequeos_semanales q
+               where q.user_id = p_cliente
+                 and q.media_cal is not null
+                 and q.peso_medio is not null
+               order by q.semana desc
+               limit 16) x
+    ),
+
+    -- ---- Peso y cintura ----
+    -- El peso de un dia suelto no dice nada: la gente amanece con dos kilos
+    -- de diferencia por agua y sal. Antes aqui iban «el ultimo contra el de
+    -- hace 7» y «contra el de hace 30», que son DOS DIAS SUELTOS y por tanto
+    -- el mismo problema con otro nombre. Ahora va la serie entera y la recta
+    -- la hace la app, con el mismo codigo que usa en las pantallas de esa
+    -- persona.
+    'peso', (
+      select jsonb_build_object(
+        'ultimo',      (select w.weight_kg from public.weight_logs w
+                         where w.user_id = p_cliente
+                         order by w.log_date desc limit 1),
+        'ultimo_dia',  (select w.log_date  from public.weight_logs w
+                         where w.user_id = p_cliente
+                         order by w.log_date desc limit 1),
+        'apuntes_30',  (select count(*) from public.weight_logs w
+                         where w.user_id = p_cliente
+                           and w.log_date > v_hoy - 30),
+        -- NOVENTA DIAS. Suficiente para ver una tendencia de verdad y para
+        -- dibujarla, y poco para que esto siga siendo una respuesta pequena:
+        -- quien se pesa a diario manda noventa pares de numeros.
+        'serie', (
+          select coalesce(jsonb_agg(jsonb_build_object('d', w.log_date, 'kg', w.weight_kg)
+                                    order by w.log_date), '[]'::jsonb)
+            from public.weight_logs w
+           where w.user_id = p_cliente
+             and w.log_date > v_hoy - 90
+             and w.weight_kg is not null
+        )
+      )
+    ),
+    'cintura', (
+      select jsonb_build_object(
+        'cm',  (select w.cintura_cm from public.weight_logs w
+                 where w.user_id = p_cliente and w.cintura_cm is not null
+                 order by w.log_date desc limit 1),
+        'dia', (select w.log_date   from public.weight_logs w
+                 where w.user_id = p_cliente and w.cintura_cm is not null
+                 order by w.log_date desc limit 1),
+        -- UN ANO, y no noventa dias como el peso: la cintura se mide cada
+        -- quince dias, asi que noventa dias son seis puntos y con seis
+        -- puntos no se ve nada. Un ano son veinticuatro, que siguen siendo
+        -- menos que un mes de pesajes.
+        'serie', (
+          select coalesce(jsonb_agg(jsonb_build_object('d', w.log_date, 'cm', w.cintura_cm)
+                                    order by w.log_date), '[]'::jsonb)
+            from public.weight_logs w
+           where w.user_id = p_cliente
+             and w.cintura_cm is not null
+             and w.log_date > v_hoy - 365
+        )
+      )
+    ),
+
+    -- ---- Adherencia: apuntar es la senal mas honesta que hay ----
+    'diario', (
+      select jsonb_build_object(
+        -- LOS DIAS QUE CUENTAN, que no son los dias que tienen algo. Un dia
+        -- en que solo se apunto el desayuno no es un dia de 420 calorias:
+        -- es un dia que no se apunto. `v_suelo` es medio basal.
+        'dias_7', (
+          select count(*)
+            from (select d2.entry_date, sum(d2.calories) as cal
+                    from public.diary_entries d2
+                   where d2.user_id = p_cliente
+                     and d2.entry_date > v_hoy - 7
+                   group by d2.entry_date) t
+           where t.cal >= v_suelo
+        ),
+        'dias_30', (
+          select count(*)
+            from (select d2.entry_date, sum(d2.calories) as cal
+                    from public.diary_entries d2
+                   where d2.user_id = p_cliente
+                     and d2.entry_date > v_hoy - 30
+                   group by d2.entry_date) t
+           where t.cal >= v_suelo
+        ),
+        -- «Cuando apunto por ultima vez» SI cuenta el cafe suelto: esa
+        -- pregunta es si abrio la app, no si comio.
+        'ultimo',   max(d.entry_date),
+        -- Media por DIA APUNTADO, no por dia del calendario: dividir entre 7
+        -- cuando solo apunto dos dias da una media falsa de la mitad.
+        'cal_dia_7', (
+          select round(avg(t.cal))
+            from (select d2.entry_date, sum(d2.calories) as cal
+                    from public.diary_entries d2
+                   where d2.user_id = p_cliente
+                     and d2.entry_date > v_hoy - 7
+                   group by d2.entry_date) t
+           where t.cal >= v_suelo
+        ),
+        'cal_dia_30', (
+          select round(avg(t.cal))
+            from (select d2.entry_date, sum(d2.calories) as cal
+                    from public.diary_entries d2
+                   where d2.user_id = p_cliente
+                     and d2.entry_date > v_hoy - 30
+                   group by d2.entry_date) t
+           where t.cal >= v_suelo
+        ),
+        -- La proteina se promedia sobre los MISMOS dias que las calorias.
+        -- Filtrada por sus propios gramos saldria otra lista de dias, y
+        -- entonces «2.013 cal con 145 g» serian dos semanas distintas.
+        'prot_dia_7', (
+          select round(avg(t.p))
+            from (select d2.entry_date, sum(d2.protein_g) as p,
+                         sum(d2.calories) as cal
+                    from public.diary_entries d2
+                   where d2.user_id = p_cliente
+                     and d2.entry_date > v_hoy - 7
+                   group by d2.entry_date) t
+           where t.cal >= v_suelo
+        )
+      )
+      from public.diary_entries d
+     where d.user_id = p_cliente
+    ),
+
+    -- ---- Entrenamiento ----
+    'entreno', (
+      select jsonb_build_object(
+        'sesiones_7',  count(*) filter (where s.session_date > v_hoy - 7),
+        'sesiones_30', count(*) filter (where s.session_date > v_hoy - 30),
+        'ultima',      max(s.session_date)
+      )
+      from public.workout_sessions s
+     where s.user_id = p_cliente
+    ),
+
+    -- ---- EL VOLUMEN, QUE NO ESTABA ----
+    --
+    --  «Subio, mantuvo o bajo» es la pregunta que no se podia contestar
+    --  desde aqui. Cada ventana contra la de antes: los ultimos 7 dias
+    --  contra los 7 anteriores, y los 30 contra los 30 anteriores.
+    --
+    --  VA EN SU PROPIA CONSULTA y limitada a 60 dias. La de arriba recorre
+    --  las sesiones de siempre para sacar `ultima`, y abrirle a cada una el
+    --  jsonb de sus series seria pagar un recorrido entero del historial por
+    --  cuatro numeros de los ultimos dos meses.
+    --
+    --  Kilos y repeticiones sin peso SEPARADOS, como en la app. Quien pasa
+    --  de press de banca a dominadas no se derrumbo un 98 %.
+    'volumen', (
+      select jsonb_build_object(
+        'kg_7',       coalesce(sum(kg)     filter (where reciente), 0),
+        'kg_7_antes', coalesce(sum(kg)     filter (where previa7),  0),
+        'kg_30',      coalesce(sum(kg)     filter (where mes),      0),
+        'kg_30_antes',coalesce(sum(kg)     filter (where mes_antes),0),
+        'libres_7',       coalesce(sum(libres) filter (where reciente), 0),
+        'libres_7_antes', coalesce(sum(libres) filter (where previa7),  0),
+        'libres_30',      coalesce(sum(libres) filter (where mes),      0),
+        'libres_30_antes',coalesce(sum(libres) filter (where mes_antes),0)
+      )
+      from (
+        select (public.volumen_de_sesion(s.exercises, s.total_volume)->>'kg')::numeric     as kg,
+               (public.volumen_de_sesion(s.exercises, s.total_volume)->>'libres')::numeric as libres,
+               s.session_date >  v_hoy - 7                                 as reciente,
+               s.session_date <= v_hoy - 7  and s.session_date > v_hoy - 14 as previa7,
+               s.session_date >  v_hoy - 30                                as mes,
+               s.session_date <= v_hoy - 30 and s.session_date > v_hoy - 60 as mes_antes
+          from public.workout_sessions s
+         where s.user_id = p_cliente
+           and s.session_date > v_hoy - 60
+      ) v
+    ),
+    'cardio', (
+      select jsonb_build_object(
+        'min_7',  coalesce(sum(c.minutes) filter (where c.log_date > v_hoy - 7), 0),
+        'min_30', coalesce(sum(c.minutes) filter (where c.log_date > v_hoy - 30), 0)
+      )
+      from public.cardio_logs c
+     where c.user_id = p_cliente
+    ),
+
+    -- ---- Fotos ----
+    -- Solo el RECUENTO. Ni rutas ni nada que permita mirarlas: esto lo lee
+    -- un entrenador en una lista, y las fotos tienen su propio permiso.
+    'fotos', (
+      select jsonb_build_object(
+        'semanas_completas_90', count(*) filter (where t.n >= 4),
+        'ultima_semana',        max(t.week_key) filter (where t.n >= 4)
+      )
+      from (select f.week_key, count(*) as n
+              from public.progress_photos f
+             where f.user_id = p_cliente and f.archivado_en is null
+               and f.taken_at > now() - interval '90 days'
+             group by f.week_key) t
+    ),
+
+    -- ---- Como se siente, la ultima semana ----
+    'chequeo', (
+      select jsonb_build_object(
+        'semana', q.semana, 'hambre', q.hambre,
+        'energia', q.energia, 'sueno', q.sueno, 'nota', q.nota
+      )
+      from public.chequeos_semanales q
+     where q.user_id = p_cliente
+     order by q.semana desc limit 1
+    ),
+
+    -- ---- LOS CIERRES DE SEMANA, CON SUS AJUSTES ----
+    -- Esto es lo nuevo. Cada lunes la app le puede cambiar las calorias, y
+    -- hasta ahora el entrenador no tenia forma de enterarse: veia a alguien
+    -- comiendo distinto sin saber por que ni desde cuando.
+    --
+    -- Van los seis ultimos y no solo el ultimo: un ajuste suelto no dice
+    -- nada, y lo que un entrenador necesita ver es la secuencia -«le
+    -- subimos dos semanas seguidas por hambre y siguio subiendo»-.
+    'chequeos', (
+      select coalesce(jsonb_agg(
+               jsonb_build_object(
+                 'semana',      x.semana,
+                 'hambre',      x.hambre,
+                 'energia',     x.energia,
+                 'sueno',       x.sueno,
+                 'nota',        x.nota,
+                 'ajusto',      x.ajusto,
+                 'motivo',      x.motivo,
+                 'cal_antes',   x.cal_antes,
+                 'cal_despues', x.cal_despues
+               ) order by x.semana desc
+             ), '[]'::jsonb)
+        from (select q.semana, q.hambre, q.energia, q.sueno, q.nota,
+                     q.ajusto, q.motivo, q.cal_antes, q.cal_despues
+                from public.chequeos_semanales q
+               where q.user_id = p_cliente
+               order by q.semana desc
+               limit 6) x
+    ),
+
+    -- ---- Su plan ----
+    -- ---- LOS AJUSTES A MANO ----
+    -- Esto es lo nuevo. Los del cierre de semana ya salian arriba, en
+    -- `chequeos`. Faltaban los que hace una persona, y sin ellos la ficha
+    -- contaba media historia: se veian unas calorias que nadie habia
+    -- decidido, porque quien las decidio fue el entrenador un miercoles.
+    --
+    -- Van juntos a proposito: unas calorias tienen UNA historia, no una de
+    -- la maquina y otra de las personas que hay que juntar de cabeza.
+    'ajustes_mano', (
+      select coalesce(jsonb_agg(
+               jsonb_build_object(
+                 'cuando',      x.creado_en,
+                 'cal_antes',   x.cal_antes,
+                 'cal_despues', x.cal_despues,
+                 'motivo',      x.motivo,
+                 -- El nombre de quien lo hizo, no su id: esto lo lee una
+                 -- persona en una lista, no un programa.
+                 'quien',       coalesce(q.full_name, 'alguien')
+               ) order by x.creado_en desc), '[]'::jsonb)
+        from (select a.* from public.ajustes_calorias a
+               where a.cliente_id = p_cliente
+               order by a.creado_en desc limit 6) x
+        left join public.profiles q on q.id = x.hecho_por
+    ),
+
+    'plan', (
+      select jsonb_build_object(
+        'nombre',  pl.nombre,
+        'comidas', jsonb_array_length(pl.comidas),
+        'desde',   pl.created_at,
+        -- PARA CUÁNTAS CALORÍAS SE ESCRIBIÓ. Esta línea es la que se cayó.
+        -- La ficha la compara con las que come hoy; sin ella, el aviso de
+        -- «su plan se quedó viejo» no se pinta nunca, porque la condición
+        -- que lo enciende pide los dos números y solo le llega uno.
+        'cal_objetivo', pl.cal_objetivo
+      )
+      from public.planes pl
+     where pl.user_id = p_cliente and pl.activo and pl.archivado_en is null
+     limit 1
+    )
+  ) into v_out;
+
+  return v_out;
+end $$;
+
+revoke execute on function public.plan_metricas(uuid) from public, anon;
+grant  execute on function public.plan_metricas(uuid) to authenticated;
+
+
+
+-- ============================ 0087_el_pan_dulce_y_el_gusto_del_snack.sql ============================
+
+-- =====================================================================
+--  0087 — El pan de dulce, y dos filas que mentían
+--
+--  Un plan que solo sabe a yogur y almendras se abandona a la tercera
+--  semana, y un plan abandonado no adelgaza a nadie. El snack puede ser
+--  un pan de dulce con café si se pone EN GRAMOS y se descuenta del
+--  día. Pero para eso hay que saber qué pesa una concha, y el catálogo
+--  no lo sabía.
+--
+--  TRES COSAS, Y LA PRIMERA NO LA BUSCÁBAMOS.
+--
+--  1. DOS FILAS ESTABAN MAL, y mal de la peor manera: sus macros
+--     cuadran con sus calorías —desvío 0%—, así que ninguna
+--     comprobación interna las ve. Están mal de ESCALA.
+--
+--       Conchas Tía Rosa        198.4 kcal/100 g   (la etiqueta: 386)
+--       Galletas Sponch         57.0 kcal/100 g    (la etiqueta: 380)
+--
+--     La concha vale casi el DOBLE de lo que decía. Quien apuntaba una
+--     concha de 100 g se guardaba 188 calorías sin enterarse. El Sponch
+--     es peor en proporción: 57 kcal por cien gramos no lo cumple ni la
+--     lechuga, y la harina sola ya son 364.
+--
+--     De dónde salen los buenos: de la etiqueta del producto, cruzada
+--     contra la suma de sus propios macros. Donde la fuente se
+--     contradecía —el Sponch aparece con 380 y con 500 y los mismos
+--     macros— se toma el que CUADRA con sus macros (6.7·4 + 73.3·4 +
+--     6.7·9 = 380), no el otro.
+--
+--  2. LOS QUE YA ESTABAN NO SABÍAN LO QUE PESAN. Dieciocho productos
+--     en el catálogo y casi ninguno con `porcion_g`. Sin eso la IA no
+--     puede escribir «una concha de 65 g»: solo sabe lo que valen cien
+--     gramos de concha, que no es como se come el pan.
+--
+--  3. Y VEINTIUNO NUEVOS, los que se compran de verdad en México.
+--
+--  SOBRE LA PROCEDENCIA. El resto del catálogo viene de USDA SR Legacy
+--  y lleva su `fdc_id`. Esto no: son productos comerciales mexicanos y
+--  sus números vienen de la tabla nutrimental del empaque. Por eso van
+--  con `fdc_id` nulo, que es la forma honesta de decir «esto no es
+--  USDA». Cada uno se admitió solo si proteína·4 + carbos·4 + grasas·9
+--  queda a menos del 12% de las calorías declaradas; los que no, se
+--  quedaron fuera.
+--
+--  Depende de 0018 (la tabla) y de 0080 (el único por nombre).
+-- =====================================================================
+
+
+-- ---------------------------------------------------------------------
+--  1. Las dos que mentían
+-- ---------------------------------------------------------------------
+update public.alimentos_catalogo
+   set kcal = 386.0, proteina = 10.1, carbos = 52.1, grasas = 15.2,
+       categoria = 'panes', porcion = '1 concha', porcion_g = 65
+ where nombre = 'Conchas Tía Rosa';
+
+update public.alimentos_catalogo
+   set kcal = 380.0, proteina = 6.7, carbos = 73.3, grasas = 6.7,
+       categoria = 'panes', porcion = '1 galleta', porcion_g = 20
+ where nombre = 'Galletas Sponch de marinela';
+
+
+-- ---------------------------------------------------------------------
+--  2. Lo que pesa una pieza
+--
+--  Solo donde la etiqueta da el peso. Donde no lo da, se queda sin
+--  porción: inventarse el peso de la pieza es exactamente el fallo que
+--  arregla el apartado 1.
+-- ---------------------------------------------------------------------
+update public.alimentos_catalogo c
+   set porcion = v.p, porcion_g = v.g, categoria = 'panes'
+  from (values
+    ('Barritas Marinela',              '1 barrita',  34),
+    ('Bigotes de chocolate - Tia Rosa','1 pieza',    80),
+    ('Dona de chocolate',              '1 dona',     60),
+    ('Galleta chokis clásica - Gamesa','1 galleta',  13),
+    ('Galletas Orejitas',              '1 oreja',    25),
+    ('Gansito - marinela',             '1 gansito',  50),
+    ('pinguinos marinela',             '1 pingüino', 40)
+  ) as v(n, p, g)
+ where c.nombre = v.n;
+
+
+-- ---------------------------------------------------------------------
+--  3. Los nuevos
+--
+--  `estado` es 'unico': un pan de dulce no se cocina en casa, se compra
+--  hecho, así que crudo y cocido no son dos cosas distintas.
+--
+--  Donde el peso de la pieza no está claro en la etiqueta —Canelitas,
+--  Doraditas, que vienen en paquete y la porción declarada son varias—
+--  la porción va NULA a propósito. Por cien gramos sigue sirviendo, que
+--  es como se apunta.
+-- ---------------------------------------------------------------------
+insert into public.alimentos_catalogo
+  (nombre, categoria, estado, kcal, proteina, carbos, grasas, porcion, porcion_g)
+values
+  -- Pan de panadería y de caja
+  ('Mantecada',                     'panes', 'unico', 398.0,  5.8, 46.2, 21.2, '1 mantecada', 52),
+  ('Cuernito',                      'panes', 'unico', 347.0,  6.9, 39.3, 18.0, '1 cuernito',  75),
+  ('Croissant de mantequilla',      'panes', 'unico', 402.0,  8.7, 42.9, 21.6, '1 pieza',     55),
+  ('Donita espolvoreada',           'panes', 'unico', 411.0,  5.4, 54.1, 19.2, '1 donita',    18),
+  ('Rol de canela',                 'panes', 'unico', 309.0,  5.9, 55.6,  7.3, '1 rol',       68),
+  ('Panqué de chocolate',           'panes', 'unico', 381.0,  6.2, 46.9, 18.8, '1 rebanada',  32),
+  ('Nito',                          'panes', 'unico', 403.0,  6.5, 58.1, 16.1, '1 nito',      62),
+  ('Pastitas con mantequilla',      'panes', 'unico', 503.0,  4.8, 62.1, 26.2, '1 pieza',     54),
+
+  -- Pastelitos
+  ('Submarinos',                    'panes', 'unico', 370.0,  6.2, 53.0, 14.8, '1 submarino', 35),
+  ('Choco Roles',                   'panes', 'unico', 358.0,  5.0, 57.5, 12.5, '1 pieza',     40),
+  ('Pastelito de canela',           'panes', 'unico', 439.0,  5.0, 58.3, 20.6, '1 pastelito', 58),
+  ('Mobi',                          'panes', 'unico', 419.0,  3.9, 68.0, 14.6, '1 pieza',     45),
+  ('Rocko',                         'panes', 'unico', 417.0,  4.1, 68.9, 13.9, '1 pieza',     44),
+  ('Tartinas',                      'panes', 'unico', 408.0,  3.9, 67.5, 13.6, '1 tartina',   33),
+
+  -- Galletas
+  ('Polvorones',                    'panes', 'unico', 498.0,  5.5, 67.6, 22.8, '1 polvorón',  19),
+  ('Suavicremas',                   'panes', 'unico', 576.0,  8.0, 64.0, 32.0, '1 galleta',   13),
+  ('Galletas Príncipe',             'panes', 'unico', 479.0,  5.3, 68.2, 20.6, '1 galleta',   11),
+  ('Triki Trakes',                  'panes', 'unico', 504.0,  4.5, 70.0, 22.9, '1 galleta',   10),
+  ('Galletas Emperador chocolate',  'panes', 'unico', 473.0,  6.7, 66.7, 20.0, '1 galleta',   15),
+  ('Canelitas',                     'panes', 'unico', 466.0,  5.9, 72.6, 16.9, null,        null),
+  ('Doraditas Tía Rosa',            'panes', 'unico', 509.0,  5.1, 63.3, 26.2, null,        null),
+
+  -- Y el gusto que pidió por su nombre: la barra de 70 g, 24 cuadritos.
+  -- Cuatro cuadritos son 12 g y unas 63 calorías: eso entra en
+  -- cualquier día sin despeinarlo.
+  ('Chocolate amargo 70% cacao',    'azucares', 'unico', 523.0, 9.0, 35.0, 39.0, '4 cuadritos', 12)
+on conflict (nombre, estado) do update
+   set kcal      = excluded.kcal,
+       proteina  = excluded.proteina,
+       carbos    = excluded.carbos,
+       grasas    = excluded.grasas,
+       categoria = excluded.categoria,
+       porcion   = excluded.porcion,
+       porcion_g = excluded.porcion_g,
+       activo    = true;
+
+
+-- ---------------------------------------------------------------------
+--  4. Que se encuentren como se llaman en la calle
+-- ---------------------------------------------------------------------
+insert into public.alimentos_sinonimos (alimento_id, termino)
+select c.id, v.s
+  from (values
+    ('Conchas Tía Rosa',           'concha'),
+    ('Conchas Tía Rosa',           'pan de dulce'),
+    ('Donita espolvoreada',        'dona'),
+    ('Cuernito',                   'cuerno'),
+    ('Rol de canela',              'rol'),
+    ('Chocolate amargo 70% cacao', 'chocolate oscuro'),
+    ('Chocolate amargo 70% cacao', 'lancelot'),
+    ('Galletas Emperador chocolate','emperador'),
+    ('Galletas Príncipe',          'principe'),
+    ('Nito',                       'bizcocho de chocolate')
+  ) as v(n, s)
+  join public.alimentos_catalogo c on c.nombre = v.n
+ where not exists (
+   select 1 from public.alimentos_sinonimos s2
+    where s2.alimento_id = c.id and s2.termino = v.s);
+
+
+-- ---------------------------------------------------------------------
+--  5. Que se vea que quedó
+-- ---------------------------------------------------------------------
+select
+  (select count(*) from public.alimentos_catalogo
+    where categoria = 'panes' and activo)                           as panes_ahora,
+  (select count(*) from public.alimentos_catalogo
+    where categoria = 'panes' and activo and porcion_g is not null) as con_peso_de_pieza,
+  (select kcal from public.alimentos_catalogo
+    where nombre = 'Conchas Tía Rosa')                              as concha_arreglada,
+  (select kcal from public.alimentos_catalogo
+    where nombre = 'Galletas Sponch de marinela')                   as sponch_arreglado,
+  -- NINGUNO CON LOS MACROS PELEADOS CON SUS CALORÍAS, pero la cuenta
+  -- hay que hacerla bien o acusa a quien no debe:
+  --
+  --   EL ALCOHOL son 7 kcal/g y no es proteína, carbo ni grasa. Un
+  --   caballito de mezcal son 231 kcal con los tres macros a cero, y
+  --   eso es CORRECTO: lleva su columna `alcohol` desde la 0075.
+  --
+  --   LA FIBRA. En verdura, fruta y legumbre los carbos declarados la
+  --   llevan dentro y las calorías no, así que la suma siempre sale
+  --   alta. La espinaca dice 23 y suma 30, y las dos cosas están bien.
+  --
+  -- Sin estas dos salvedades salían 55 acusados y ninguno culpable, y
+  -- una lista así se mira una vez y no se vuelve a mirar.
+  (select count(*) from public.alimentos_catalogo
+    where activo and kcal > 0
+      and categoria not in ('verduras','frutas','legumbres','bebidas','condimentos')
+      and abs((proteina*4 + carbos*4 + grasas*9 + coalesce(alcohol,0)*7) - kcal)
+          / kcal > 0.12) as siguen_sin_cuadrar;
+
+
+-- ============================ 0088_las_fotos_y_la_app_cuentan_igual.sql ============================
+
+-- =====================================================================
+--  LA APP ENSEÑA 24 MESES DE FOTOS Y LA LIMPIEZA CORTABA A LOS 6
+--
+--  0011 creó `limpiar_fotos_viejas(p_meses int default 6)` y lo explicó
+--  bien: las fotos son lo que más pesa y el dato más sensible que guarda
+--  la app, y seis meses cubren de sobra un proceso de cambio físico.
+--
+--  Aquella migración añadió, como consuelo, que la app «ya deja de
+--  MOSTRAR lo que pasa de seis meses». Eso dejó de ser verdad: hoy
+--  `claveLimiteFotos()` pide veinticuatro meses.
+--
+--  Así que quedaron dos números distintos para la misma regla, en dos
+--  sitios que no se miran. La función está dormida -nadie la ha llamado
+--  nunca, ni hay `pg_cron` programado-, y por eso no ha hecho daño. Pero
+--  el día que alguien la ejecute borrará fotos que la app sigue
+--  enseñando, y las fotos no se recuperan: el archivado de 0007 guarda
+--  la FICHA, no el archivo del bucket, y esta función abre la compuerta
+--  del borrado definitivo.
+--
+--  Un borrado silencioso de algo irrecuperable, disparado por un número
+--  que nadie recordaba que existía por duplicado.
+--
+--  SE IGUALA A LA APP Y NO AL REVÉS. Lo que se enseña es la promesa que
+--  la persona ve; la limpieza es un detalle de intendencia. Y la razón
+--  de coste de 0011 sigue valiendo: cuando haya volumen, lo que se baja
+--  es el número de LOS DOS SITIOS a la vez, no uno solo.
+--
+--  Para que no vuelva a separarse hay una prueba -pruebas/las-fotos-y-la-
+--  app-cuentan-igual.mjs- que lee los dos números y falla si no coinciden.
+--
+--  Depende de 0011.
+-- =====================================================================
+
+create or replace function public.limpiar_fotos_viejas(p_meses int default 24)
+returns table (borradas int, rutas text[])
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_limite date := (current_date - (p_meses || ' months')::interval)::date;
+  v_rutas text[];
+  v_n int;
+begin
+  if not public.es_super_admin() then
+    raise exception 'Solo el super admin puede limpiar fotos';
+  end if;
+
+  select array_agg(storage_path) into v_rutas
+    from public.progress_photos
+   where public.lunes_de_clave(week_key) < v_limite;
+
+  perform set_config('app.borrado_definitivo', 'on', true);
+  delete from public.progress_photos
+   where public.lunes_de_clave(week_key) < v_limite;
+  get diagnostics v_n = row_count;
+  perform set_config('app.borrado_definitivo', 'off', true);
+
+  return query select v_n, coalesce(v_rutas, array[]::text[]);
+end $$;
+
+comment on function public.limpiar_fotos_viejas(int) is
+  'Borra las fotos de mas de p_meses (24 por defecto, lo mismo que ensena la app). Solo super admin.';
+
+-- `from public, anon` y no solo `public`: un revoke a public NO alcanza a
+-- anon, que tiene su propia concesion. 0011 lo escribio sin anon -como
+-- toda migracion anterior a la 0035- y aqui lo cazo pruebas/permisos-anon.
+-- La guarda de es_super_admin() ya lo paraba, pero un permiso de mas no se
+-- deja puesto por tener otra cosa que lo tape.
+revoke execute on function public.limpiar_fotos_viejas(int) from public, anon;
+grant  execute on function public.limpiar_fotos_viejas(int) to authenticated;
+
+
+-- ---------------------------------------------------------------------
+--  Comprobaciones
+-- ---------------------------------------------------------------------
+-- Que el valor por defecto es 24:
+--   select pg_get_function_arguments(oid) from pg_proc
+--    where proname = 'limpiar_fotos_viejas';
+--
+-- Que no borraria nada tuyo hoy (debe dar 0 mientras no pases de 2 anos):
+--   select count(*) from public.progress_photos
+--    where public.lunes_de_clave(week_key) < (current_date - interval '24 months')::date;
