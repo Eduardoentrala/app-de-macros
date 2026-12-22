@@ -64,6 +64,7 @@ function baseFalsa(catalogo, despensa, { revienta = null } = {}) {
         order() { return q; },
         limit() { return q; },
         eq(col, val) { q._filtros[col] = val; return q; },
+        is(col, val) { q._filtros[col] = val; return q; },
         // `.in()` también, y apuntando QUÉ se pidió: es por donde se
         // dejan fuera los 222 genéricos que mataron el armado.
         in(col, vals) { q._filtros[col] = vals.slice(); return q; },

@@ -53,9 +53,13 @@ console.log('\n— Están todos y una sola vez —');
   // longitud la que manda. Y si alguno no resolviera contra USDA, el
   // catálogo tendría uno menos que la lista y esto lo cazaría — que es
   // justo lo que una cifra a mano no puede hacer.
+  //
+  // DESDE LA 0087 NO TODO SALE DE USDA: el pan dulce viene de la etiqueta y
+  // entra sin `fdc_id`. Así que aquí se cuenta como mínimo, y de los que
+  // sobran se ocupa la comprobación de la lista curada, más abajo.
   check(`hay ${n} filas: ${ing} ingredientes y ${pla} platillos`,
-    ing === CATALOGO.length && pla === 18,
-    `se esperaban ${CATALOGO.length} (los de curado.mjs) y 18`);
+    ing >= CATALOGO.length && pla === 18,
+    `se esperaban al menos ${CATALOGO.length} (los de curado.mjs) y 18`);
 
   // La `unique (nombre, estado)` ya lo impide en la base, así que esto
   // vigila lo que la restricción NO ve: el mismo alimento metido dos
@@ -209,7 +213,7 @@ console.log('\n— Y la lista curada y el SQL dicen lo mismo —');
     'file://' + join(AQUI, '..', 'alimentos', 'curado.mjs').replace(/\\/g, '/'));
   // Sin los platillos: esos no salen de `curado.mjs` sino de
   // `platillos.mjs`, y se comprueban por su cuenta más abajo.
-  const enBase = await todas(`select nombre, estado from public.alimentos_catalogo
+  const enBase = await todas(`select nombre, estado, fdc_id from public.alimentos_catalogo
                                where composicion is null`);
   // UNA MIGRACIÓN POSTERIOR PUEDE AÑADIRLE LA MEDIDA AL NOMBRE, y eso
   // no es que falte: la 0076 convierte las bebidas a piezas y las deja
@@ -230,8 +234,16 @@ console.log('\n— Y la lista curada y el SQL dicen lo mismo —');
   const baseSinMedida = new Set(enBase.map((x) => clave(sinMedida(x.nombre), x.estado)));
   const lista = CATALOGO.map((x) => clave(x.n, x.e));
 
-  check(`la lista curada tiene ${CATALOGO.length} entradas`, CATALOGO.length === base.size,
-    'curado.mjs: ' + CATALOGO.length + ' · base: ' + base.size);
+  // LO QUE DICE VENIR DE USDA TIENE QUE ESTAR EN LA LISTA. Lo de etiqueta
+  // no lleva `fdc_id` y no se le pide. La única excepción es el chile
+  // pasilla: la 0082 lo separó del poblano, que llevaba sus números, y
+  // meterlo en `curado.mjs` obligaría a regenerar la 0019, ya aplicada.
+  const enLista = new Set(lista);
+  const deMas = enBase.filter((x) => x.fdc_id != null
+    && !enLista.has(clave(x.nombre, x.estado))
+    && !enLista.has(clave(sinMedida(x.nombre), x.estado))).map((x) => x.nombre);
+  check('y de USDA no hay ninguno fuera de la lista', deMas.join() === 'Chile pasilla',
+    'en la base con fdc_id y no en curado.mjs: ' + (deMas.join(', ') || '(ninguno)'));
   const faltan = lista.filter((k) => !base.has(k) && !baseSinMedida.has(k));
   check('y todas acabaron en la base', faltan.length === 0,
     'en curado.mjs y no en el SQL: ' + faltan.join(', ') +

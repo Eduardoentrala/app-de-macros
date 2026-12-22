@@ -30,18 +30,24 @@ const APP = readFileSync(join(AQUI, '..', '..', 'docs', 'app.js'), 'utf8')
   .replace(/\r\n/g, '\n');
 
 // ---- El `repartir` de verdad, sacado de app.js ----
-const desde = APP.indexOf('  function repartir(base, cal){');
-const hasta = APP.indexOf('\n  }\n', APP.indexOf('return { P:P, C:C, G:G', desde));
-// Se compara `hasta <= desde` y no `hasta < 0`: si el marcador del return
-// cambia, indexOf busca desde el principio del archivo y devuelve un numero
-// positivo pero absurdo, y el recorte sale vacio sin avisar de nada.
-if (desde < 0 || hasta <= desde) {
-  console.log('  FALLA  no encuentro repartir() en app.js');
-  process.exit(1);
+//
+// CONTANDO LLAVES, y con lo que `repartir` llama. Hasta el 21-dic-2026 se
+// recortaba buscando `return { P:P, C:C, G:G`. Al sacar los topes a
+// `conTopesDeColumna` ese texto se fue de aquí, el recorte se comió la
+// función de al lado y la prueba reventaba antes de comparar nada. Nadie lo
+// vio porque `npm test` no la corría.
+function sacar(nombre) {
+  const i = APP.indexOf(`  function ${nombre}(`);
+  if (i < 0) { console.log(`  FALLA  no encuentro ${nombre}() en app.js`); process.exit(1); }
+  let n = 0;
+  for (let k = APP.indexOf('{', i); k < APP.length; k++) {
+    if (APP[k] === '{') n++;
+    else if (APP[k] === '}' && !--n) return APP.slice(i, k + 1);
+  }
+  console.log(`  FALLA  ${nombre}() no cierra sus llaves`); process.exit(1);
 }
 const repartir = new Function(
-  'return (' + APP.slice(desde + '  function '.length, hasta + 4)
-    .replace(/^repartir/, 'function repartir') + ')')();
+  sacar('conTopesDeColumna') + '\n' + sacar('repartir') + '\nreturn repartir;')();
 
 const db = await PGlite.create();
 await db.exec(readFileSync(join(AQUI, 'bootstrap.sql'), 'utf8'));
