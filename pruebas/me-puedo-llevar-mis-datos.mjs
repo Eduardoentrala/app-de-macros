@@ -165,13 +165,27 @@ console.log('\nY lo que falte se dice DENTRO del archivo');
   const e = sinComentarios(sacar('function exportarMisDatos('));
   ok(/no_incluye/.test(e), 'el archivo dice lo que no lleva',
      'quien lo abra dentro de dos años no va a tener esta conversación a mano');
-  ok(/fotos:/.test(e), 'las fotos, que son archivos y van aparte');
+  // LAS FOTOS YA NO VAN APARTE. Hasta el 21-dic-2026 el archivo llevaba sus
+  // fichas y avisaba de que las imágenes se guardaban en otro sitio. Ese
+  // otro sitio es el mismo proyecto del que te respaldas, así que el
+  // respaldo devolvía todo menos lo único irrepetible. Ahora van dentro, en
+  // base64 y con un tope, y lo que no quepa se lista con su motivo.
+  // Lo que se comprueba aquí es que el archivo SIGA diciendo qué falta; de
+  // cómo se reparten va pruebas/el-respaldo-lleva-las-fotos.mjs.
+  ok(/d\.fotos = \{/.test(sinComentarios(sacar('function bajarImagenes('))),
+     'las fotos van DENTRO del archivo, con su resumen');
   // Y LO BORRADO. En esta base borrar archiva: se esconde al momento y se
-  // elimina de verdad a los seis meses. Se vio al probar la descarga de
-  // verdad: faltaban 33 filas contra la base, y eran exactamente las
-  // archivadas —diez fotos, una receta, cuatro alimentos guardados y el
-  // resto de rutina—. Llevarse lo vivo es lo correcto; no decirlo, no.
-  ok(/borrado:/.test(e), 'y lo que borró, que sigue guardado seis meses',
+  // queda guardado. Se vio al probar la descarga de verdad: faltaban 33
+  // filas contra la base, y eran exactamente las archivadas —diez fotos,
+  // una receta, cuatro alimentos guardados y el resto de rutina—.
+  // Llevarse lo vivo es lo correcto; no decirlo, no.
+  //
+  // DECÍA «y se elimina de verdad a los seis meses», aquí y en el archivo.
+  // No existe nada que lo haga: no hay purga de `archivado_en` en ninguna
+  // migración. El aviso legal tenía la misma frase sobre las fotos y se
+  // corrigió en octubre de 2026; estas dos copias se quedaron atrás.
+  ok(/borrado:/.test(e) && !/seis meses/.test(e),
+     'y lo que borró, que sigue guardado —sin plazo inventado—',
      'un archivo que dice «tus datos» y se deja fuera lo que la app todavía ' +
      'guarda está contando media verdad');
   ok(/error: 'No se pudo leer: '/.test(e),
