@@ -4039,7 +4039,10 @@
     return tramo(0);
   }
 
-  function exportarMisDatos(){
+  // `avisar` es opcional: sin él la descarga va igual, solo que callada.
+  // Con las imágenes dentro esto pasa de un segundo a bastante más, y un
+  // botón que no dice nada durante medio minuto parece roto.
+  function exportarMisDatos(avisar){
     if(!sesion || !sesion.user) return Promise.reject(new Error('Sin sesión'));
     var uid = sesion.user.id;
     var datos = {
@@ -4050,8 +4053,6 @@
       // Se dice lo que NO lleva dentro del propio archivo. Quien lo abra
       // dentro de dos años no va a tener esta conversación a mano.
       no_incluye: {
-        fotos: 'Las imágenes de progreso no van dentro: aquí están sus datos ' +
-               '(semana, pose, tamaño) pero los archivos se guardan aparte.',
         // LO BORRADO. En esta base un borrado no borra: archiva, y lo
         // archivado se esconde solo (0007). O sea que esto se lleva lo
         // VIVO, que es lo que esa persona ve en la app — pero sus cosas
@@ -4061,9 +4062,15 @@
         // Se vio al probarlo: faltaban 33 filas contra lo que hay en la
         // base, y eran exactamente las archivadas — diez fotos, una
         // receta, cuatro alimentos guardados y el resto de rutina.
+        // «A LOS SEIS MESES» NO ERA VERDAD. Decía que lo archivado se
+        // elimina solo a los seis meses, y no existe nada que lo haga: no
+        // hay purga de `archivado_en` en ninguna migración. El aviso legal
+        // tenía la misma frase sobre las fotos y se corrigió en octubre de
+        // 2026; esta copia se quedó atás. Y seguía escribiéndose dentro
+        // del archivo que la persona guarda durante años.
         borrado: 'Lo que borraste no va aquí. En esta app borrar archiva: ' +
-                 'se esconde al momento y se elimina de verdad a los seis ' +
-                 'meses. Este archivo lleva lo que sigue vivo.',
+                 'se esconde al momento pero se queda guardado. Este ' +
+                 'archivo lleva lo que sigue vivo.',
         // NO SE CALLA PORQUE NO SE PUEDA LEER. Es lo único que la app
         // guarda SOBRE alguien en vez de PARA alguien, y omitirlo sin
         // más dejaría el archivo diciendo que no existe.
@@ -4099,7 +4106,132 @@
         })
         .then(siguienteTabla);
     }
-    return siguienteTabla();
+    return siguienteTabla().then(function(d){
+      return bajarImagenes(d, avisar).then(function(){ return d; });
+    });
+  }
+
+  // ---- Y LAS IMÁGENES DENTRO, NO SOLO SUS FICHAS ----
+  //
+  //  El archivo se llevaba la ficha de cada foto -semana, pose, tamaño,
+  //  ruta- y decía, con todas las letras, que las imágenes se guardan
+  //  aparte. O sea que el respaldo devolvía todo MENOS lo único que no se
+  //  puede volver a escribir: un apunte de comida se reapunta, una foto de
+  //  hace ocho meses no se vuelve a tomar.
+  //
+  //  Y el aparte en el que se guardan es el mismo proyecto. Un respaldo que
+  //  depende de que siga existiendo aquello de lo que te respaldas no es un
+  //  respaldo.
+  //
+  //  CON UN TOPE, Y DICIÉNDOLO. Las imágenes se meten en base64, que ocupa
+  //  un tercio más, y el archivo entero se construye en memoria antes de
+  //  bajarlo. Cuatro fotos por semana durante dos años son más de
+  //  cuatrocientas, y eso en un teléfono no cabe: revienta a mitad y te
+  //  quedas sin respaldo Y sin aviso, que es peor que no llevarlas.
+  //
+  //  Así que entra lo que quepa en el tope, EMPEZANDO POR LAS MÁS NUEVAS
+  //  -las de hace tres semanas valen más que las del primer mes-, y lo que
+  //  se queda fuera se dice en el propio archivo con su semana y su pose.
+  //  Quien lo abra dentro de dos años no va a tener esta conversación a
+  //  mano.
+  var TOPE_FOTOS_EXPORT = 25 * 1024 * 1024;   // de archivo, antes de base64
+
+  function aBase64(blob){
+    return new Promise(function(ok, mal){
+      var fr = new FileReader();
+      fr.onload = function(){ ok(String(fr.result || '')); };
+      fr.onerror = function(){ mal(new Error('no se pudo leer la imagen')); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function bajarImagenes(d, avisar){
+    var fichas = d && d.tablas && d.tablas.progress_photos;
+    d.fotos = { incluidas: 0, fuera: [], tope_mb: Math.round(TOPE_FOTOS_EXPORT / 1048576), imagenes: [] };
+
+    if(!Array.isArray(fichas) || !fichas.length){
+      d.fotos.nota = 'No hay fotos que llevarse.';
+      return Promise.resolve();
+    }
+
+    // Las más nuevas primero: son las que más duele perder y las primeras
+    // que tienen que caber. `week_key` es '2026-W31', que ordena como texto.
+    var orden = fichas.slice().sort(function(a, b){
+      return String(b.week_key || '').localeCompare(String(a.week_key || ''));
+    });
+
+    // Se eligen ANTES de firmar: una URL firmada dura una hora y pedir
+    // cuatrocientas para usar ochenta es trabajo y es un enlace de más a
+    // algo privado por cada una que no se iba a usar.
+    var llevamos = 0, elegidas = [];
+    orden.forEach(function(f){
+      var pesa = Number(f.bytes) || 0;
+      if(!f.storage_path) return;
+      if(llevamos + pesa > TOPE_FOTOS_EXPORT){
+        d.fotos.fuera.push({ semana: f.week_key, pose: f.pose, bytes: pesa, por_que: 'no cabía en el tope' });
+        return;
+      }
+      llevamos += pesa;
+      elegidas.push(f);
+    });
+
+    return sbFirmar(elegidas.map(function(f){ return f.storage_path; }))
+      .then(function(urls){
+        var i = 0;
+        // Una detrás de otra, por lo mismo que las tablas: cuarenta
+        // descargas a la vez desde un móvil es como el servidor empieza a
+        // decir que no.
+        function siguienteImagen(){
+          if(i >= elegidas.length) return Promise.resolve();
+          var f = elegidas[i++];
+          if(avisar) avisar('Fotos ' + i + '/' + elegidas.length + '…');
+          var url = urls[f.storage_path];
+          if(!url){
+            d.fotos.fuera.push({ semana: f.week_key, pose: f.pose, por_que: 'no se pudo firmar el enlace' });
+            return siguienteImagen();
+          }
+          return fetch(url)
+            .then(function(r){
+              if(!r.ok) throw new Error('HTTP ' + r.status);
+              return r.blob();
+            })
+            .then(aBase64)
+            .then(function(dataUrl){
+              d.fotos.imagenes.push({
+                semana: f.week_key, pose: f.pose,
+                bytes: Number(f.bytes) || 0,
+                ancho: f.width || null, alto: f.height || null,
+                datos: dataUrl
+              });
+              d.fotos.incluidas++;
+            })
+            // UNA FOTO QUE FALLA NO TUMBA LA DESCARGA, igual que una tabla.
+            // Y se dice cuál fue: un hueco silencioso en un respaldo de
+            // fotos no se nota hasta que la buscas y no está.
+            ['catch'](function(e){
+              d.fotos.fuera.push({ semana: f.week_key, pose: f.pose,
+                                   por_que: 'no se pudo bajar: ' + (e && e.message) });
+              apuntarFallo('exportar_foto', e);
+            })
+            .then(siguienteImagen);
+        }
+        return siguienteImagen();
+      })
+      // Si falla la firma entera se quedan todas fuera, pero con respaldo:
+      // el resto del archivo ya está hecho y no se pierde por esto.
+      ['catch'](function(e){
+        apuntarFallo('exportar_fotos', e);
+        d.fotos.fuera = orden.map(function(f){
+          return { semana: f.week_key, pose: f.pose, por_que: 'no se pudieron firmar los enlaces' };
+        });
+      })
+      .then(function(){
+        d.fotos.nota = d.fotos.incluidas + ' de ' + fichas.length +
+          ' imágenes van aquí dentro, en base64, dentro de `fotos.imagenes`. ' +
+          (d.fotos.fuera.length
+            ? 'Las ' + d.fotos.fuera.length + ' que faltan están listadas en `fotos.fuera` con el motivo.'
+            : 'No falta ninguna.');
+      });
   }
 
   function guardarArchivo(nombre, texto){
@@ -4125,14 +4257,21 @@
       if(bajando) return;
       bajando = true;
       if(eti) eti.innerHTML = 'Preparando…<i>›</i>';
-      exportarMisDatos().then(function(datos){
+      var decir = function(txt){ if(eti) eti.innerHTML = escapar(txt) + '<i>›</i>'; };
+      exportarMisDatos(decir).then(function(datos){
         var n = Object.keys(datos.tablas).reduce(function(t, k){
           return t + (Array.isArray(datos.tablas[k]) ? datos.tablas[k].length : 0);
         }, 0);
+        // SIN SANGRAR cuando lleva imágenes. El `null, 1` pone un espacio
+        // por nivel, y con cuatrocientas líneas de base64 de medio mega eso
+        // no es legibilidad, es peso. Sin fotos se deja como estaba, que es
+        // un archivo que una persona puede abrir y leer.
+        var conFotos = datos.fotos && datos.fotos.incluidas > 0;
         guardarArchivo('mis-datos-' + isoDe(HOY) + '.json',
-                       JSON.stringify(datos, null, 1));
+                       conFotos ? JSON.stringify(datos) : JSON.stringify(datos, null, 1));
         if(eti) eti.innerHTML = 'Un archivo<i>›</i>';
-        toast('toastPeso', 'Descargado · ' + mil(n) + ' registros');
+        toast('toastPeso', 'Descargado · ' + mil(n) + ' registros' +
+              (conFotos ? ' y ' + datos.fotos.incluidas + ' fotos' : ''));
       })['catch'](function(e){
         apuntarFallo('exportar', e);
         if(eti) eti.innerHTML = 'Un archivo<i>›</i>';
