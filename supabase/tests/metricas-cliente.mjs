@@ -67,10 +67,24 @@ await como(CLI, `insert into public.weight_logs(user_id,log_date,weight_kg,cintu
   -- ventana es un ano y esta tiene que entrar; la del peso son 90 dias y
   -- este pesaje tiene que quedarse fuera. Las dos cosas en una fila.
   ('${CLI}',current_date-200,88.0,97)`);
+// DIAS COMPLETOS, no platos sueltos. La 0085 puso suelo a lo que cuenta como
+// dia apuntado: medio basal. Esta persona pesa 80,5 kg, mide 165, tiene 34 y
+// es mujer, o sea Mifflin le da 1.505 de basal y un suelo de 753.
+//
+// Hasta el 21-dic-2026 aqui se sembraban platos de 352 y 214 calorias, de
+// cuando ese suelo no existia, y esta prueba llevaba fallando cinco
+// comprobaciones desde que la 0085 entro: `dias_7` daba 0 y `cal_dia_7` null,
+// que es exactamente lo que tiene que dar un dia a medias.
+//
+//   hoy    150p 200c  60g = 1940
+//   -2     100p 150c  40g = 1360
+//   -20    110p 170c  45g = 1525
+//   -3      20p  15c   5g =  185  <- a medias: NO cuenta, y por eso esta
 await como(CLI, `insert into public.diary_entries(user_id,entry_date,meal,food_name,quantity,unit,protein_g,carbs_g,fat_g) values
-  ('${CLI}',current_date,  'Comida','Pollo',  200,'Gramos',60,10,8),
-  ('${CLI}',current_date-2,'Cena',  'Pescado',150,'Gramos',35, 5,6),
-  ('${CLI}',current_date-20,'Comida','Arroz', 200,'Gramos', 8,80,2)`);
+  ('${CLI}',current_date,  'Comida','Pollo',  200,'Gramos',150,200,60),
+  ('${CLI}',current_date-2,'Cena',  'Pescado',150,'Gramos',100,150,40),
+  ('${CLI}',current_date-20,'Comida','Arroz', 200,'Gramos',110,170,45),
+  ('${CLI}',current_date-3,'Snack', 'Yogur',  100,'Gramos', 20, 15, 5)`);
 await como(CLI, `insert into public.workout_sessions(user_id,session_date,day_name,total_volume) values
   ('${CLI}',current_date-1,'Pecho',4200), ('${CLI}',current_date-15,'Espalda',5100),
   ('${CLI}',current_date-40,'Pierna',3000)`);
@@ -168,18 +182,30 @@ console.log('\n— Adherencia —');
 {
   // Apuntar es la senal mas honesta: quien deja de apuntar suele haber
   // dejado el plan una semana antes.
+  // DOS, no tres: el yogur de hace tres dias esta dentro de la semana y no
+  // cuenta, porque 185 calorias no son un dia de comida. Si algun dia alguien
+  // quita el suelo, esto da 3 y se entera aqui.
   check('dias apuntados en la semana', m.diario.dias_7 === 2, JSON.stringify(m.diario));
-  check('y en el mes', m.diario.dias_30 === 3);
+  check('y el dia a medias no cuenta como dia', m.diario.dias_7 !== 3,
+    'un dia de 185 calorias es un dia que no se apunto, no un dia de 185');
+  check('y en el mes', m.diario.dias_30 === 3, JSON.stringify(m.diario));
   check('con la fecha del ultimo', !!m.diario.ultimo);
   // Media por DIA APUNTADO, no entre 7: dividir entre los dias del
   // calendario cuando solo apunto dos da una media falsa de la mitad.
-  const cal7 = (60*4+10*4+8*9) + (35*4+5*4+6*9);
+  const cal7 = (150*4+200*4+60*9) + (100*4+150*4+40*9);
   check('las calorias son la media por dia apuntado',
     Number(m.diario.cal_dia_7) === Math.round(cal7 / 2),
     `esperaba ${Math.round(cal7/2)}, vino ${m.diario.cal_dia_7}`);
+  // Y EL DIA A MEDIAS TAMPOCO ARRASTRA LA MEDIA. Contarlo como dia es un
+  // error; contarlo solo en el numerador seria peor, porque le bajaria la
+  // media a quien si apunto.
+  check('y el dia a medias tampoco entra en la media',
+    Number(m.diario.cal_dia_7) === 1650,
+    `con el yogur dentro saldria ${Math.round((cal7 + 185) / 2)}, vino ${m.diario.cal_dia_7}`);
   check('y la media del mes es distinta', m.diario.cal_dia_30 !== m.diario.cal_dia_7,
     'si fueran iguales, el filtro por fecha no estaria haciendo nada');
-  check('trae tambien la proteina', Number(m.diario.prot_dia_7) === Math.round((60+35)/2));
+  check('trae tambien la proteina', Number(m.diario.prot_dia_7) === Math.round((150+100)/2),
+    `esperaba 125, vino ${m.diario.prot_dia_7}`);
   check('y las metas contra las que compararlo', m.meta_cal === 2315 && m.meta_p === 170,
     JSON.stringify({ cal: m.meta_cal, p: m.meta_p }));
 }
