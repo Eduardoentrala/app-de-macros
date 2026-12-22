@@ -36,7 +36,7 @@ npm install
 npm test
 ```
 
-Aplica las nueve migraciones y corre 21 comprobaciones de comportamiento:
+Corre todas las pruebas de la carpeta (minuto y medio). Entre otras cosas:
 aislamiento entre clientes, entre entrenadores y entre organizaciones; qué
 puede escribir cada rol; archivado y restauración; auditoría; cuentas
 suspendidas y cupos. No hace falta Docker ni conexión a internet.

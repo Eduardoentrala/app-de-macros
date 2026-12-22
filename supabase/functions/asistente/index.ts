@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '38b3454d39';
+const SELLO = '42370d1572';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -1861,6 +1861,9 @@ async function comidasQueLaAppConoce(
         .order('categoria').limit(400),
       admin.from('saved_foods')
         .select('name, unit, base_qty, protein_g, carbs_g, fat_g')
+        // Y sin lo que borró de su despensa: se quita justo lo que estaba
+        // mal, y el plan lo seguía viendo. Ver la nota en las fotos.
+        .is('archivado_en', null)
         .eq('user_id', quienPide).order('veces_usado', { ascending: false }).limit(120),
     ]);
 
@@ -3289,6 +3292,12 @@ Deno.serve(async (req) => {
         .from('progress_photos')
         .select('week_key, pose, storage_path')
         .eq('user_id', userId)
+        // LAS BORRADAS NO. Borrar una foto la archiva, y quien la esconde es
+        // la política de la base; `admin` entra con la clave de servicio y
+        // se la salta. Sin esto, una foto que la persona quitó —o que
+        // cambió por otra— seguía contando para completar la serie y podía
+        // acabar delante del modelo en lugar de la buena.
+        .is('archivado_en', null)
         .order('week_key', { ascending: false });
       if (errFotos) return json({ error: 'No pude leer tus fotos.' }, 500);
 

@@ -139,7 +139,9 @@ npm install
 npm test
 ```
 
-- `aplicar.mjs` — comprueba que las nueve migraciones aplican en orden.
+`npm test` las corre TODAS, sin lista que mantener: una nueva entra sola.
+
+- `aplicar.mjs` — comprueba que las migraciones aplican en orden.
 - `seguridad.mjs` — 21 comprobaciones de comportamiento: aislamiento entre
   clientes, entre coaches y entre organizaciones; qué puede escribir cada rol;
   archivado y restauración; auditoría; cuentas suspendidas; cupos.
