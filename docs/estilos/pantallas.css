@@ -12,7 +12,7 @@
 [data-view="peso"] .segmented{margin:10px 16px;}
 [data-view="peso"] .empty-note{margin:0 16px 10px;padding:12px;}
 [data-view="peso"] .card{padding:14px;margin:0 16px 10px;}
-[data-view="peso"] #pesoChart{height:150px;}
+[data-view="peso"] #pesoChart{min-height:150px;}
 [data-view="peso"] .chart-title-row{margin-bottom:4px;}
 
 /* Solo en Fotos: la columna se vuelve flexible para que la rejilla pueda

@@ -84,14 +84,14 @@ console.log('\nUn peso que no cabe en la columna no se guarda ni se pinta');
     const avisos = [], guardados = [], preguntas = [];
     new Function(
       'document', 'PESOS', 'isoDe', 'HOY', 'toast', 'PESO_MIN', 'PESO_MAX',
-      'pesoRaro', 'preguntarPesoRaro', 'guardarElPeso',
+      'pesoRaro', 'preguntarPesoRaro', 'revisarLaCintura', 'diaDelPeso',
       cuerpoDelBoton()
     )(
       dom.document, PESOS, isoDe, HOY,
       (donde, msg) => avisos.push(msg), 20, 400,
       () => raro || null,
       (v, cin, fuera, r) => preguntas.push([v, cin, fuera, r]),
-      (v, cin, fuera) => guardados.push([v, cin, fuera])
+      (v, cin, fuera) => guardados.push([v, cin, fuera]), () => HOY
     );
     return { avisos, guardados, preguntas };
   };
@@ -138,8 +138,8 @@ console.log('\nY lo que distingue un 185 de un peso de verdad');
     const PESOS = {};
     Object.keys(pesos).forEach((k) => { PESOS[k] = pesos[k]; });
     return new Function('PESOS', 'isoDe', 'HOY',
-      sinC(fn('function pesajeAnterior(){')) + sinC(fn('function tolerarCambio(dias){')) +
-      sinC(fn('function pesoRaro(v){')) + '; return pesoRaro(' + v + ');'
+      sinC(fn('function pesajeAnterior(dia){')) + sinC(fn('function tolerarCambio(dias){')) +
+      sinC(fn('function pesoRaro(v, dia){')) + '; return pesoRaro(' + v + ');'
     )(PESOS, isoDe, HOY);
   };
 

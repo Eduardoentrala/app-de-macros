@@ -55,11 +55,11 @@ console.log('\n— Peso y cintura vuelven juntos —');
   check('existe el guardado de peso', i > 0);
   // Y sigue colgando del botón, no se quedó huérfano.
   check('y el botón de Guardar lo llama',
-    /guardarElPeso\(v, cin, cinturaFuera\);/.test(APP),
+    /guardarElPeso\(v, cin, cinturaFuera, dia\);/.test(APP) && /revisarLaCintura\(v, cin, cinturaFuera, dia\);\s*\}\);/.test(APP),
     'un guardado perfecto que nadie llama no guarda nada');
 
   // Se guarda el estado ANTES de tocarlo, y de las dos cosas.
-  check('se recuerda cómo estaba el peso', /var k = isoDe\(HOY\), antes = PESOS\[k\]/.test(fn));
+  check('se recuerda cómo estaba el peso', /var k = isoDe\(dia \|\| HOY\), antes = PESOS\[k\]/.test(fn));
   check('y cómo estaban las cinturas', /cinturasAntes = CINTURAS\.slice\(\)/.test(fn),
     'sin copiarlas antes no hay a qué volver');
   // .slice() y no la referencia: CINTURAS se reasigna con filter/push, y

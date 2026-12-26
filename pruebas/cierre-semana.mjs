@@ -139,7 +139,7 @@ console.log('\n— Y la cintura, que es lo que mide el cambio físico —');
   // 15. Clavarlo aquí solo obliga a tocar esta línea en cada cambio.
   check('hay un plazo, no un capricho', /var DIAS_ENTRE_CINTURAS = \d+;/.test(APP));
   check('si nunca la midió, se la pide', /if\(!CINTURAS\.length\) return true;/.test(APP));
-  check('se esconde al guardarla', /bloque\.hidden = !tocaMedirCintura\(\);/.test(APP));
+  check('se esconde al guardarla', /bloque\.hidden = !tocaMedirCintura\(\) \|\| !!DIA_PESO;/.test(APP));
   // Si volviera con el numero del mes pasado, se guardaria el viejo sin
   // querer al tocar Guardar.
   check('y el campo se vacía al esconderse',

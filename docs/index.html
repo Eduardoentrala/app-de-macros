@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'd6fa71e5fc';
+    var SELLO = '2b8772c8ce';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -2090,8 +2090,13 @@
             <span>Registra tu peso diario para ver tu progreso</span>
           </div>
           <div class="card">
+            <!-- Se toca para apuntar o corregir uno de los últimos siete días.
+                 El input del sistema va encima y transparente, como en el Diario. -->
             <div class="field-label" style="margin-top:0;">Fecha del registro</div>
-            <div class="field-value" id="pesoFecha">—</div>
+            <div class="peso-dia">
+              <button class="field-value" id="pesoDiaBtn"><span id="pesoFecha">—</span></button>
+              <input type="date" id="pesoDia" tabindex="-1" aria-label="Día del peso">
+            </div>
             <div class="field-label">Peso (kg)</div>
             <!-- Sin `value`: lo llena la app con el peso de hoy si lo hay.
                  Traía un 83.8 del maquetado, y ese número sobrevivía a
@@ -2117,6 +2122,7 @@
               <span class="chart-delta" id="pesoDelta">—</span>
             </div>
             <div id="pesoChart"></div>
+            <p class="peso-leyenda" id="pesoLeyenda" hidden>Puntos: tus pesajes. Línea: tu promedio de 7 días.</p>
             <div class="peso-resumen" id="pesoResumen">—</div>
           </div>
 
@@ -2131,9 +2137,8 @@
 
                Sin medidas no se enseña: no hay nada que abrir. -->
           <!-- Y EL PESO NECESITABA LA SUYA, por un motivo distinto del de la
-               cintura: aquí solo se puede escribir el día de HOY, así que un
-               peso mal teclado que se descubre mañana no había forma de
-               tocarlo. Lo único que borraba era «Empezar de cero», que se
+               cintura: aquí solo se escriben los últimos siete días, así que un
+               peso mal teclado más viejo no hay forma de tocarlo. Lo único que borraba era «Empezar de cero», que se
                lleva el historial entero. Detrás de esta fila se puede quitar
                un pesaje suelto. -->
           <button class="fila-ir" id="pesajesIr" data-push="pesajes" hidden>
@@ -2182,9 +2187,9 @@
       </div>
 
       <!-- PESAJES
-           Para poder quitar uno. La pantalla de Peso solo escribe el día de
-           hoy -lo pisa, que es lo correcto: un peso por día- así que mientras
-           esto no existió, un 185 en vez de 85 descubierto al día siguiente
+           Para poder quitar uno. La pantalla de Peso solo escribe los últimos
+           siete días -y pisa, que es lo correcto: un peso por día- así que
+           mientras esto no existió, un 185 en vez de 85 descubierto tarde
            se quedaba para siempre, contando en el peso medio de la semana y
            de ahí en la medición del gasto.
 
@@ -2201,7 +2206,8 @@
         <div class="scroll">
           <p class="hint" style="margin:14px 16px 0;">Un peso mal teclado cuenta en tu
             progreso igual que uno bueno. Si te equivocaste, quítalo: se borra ese
-            día nada más, no tu historial.</p>
+            día nada más, no tu historial. Los de los últimos 7 días también se
+            corrigen en Mi Peso, cambiando la fecha.</p>
           <div class="lista-tit" id="pesajeTitulo">TUS PESAJES</div>
           <div id="pesajeFilas"></div>
           <div style="height:24px;"></div>
@@ -2908,8 +2914,8 @@
       <div class="sheet-backdrop" id="pesoReinicioSheet">
         <div class="sheet">
           <h4>¿Empezar de cero?</h4>
-          <p class="hint">Se borran <b>todas</b> tus medidas de peso, no solo las
-            de esta semana. La gráfica y el historial quedan vacíos y tu progreso
+          <p class="hint">Se borran <b>todas</b> tus medidas de peso <b>y de cintura</b>,
+            no solo las de esta semana. La gráfica y el historial quedan vacíos y tu progreso
             vuelve a contarse desde el peso que registres a partir de ahora.</p>
           <p class="wc-warn">⚠ Esto no se puede deshacer.</p>
           <button class="btn-primary" id="pesoReinicioOk">Sí, borrar mi historial</button>
@@ -2965,7 +2971,7 @@
         <div class="sheet">
           <h4>¿Quitar este pesaje?</h4>
           <p class="hint" id="pesajeQuitarTexto">—</p>
-          <p class="wc-warn">⚠ No se puede deshacer: en Peso solo se escribe el día de hoy.</p>
+          <p class="wc-warn">⚠ No se puede deshacer. En Mi Peso solo se vuelven a apuntar los últimos 7 días.</p>
           <button class="btn-primary" id="pesajeQuitarOk">Sí, quitarlo</button>
           <button class="btn-ghost-text" id="pesajeQuitarNo">Cancelar</button>
         </div>
@@ -2979,10 +2985,22 @@
            pregunta. No se bloquea: hay gente que de verdad baja mucho. -->
       <div class="sheet-backdrop" id="pesoRaroSheet">
         <div class="sheet">
-          <h4>¿Seguro que es tu peso?</h4>
+          <h4 id="pesoRaroTitulo">¿Seguro que es tu peso?</h4>
           <p class="hint" id="pesoRaroTexto">—</p>
           <button class="btn-primary" id="pesoRaroOk">Sí, es mi peso</button>
           <button class="btn-ghost-text" id="pesoRaroNo">Lo corrijo</button>
+        </div>
+      </div>
+
+      <!-- Corregir o quitar UNA medida de cintura, sin tocar el peso del día. -->
+      <div class="sheet-backdrop" id="cinturaSheet">
+        <div class="sheet">
+          <h4>Corregir cintura</h4>
+          <p class="hint" id="cinturaSheetTexto">—</p>
+          <input class="name-input" id="cinturaSheetInput" type="number" inputmode="decimal" step="0.5" min="40" max="200" aria-label="Cintura en centímetros">
+          <button class="btn-primary" id="cinturaSheetOk">Guardar</button>
+          <button class="btn-ghost-text" id="cinturaSheetQuitar">Quitar esta medida</button>
+          <button class="btn-ghost-text" id="cinturaSheetNo">Cancelar</button>
         </div>
       </div>
 
@@ -3116,7 +3134,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'd6fa71e5fc';
+    var SELLO = '2b8772c8ce';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

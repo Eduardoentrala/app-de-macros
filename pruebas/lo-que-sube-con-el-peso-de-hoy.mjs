@@ -59,8 +59,8 @@ async function guardar({ peso, cintura, cinturasYa, resultado = true, revienta }
   const campos = { pesoInput: { value: '' } };
   const armar = new Function(
     'PESOS', 'CINTURAS', 'isoDe', 'HOY', 'pintarPeso', 'pintarCintura', 'toast',
-    'sbGuardarPeso', 'ponerPesoDeLaBascula', 'apuntarFallo', 'traducirError', 'document',
-    sinC(fn('function guardarElPeso(v, cin, cinturaFuera){')) +
+    'sbGuardarPeso', 'ponerPesoDeLaBascula', 'apuntarFallo', 'traducirError', 'document', 'volverAHoyElPeso',
+    sinC(fn('function guardarElPeso(v, cin, cinturaFuera, dia){')) +
     '; return { guardar: guardarElPeso, cinturas: function(){ return CINTURAS; } };'
   );
   const caja = armar(
@@ -73,7 +73,7 @@ async function guardar({ peso, cintura, cinturasYa, resultado = true, revienta }
     },
     () => { perfil.push(1); if (revienta) throw new Error('reventó el perfil'); },
     (donde) => fallos.push(donde), (m) => m,
-    { getElementById: (id) => campos[id] || (campos[id] = { value: '' }) }
+    { getElementById: (id) => campos[id] || (campos[id] = { value: '' }) }, () => {}
   );
   caja.guardar(peso, cintura == null ? null : cintura, false);
   await new Promise((r) => setTimeout(r, 0));

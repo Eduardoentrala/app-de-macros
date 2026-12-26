@@ -48,7 +48,7 @@ function fn(cabecera) {
 // —abajo se comprueba con él, no con un 3 tecleado a mano—.
 const SUELO = (LIMPIO.match(/^\s*var DIAS_DE_TENDENCIA = .*$/m) || [])[0];
 if (!SUELO) throw new Error('no encuentro DIAS_DE_TENDENCIA');
-const MATE = SUELO + '\n' + fn('function tendenciaDePeso(pts){') + fn('function lapso(dias){');
+const MATE = SUELO + '\n' + fn('function tendenciaDePeso(pts){') + fn('function ritmoDePeso(t, pesajes){') + fn('function lapso(dias){');
 const calcular = new Function('pts', MATE + '; return tendenciaDePeso(pts);');
 const enPalabras = new Function('d', MATE + '; return lapso(d);');
 
@@ -148,12 +148,13 @@ console.log('\nY la pantalla usa esto, no dos puntos');
     const dame = (id) => campos[id] || (campos[id] = { textContent: '', className: '', style: {}, innerHTML: '' });
     new Function(
       'serieDePeso', 'document', 'PESOS', 'isoDe', 'HOY', 'revisarRecordatorios',
-      'pintarPantallaPesajes', 'svgDeSerie', 'RANGO', 'MESES',
+      'pintarPantallaPesajes', 'svgDeSerie', 'RANGO', 'MESES', 'promedioHasta',
       MATE + sinC(fn('function pintarPeso(){')) + '; pintarPeso();'
     )(
       () => pts, { getElementById: dame }, {}, () => '2026-11-15', new Date(2026, 10, 15),
       () => {}, () => {}, () => '<svg></svg>', rango || '14',
-      ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic']
+      ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],
+      () => 85
     );
     return { delta: campos.pesoDelta.textContent, resumen: campos.pesoResumen.textContent };
   };

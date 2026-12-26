@@ -158,9 +158,9 @@ function fila(cinturas) {
     },
   };
   new Function('document', 'CINTURAS', 'tocaMedirCintura', 'revisarRecordatorios',
-    'pintarPantallaCintura',
+    'pintarPantallaCintura', 'DIA_PESO',
     sacar('function pintarCintura(){') + '\npintarCintura();')(
-    doc, cinturas, () => false, () => {}, () => {});
+    doc, cinturas, () => false, () => {}, () => {}, null);
   return puesto;
 }
 

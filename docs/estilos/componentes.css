@@ -163,6 +163,15 @@ table.week-table tr.today td{font-weight:800;}
   margin-top:10px;padding-top:11px;border-top:1px solid var(--line);
   font:600 12px/1.45 sans-serif;color:var(--ink-faint);text-align:center;
 }
+.peso-leyenda{margin:4px 0 0;font:500 12px/1.4 sans-serif;color:var(--ink-faint);text-align:center;}
+/* La fecha de Mi Peso: se toca para elegir otro día, y en otro día se nota. */
+.peso-dia{position:relative;}
+.peso-dia button{width:100%;border:1.5px solid transparent;color:var(--ink);cursor:pointer;}
+.peso-dia button::after{content:' ▾';font-size:11px;opacity:.6;}
+.peso-dia button.otro-dia{border-color:var(--amber);background:var(--amber-soft);color:var(--amber);}
+.peso-dia input{
+  position:absolute;inset:0;width:100%;height:100%;opacity:0;border:none;padding:0;cursor:pointer;
+}
 .sin-datos{
   padding:40px 16px;text-align:center;font:500 13.5px/1.4 sans-serif;color:var(--ink-faint);
 }

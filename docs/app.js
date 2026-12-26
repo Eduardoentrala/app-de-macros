@@ -106,6 +106,7 @@
     if(typeof revertirMetasSinGuardar === 'function' && id !== 'perfil') {
       revertirMetasSinGuardar();
     }
+    volverAHoyElPeso();      // y Peso siempre se vuelve a abrir en hoy
     views.forEach(function(v){ v.classList.toggle('active', v.dataset.view === id); });
     if(id === 'ejercicio' || id === 'misejercicios') pintarAvance();
     if(DESHACER) cerrarDeshacer();
@@ -8691,8 +8692,6 @@
     document.getElementById('subDate').textContent =
       (HOY.getDate() + ' DE ' + MESES_LARGO[HOY.getMonth()] + ' DE ' + HOY.getFullYear()).toUpperCase();
 
-    document.getElementById('pesoFecha').textContent = fmtFecha(HOY) + ' ' + HOY.getFullYear();
-
     // El detalle de comida muestra un día pasado de ejemplo (anteayer)
     var d = haceDias(2);
     document.getElementById('mealDetailDate').textContent =
@@ -8805,8 +8804,31 @@
       dif: Math.round(kgPorDia * dias * 10) / 10,
       pct: alPrincipio > 0 ? Math.round(kgPorDia * dias / alPrincipio * 1000) / 10 : 0,
       dias: dias,
+      semana: Math.round(kgPorDia * 7 * 10) / 10,
       ultimo: pts[n - 1].w
     };
+  }
+
+  // A QUÉ RITMO VAS. Con menos de diez días o de cuatro pesajes no se dice:
+  // un kilo de agua en tres días sale como «dos kilos por semana».
+  function ritmoDePeso(t, pesajes){
+    if(!t || t.dias < 10 || pesajes < 4) return '';
+    if(!t.semana) return 'En promedio, tu peso se mantiene.';
+    return 'En promedio, ' + (t.semana > 0 ? 'subes' : 'bajas') + ' unos ' +
+           Math.abs(t.semana).toFixed(1) + ' kg por semana.';
+  }
+
+  // EL PROMEDIO DE SIETE DÍAS que terminan en `d`: es la línea de la gráfica.
+  // Mira PESOS y no solo lo que se dibuja, para que el primer punto del
+  // periodo también tenga detrás su semana.
+  function promedioHasta(d){
+    var suma = 0, n = 0;
+    for(var i = 0; i < DIAS_PESO; i++){
+      var x = new Date(d); x.setDate(x.getDate() - i);
+      var kg = Number(PESOS[isoDe(x)]);
+      if(kg > 0){ suma += kg; n++; }
+    }
+    return n ? suma / n : null;
   }
 
   // «en 12 días», «en 4 meses». En días hasta mes y medio, que es hasta donde
@@ -8838,6 +8860,9 @@
   //  único que cambia entre las dos es cómo se rotula el eje de abajo —el
   //  peso depende del rango que se esté mirando—, así que eso entra como
   //  función.
+  //
+  //  Si los puntos traen `m`, la línea va por ahí y lo medido queda en puntos
+  //  suaves: un día con más sal deja de parecer que subiste.
   function svgDeSerie(pts, etiquetaX){
     // Con muchos puntos la línea se vuelve una mancha: se muestrea. El
     // último no se pierde nunca, que es el dato de hoy.
@@ -8848,8 +8873,11 @@
     }
 
     var W = 320, H = 180, L = 34, R = 312, T = 18, B = 142;
-    var min = Math.min.apply(null, vista.map(function(p){ return p.v; }));
-    var max = Math.max.apply(null, vista.map(function(p){ return p.v; }));
+    var suave = pts.some(function(p){ return p.m != null; });
+    function enLinea(p){ return p.m != null ? p.m : p.v; }
+    var alturas = vista.map(function(p){ return p.v; }).concat(vista.map(enLinea));
+    var min = Math.min.apply(null, alturas);
+    var max = Math.max.apply(null, alturas);
     if(max - min < 1){ var c = (max + min) / 2; min = c - 0.5; max = c + 0.5; }
     var pad = (max - min) * 0.15; min -= pad; max += pad;
 
@@ -8892,11 +8920,13 @@
              '<text x="0" y="'+(gy+3.5)+'" font-size="9.5" fill="var(--ink-faint)">'+gv.toFixed(1)+'</text>';
     }
     svg += '<polyline fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linejoin="round" points="'+
-           vista.map(function(p,i){ return x(i)+','+y(p.v); }).join(' ')+'"/>';
+           vista.map(function(p,i){ return x(i)+','+y(enLinea(p)); }).join(' ')+'"/>';
     // Puntos: pocos cuando hay muchos datos, para no saturar
     var mostrarPuntos = vista.length <= 20;
     svg += '<g fill="var(--ink)">' + vista.map(function(p,i){
       var esUltimo = i === vista.length - 1;
+      if(suave) return '<circle cx="'+x(i)+'" cy="'+y(p.v)+'" r="'+(esUltimo ? 4.2 : 2.8)+'"'+
+                       (esUltimo ? '' : ' opacity=".32"')+'/>';
       if(!mostrarPuntos && !esUltimo) return '';
       return '<circle cx="'+x(i)+'" cy="'+y(p.v)+'" r="'+(esUltimo ? 4.2 : 3.2)+'"/>';
     }).join('') + '</g>';
@@ -8957,6 +8987,10 @@
     // aparecería hasta tener dos.
     pintarPantallaPesajes();
 
+    // Fuera de la gráfica, que tiene su alto fijo: dentro se montaba sobre el
+    // resumen.
+    document.getElementById('pesoLeyenda').hidden = pts.length < 2;
+
     if(pts.length < 2){
       cont.innerHTML = '<div class="sin-datos">Aún no hay suficientes registros en este periodo.</div>';
       delta.textContent = '—'; delta.className = 'chart-delta';
@@ -8999,19 +9033,70 @@
           ? 'Sin cambio '
           : (difKg > 0 ? 'Subiste ' : 'Bajaste ') + Math.abs(difKg).toFixed(1) + ' kg ')
         + lapso(t.dias) + ' · último pesaje ' + t.ultimo.toFixed(1) + ' kg';
+      var ritmo = ritmoDePeso(t, pts.length);
+      if(ritmo) resumen.textContent += '. ' + ritmo;
     }
 
     // En el año, el mes; en los rangos cortos, el día. Un «10-19» repetido
     // doce veces no distingue octubres de distintos años, y un «oct» suelto
     // no sirve para ver una semana.
     cont.innerHTML = svgDeSerie(
-      pts.map(function(p){ return { d: p.d, v: p.w }; }),
+      pts.map(function(p){ return { d: p.d, v: p.w, m: promedioHasta(p.d) }; }),
       function(p){
         return RANGO === 'anio'
           ? MESES[p.d.getMonth()]
           : String(p.d.getMonth()+1).padStart(2,'0')+'-'+String(p.d.getDate()).padStart(2,'0');
       });
   }
+
+  // ---- DE QUÉ DÍA ES EL PESO ----
+  //
+  //  Siete días atrás, y no el tope de semana cerrada de la comida: el cierre
+  //  guarda su propio `peso_medio`, así que apuntar aquí un día de una semana
+  //  ya cerrada completa la gráfica y no reescribe ningún ajuste.
+  var DIA_PESO = null;                        // null = hoy
+  function diaDelPeso(){ return DIA_PESO || HOY; }
+
+  function pintarDiaPeso(){
+    var inp = document.getElementById('pesoDia');
+    var btn = document.getElementById('pesoDiaBtn');
+    var d = diaDelPeso(), fuera = isoDe(d) !== isoDe(HOY);
+    inp.max = isoDe(HOY);
+    inp.min = isoDe(haceDias(6));
+    inp.value = isoDe(d);
+    document.getElementById('pesoFecha').textContent =
+      (fuera ? '' : 'Hoy, ') + fmtFecha(d) + ' ' + d.getFullYear();
+    btn.classList.toggle('otro-dia', fuera);
+  }
+  // Se cambia el día y se enseña lo que ya había ahí, para corregirlo.
+  function elegirDiaPeso(d){
+    DIA_PESO = d && isoDe(d) !== isoDe(HOY) ? d : null;
+    pintarDiaPeso();
+    var kg = PESOS[isoDe(diaDelPeso())];
+    document.getElementById('pesoInput').value = kg != null ? kg : '';
+    pintarCintura();            // la cintura se pide solo con el día de hoy
+  }
+  // Al guardar y al cambiar de pantalla: una fecha que se queda puesta manda
+  // ahí el peso de mañana.
+  function volverAHoyElPeso(){ if(DIA_PESO) elegirDiaPeso(null); }
+
+  document.getElementById('pesoDia').addEventListener('change', function(){
+    if(!this.value){ elegirDiaPeso(null); return; }
+    // Mediodía: a medianoche, una zona por detrás de UTC da el día anterior.
+    var d = new Date(this.value + 'T12:00:00');
+    // El tope se comprueba aquí también: iPhone no hace caso de min y max.
+    if(isoDe(d) > isoDe(HOY) || isoDe(d) < isoDe(haceDias(6))){
+      toast('toastPeso', 'Solo se puede apuntar el peso de los últimos 7 días.');
+      pintarDiaPeso();
+      return;
+    }
+    elegirDiaPeso(d);
+  });
+  document.getElementById('pesoDiaBtn').addEventListener('click', function(){
+    var inp = document.getElementById('pesoDia');
+    try{ inp.showPicker ? inp.showPicker() : inp.focus(); }catch(e){ inp.focus(); }
+  });
+  pintarDiaPeso();
 
   document.getElementById('pesoRango').addEventListener('click', function(e){
     var b = e.target.closest('button');
@@ -9061,7 +9146,7 @@
     var sub    = document.getElementById('cinturaResumen');
     if(!bloque || !ir || !sub) return;
 
-    bloque.hidden = !tocaMedirCintura();
+    bloque.hidden = !tocaMedirCintura() || !!DIA_PESO;
     // El campo se vacía al esconderlo: si volviera con el número del mes
     // pasado, se guardaría el viejo sin querer al tocar Guardar.
     if(bloque.hidden) document.getElementById('cinturaInput').value = '';
@@ -9117,6 +9202,7 @@
                '<div><div class="mf-val">' + m.cm + ' cm</div>' +
                '<div class="mf-fecha">Medida el ' + fmtFecha(new Date(m.fecha + 'T12:00:00')) + '</div></div>' +
                '<div class="mf-dif ' + clase + '">' + texto + '</div>' +
+               '<button class="borrar-discreto" data-corregir-cintura="' + m.fecha + '">Corregir</button>' +
              '</div>';
     }).join('');
 
@@ -9149,6 +9235,82 @@
     cont.innerHTML = svgDeSerie(CINTURAS.map(function(m){
       return { d: new Date(m.fecha + 'T12:00:00'), v: m.cm };
     }), function(p){ return fmtFecha(p.d); });
+  }
+
+  // ---- Corregir una medida de cintura ----
+  //
+  //  Guardada una mala, el campo se esconde quince días. La única salida era
+  //  quitar el pesaje entero de ese día, con su peso bueno.
+  var cinturaSheet = document.getElementById('cinturaSheet');
+  var cinturaDe = null;                       // la fecha que se está corrigiendo
+
+  function cerrarCintura(){ cinturaSheet.classList.remove('open'); cinturaDe = null; }
+
+  function abrirCintura(fecha, valor){
+    var m = CINTURAS.filter(function(c){ return c.fecha === fecha; })[0];
+    if(!m) return;
+    cinturaDe = fecha;
+    document.getElementById('cinturaSheetTexto').textContent =
+      'Medida del ' + fmtFecha(new Date(fecha + 'T12:00:00')) + ', en centímetros.';
+    document.getElementById('cinturaSheetInput').value = valor != null ? valor : m.cm;
+    cinturaSheet.classList.add('open');
+  }
+
+  document.getElementById('cinturaFilas').addEventListener('click', function(e){
+    var b = e.target.closest('[data-corregir-cintura]');
+    if(b) abrirCintura(b.dataset.corregirCintura);
+  });
+  document.getElementById('cinturaSheetNo').addEventListener('click', cerrarCintura);
+  cinturaSheet.addEventListener('click', function(e){
+    if(e.target === cinturaSheet) cerrarCintura();
+  });
+  document.getElementById('cinturaSheetOk').addEventListener('click', function(){
+    var fecha = cinturaDe, cm = Number(document.getElementById('cinturaSheetInput').value);
+    if(!fecha) return;
+    if(!(cm >= 40 && cm <= 200)){
+      toast('toastPeso', 'La cintura tiene que estar entre 40 y 200 cm.');
+      return;
+    }
+    cerrarCintura();
+    var rara = cinturaRara(cm, fecha);
+    if(rara) preguntarCinturaRara(cm, rara, function(){ cambiarCintura(fecha, cm); },
+                                  function(){ abrirCintura(fecha, cm); });
+    else cambiarCintura(fecha, cm);
+  });
+  document.getElementById('cinturaSheetQuitar').addEventListener('click', function(){
+    var fecha = cinturaDe;
+    cerrarCintura();
+    if(fecha) cambiarCintura(fecha, null);
+  });
+
+  // `cm` nulo la quita. El peso de ese día se queda como está.
+  function cambiarCintura(fecha, cm){
+    var antes = CINTURAS.slice();
+    CINTURAS = antes.map(function(m){ return m.fecha === fecha ? { fecha: fecha, cm: cm } : m; })
+                    .filter(function(m){ return m.cm != null; });
+    pintarCintura();
+    toast('toastPeso', cm == null ? 'Medida quitada' : 'Cintura corregida: ' + cm + ' cm');
+    (cm == null ? sbQuitarCintura(fecha) : sbGuardarPeso(fecha, PESOS[fecha], cm))
+      ['catch'](function(e){
+        CINTURAS = antes;
+        pintarCintura();
+        toast('toastPeso', sinConexion(e)
+          ? 'Sin señal: para quitar una medida hace falta conexión.'
+          : 'No se pudo guardar: ' + traducirError(e.message));
+      });
+  }
+
+  // La medida anterior a ese día, y si la distancia es creíble. Cinco cm es lo
+  // que baila la cinta entre dos manos; encima, uno por cada dos semanas.
+  function cinturaRara(cm, fecha){
+    var previas = CINTURAS.filter(function(m){ return m.fecha < fecha; });
+    var ult = previas[previas.length - 1];
+    if(!ult) return null;
+    var dias = Math.round((new Date(fecha + 'T12:00:00') -
+                           new Date(ult.fecha + 'T12:00:00')) / 86400000);
+    var dif = Math.round((cm - ult.cm) * 10) / 10;
+    if(Math.abs(dif) <= Math.min(15, 5 + dias / 14)) return null;
+    return { cm: ult.cm, fecha: ult.fecha, dif: dif };
   }
 
   // ---- La pantalla de los pesajes ----
@@ -9214,8 +9376,8 @@
   //
   //  Pregunta antes, como «Empezar de cero», y por el mismo motivo: aquí el
   //  borrado es de verdad —`weight_logs` no está entre las tablas que archiva
-  //  la 0007— y en Peso solo se escribe el día de hoy, así que lo quitado no
-  //  se puede volver a poner.
+  //  la 0007— y en Peso solo se escriben los últimos siete días, así que uno
+  //  más viejo no se puede volver a poner.
   var pesajeQuitarSheet = document.getElementById('pesajeQuitarSheet');
   var pesajeEnEspera = null;
 
@@ -9321,8 +9483,9 @@
   // El último pesaje ANTERIOR A HOY, nunca el de hoy: si acabas de teclear
   // 185 y lo corriges a 85, comparar contra ese 185 preguntaría por la
   // corrección, que es justo lo que no hay que estorbar.
-  function pesajeAnterior(){
-    var hoy = isoDe(HOY);
+  // Lo mismo con otro día: se compara con lo que había antes de ESE.
+  function pesajeAnterior(dia){
+    var hoy = isoDe(dia || HOY);
     var ks = Object.keys(PESOS || {}).filter(function(k){
       return k < hoy && Number(PESOS[k]) > 0;
     }).sort();
@@ -9331,7 +9494,8 @@
     // Las dos fechas a medianoche y `round`, como en `tocaMedirCintura`: un
     // día puede durar 23 o 25 horas y la resta cruda da 14,96.
     var d = new Date(k + 'T12:00:00'); d.setHours(0, 0, 0, 0);
-    return { fecha: k, kg: Number(PESOS[k]), dias: Math.round((HOY - d) / 86400000) };
+    var base = new Date(dia || HOY); base.setHours(0, 0, 0, 0);
+    return { fecha: k, kg: Number(PESOS[k]), dias: Math.round((base - d) / 86400000) };
   }
 
   // CUÁNTO PUEDE HABER CAMBIADO DE VERDAD desde entonces.
@@ -9351,19 +9515,19 @@
   }
 
   // Null si cuadra. Si no, con qué no cuadra, para poder decírselo.
-  function pesoRaro(v){
-    var ult = pesajeAnterior();
+  function pesoRaro(v, dia){
+    var ult = pesajeAnterior(dia);
     if(!ult) return null;                 // el primero de todos: no hay con qué
     var dif = Math.round((v - ult.kg) * 10) / 10;
     if(Math.abs(dif) <= tolerarCambio(ult.dias)) return null;
     return { kg: ult.kg, fecha: ult.fecha, dias: ult.dias, dif: dif };
   }
 
-  // Guardar peso: se registra en la fecha de hoy y la gráfica se actualiza
+  // Guardar peso: se registra en el día elegido y la gráfica se actualiza
   document.getElementById('saveWeightBtn').addEventListener('click', function(){
     var v = Number(document.getElementById('pesoInput').value);
     var cin = Number(document.getElementById('cinturaInput').value) || null;
-    var kHoy = isoDe(HOY);
+    var dia = diaDelPeso(), kHoy = isoDe(dia);
 
     // APUNTAR SOLO LA CINTURA TIENE QUE VALER.
     //
@@ -9418,25 +9582,37 @@
     //  Preguntar y no bloquear: hay gente que de verdad baja mucho, y una app
     //  que te discute tu propio peso se vuelve inservible. Lo que no puede
     //  pasar es que entre sin que nadie lo mire.
-    var raro = pesoRaro(v);
-    if(raro){ preguntarPesoRaro(v, cin, cinturaFuera, raro); return; }
+    var raro = pesoRaro(v, dia);
+    if(raro){ preguntarPesoRaro(v, cin, cinturaFuera, raro, dia); return; }
 
-    guardarElPeso(v, cin, cinturaFuera);
+    revisarLaCintura(v, cin, cinturaFuera, dia);
   });
+
+  // La misma pregunta para la cintura, después de la del peso: una mala se
+  // esconde quince días y no se vuelve a mirar.
+  function revisarLaCintura(v, cin, cinturaFuera, dia){
+    var rara = cin != null ? cinturaRara(cin, isoDe(dia)) : null;
+    if(!rara){ guardarElPeso(v, cin, cinturaFuera, dia); return; }
+    preguntarCinturaRara(cin, rara,
+      function(){ guardarElPeso(v, cin, cinturaFuera, dia); },
+      function(){ volverAlCampo('cinturaInput'); });
+  }
 
   // El guardado de siempre, en su propia función: la pregunta de arriba tiene
   // que poder seguir adelante cuando se le dice que sí, y antes esto vivía
   // dentro del `click`.
-  function guardarElPeso(v, cin, cinturaFuera){
+  function guardarElPeso(v, cin, cinturaFuera, dia){
     // Se guarda cómo estaba TODO lo que se va a tocar, no solo el peso. La
     // cintura se metía en memoria y no se retiraba nunca si el guardado
     // fallaba: quedaba una medida que no existe en la base, `tocaMedirCintura()`
     // creía que ya se había medido y no la volvía a pedir en quince días, y el
     // cierre del domingo se la mandaba a la IA para que razonara sobre ella.
-    var k = isoDe(HOY), antes = PESOS[k], cinturasAntes = CINTURAS.slice();
+    var k = isoDe(dia || HOY), antes = PESOS[k], cinturasAntes = CINTURAS.slice();
     PESOS[k] = Math.round(v * 10) / 10;
     pintarPeso();
+    volverAHoyElPeso();
     toast('toastPeso', 'Peso guardado: ' + PESOS[k] + ' kg' +
+                       (k !== isoDe(HOY) ? ', del ' + fmtFecha(dia) : '') +
                        (cin != null ? ' · cintura ' + cin + ' cm' : '') +
                        (cinturaFuera ? ' · la cintura no se guardó: tiene que estar entre 40 y 200 cm' : ''));
 
@@ -9511,38 +9687,61 @@
   //  permite reconocer el error de un vistazo. «¿Seguro?» a secas no sirve:
   //  quien acaba de teclear 185 cree que ha teclateado 85, y sin ver el 85 al
   //  lado no tiene nada que comparar.
+  //
+  //  La hoja es una para el peso y la cintura; lo que cambia es el texto y qué
+  //  pasa con cada botón.
   var pesoRaroSheet = document.getElementById('pesoRaroSheet');
-  var pesoEnEspera = null;
+  var pesoEnEspera = null;                    // { seguir, corregir }
 
   function cerrarPesoRaro(){
     pesoRaroSheet.classList.remove('open');
     pesoEnEspera = null;
   }
-
-  function preguntarPesoRaro(v, cin, cinturaFuera, raro){
-    pesoEnEspera = { v: v, cin: cin, cinturaFuera: cinturaFuera };
-    var cuando = raro.dias === 1 ? 'de ayer'
-               : 'del ' + fmtFecha(new Date(raro.fecha + 'T12:00:00')) +
-                 ', hace ' + raro.dias + ' días';
-    document.getElementById('pesoRaroTexto').textContent =
-      'Escribiste ' + v.toFixed(1) + ' kg. Tu último peso fue ' +
-      raro.kg.toFixed(1) + ' kg, ' + cuando + ': son ' +
-      Math.abs(raro.dif).toFixed(1) + ' kg ' + (raro.dif > 0 ? 'más' : 'menos') + '.';
+  function abrirRaro(titulo, texto, si, seguir, corregir){
+    pesoEnEspera = { seguir: seguir, corregir: corregir };
+    document.getElementById('pesoRaroTitulo').textContent = titulo;
+    document.getElementById('pesoRaroTexto').textContent = texto;
+    document.getElementById('pesoRaroOk').textContent = si;
     pesoRaroSheet.classList.add('open');
+  }
+  // Devuelve el teclado al campo con el número seleccionado: cerrar la hoja y
+  // dejar a alguien buscando dónde tocar es la mitad del trabajo.
+  function volverAlCampo(id){
+    var campo = document.getElementById(id);
+    if(campo){ campo.focus(); if(campo.select) campo.select(); }
+  }
+
+  function preguntarPesoRaro(v, cin, cinturaFuera, raro, dia){
+    var esHoy = !dia || isoDe(dia) === isoDe(HOY);
+    var cuando = esHoy && raro.dias === 1 ? 'de ayer'
+               : 'del ' + fmtFecha(new Date(raro.fecha + 'T12:00:00')) +
+                 (esHoy ? ', hace ' + raro.dias + ' días' : '');
+    abrirRaro(esHoy ? '¿Seguro que es tu peso?' : '¿Seguro que era tu peso?',
+      'Escribiste ' + v.toFixed(1) + ' kg. ' +
+      (esHoy ? 'Tu último peso fue ' : 'El pesaje anterior fue ') +
+      raro.kg.toFixed(1) + ' kg, ' + cuando + ': son ' +
+      Math.abs(raro.dif).toFixed(1) + ' kg ' + (raro.dif > 0 ? 'más' : 'menos') + '.',
+      'Sí, es mi peso',
+      function(){ revisarLaCintura(v, cin, cinturaFuera, dia || HOY); },
+      function(){ volverAlCampo('pesoInput'); });
+  }
+  function preguntarCinturaRara(cm, rara, seguir, corregir){
+    abrirRaro('¿Seguro que es tu cintura?',
+      'Escribiste ' + cm + ' cm. La medida anterior fue ' + rara.cm + ' cm, del ' +
+      fmtFecha(new Date(rara.fecha + 'T12:00:00')) + ': son ' + Math.abs(rara.dif) +
+      ' cm ' + (rara.dif > 0 ? 'más' : 'menos') + '.',
+      'Sí, es mi cintura', seguir, corregir);
   }
 
   document.getElementById('pesoRaroOk').addEventListener('click', function(){
     var p = pesoEnEspera;
     cerrarPesoRaro();
-    if(p) guardarElPeso(p.v, p.cin, p.cinturaFuera);
+    if(p) p.seguir();
   });
-  // «Lo corrijo» devuelve el teclado al campo con el número seleccionado:
-  // cerrar la hoja y dejar a alguien buscando dónde tocar es la mitad del
-  // trabajo.
   document.getElementById('pesoRaroNo').addEventListener('click', function(){
+    var p = pesoEnEspera;
     cerrarPesoRaro();
-    var campo = document.getElementById('pesoInput');
-    if(campo){ campo.focus(); if(campo.select) campo.select(); }
+    if(p) p.corregir();
   });
   pesoRaroSheet.addEventListener('click', function(e){
     if(e.target === pesoRaroSheet) cerrarPesoRaro();
@@ -9571,13 +9770,20 @@
     // La pantalla se vacía SIEMPRE, haya sesión o no. Antes se salía antes
     // de tiempo cuando no la había y el botón se quedaba mudo: confirmabas
     // el borrado y no pasaba nada, sin siquiera un aviso.
+    volverAHoyElPeso();
     var antes = Object.assign({}, PESOS);
     var antesInput = document.getElementById('pesoInput').value;
+    // La cintura va en la misma fila de la base, así que se borra con el peso.
+    // Dejarla en pantalla enseñaba medidas que ya no existían, y la app no la
+    // volvía a pedir.
+    var cinturasAntes = CINTURAS;
     Object.keys(PESOS).forEach(function(k){ delete PESOS[k]; });
+    CINTURAS = [];
     document.getElementById('pesoInput').value = '';
     cerrarReinicio();
     pintarPeso();
-    toast('toastPeso', 'Historial de peso borrado');
+    pintarCintura();
+    toast('toastPeso', 'Historial de peso y cintura borrado');
 
     if(!sesion || !sesion.user) return;
     // Se borra y SE COMPRUEBA. Un DELETE que no encaja con ninguna fila no
@@ -9593,12 +9799,19 @@
         if(quedan && quedan.length){
           throw new Error('quedaron registros sin borrar');
         }
+        // Y lo que esperaba señal, o sube después y reaparece solo. Al final
+        // y no antes, como en `quitarPesaje`: si el borrado falla, todo vuelve.
+        pesosEnCola().forEach(function(f){ quitarDeLaCola('peso:' + f.log_date); });
       })
       ['catch'](function(e){
         Object.keys(antes).forEach(function(k){ PESOS[k] = antes[k]; });
+        CINTURAS = cinturasAntes;
         document.getElementById('pesoInput').value = antesInput;
         pintarPeso();
-        toast('toastPeso', 'No se pudo borrar: ' + traducirError(e.message));
+        pintarCintura();
+        toast('toastPeso', sinConexion(e)
+          ? 'Sin señal: para borrar tu historial hace falta conexión.'
+          : 'No se pudo borrar: ' + traducirError(e.message));
       });
   });
 
@@ -18957,6 +19170,31 @@
         if(quedan && quedan.length) throw new Error('el pesaje sigue ahí');
       });
   }
+  // Quita la cintura de un día y deja su peso. Se relee después, por lo mismo
+  // que en `sbBorrarPeso`: un PATCH que no toca ninguna fila no da error.
+  function sbQuitarCintura(fecha){
+    if(!sesion || !sesion.user) return Promise.resolve();
+    var yo = sesion.user.id;
+    return sbFetch('/rest/v1/weight_logs?user_id=eq.' + yo + '&log_date=eq.' + fecha, {
+        method:'PATCH', headers:{ 'Prefer':'return=minimal' },
+        body: JSON.stringify({ cintura_cm: null })
+      })
+      .then(function(){
+        return sbFetch('/rest/v1/weight_logs?select=log_date&limit=1&cintura_cm=not.is.null' +
+                       '&user_id=eq.' + yo + '&log_date=eq.' + fecha);
+      })
+      .then(function(quedan){
+        if(quedan && quedan.length) throw new Error('la medida sigue ahí');
+        // Y si ese día esperaba señal, sube sin ella pero con su peso.
+        COLA.forEach(function(x){
+          if(x.clave !== 'peso:' + fecha || (x.dueno && x.dueno !== yo)) return;
+          var fila = JSON.parse(x.op.body);
+          delete fila.cintura_cm;
+          x.op.body = JSON.stringify(fila);
+        });
+        colaGuardar();
+      });
+  }
   function sbActualizarPerfil(campos){
     if(!sesion || !sesion.user) return Promise.resolve();
     return sbFetch('/rest/v1/profiles?id=eq.' + sesion.user.id, {
@@ -19385,6 +19623,7 @@
         // error se recogía en el catch de abajo, lo único que se veía era un
         // aviso de un segundo y medio.
         var hoy = isoDe(HOY);
+        volverAHoyElPeso();      // el campo de abajo se llena con el de hoy
         var hoyPeso = PESOS[hoy];
         // El `else` importa tanto como el `if`: sin él, el campo se quedaba
         // con lo que hubiera antes —el 83.8 del maquetado, o el peso de la
