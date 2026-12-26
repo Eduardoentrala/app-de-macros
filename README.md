@@ -51,7 +51,8 @@ El sitio se despliega solo en Netlify con cada cambio en `main`.
 El plan gratuito de Supabase no guarda copias. `herramientas/respaldo/` hace
 una cada domingo en esta computadora: todas las tablas, también lo borrado, y
 las fotos. Va a `Respaldos Macros`, en la carpeta del usuario: fuera de este
-repositorio, que es público, y fuera de OneDrive.
+repositorio, que es público, y fuera de OneDrive. Con `-Destino "D:\otra"` se
+cambia la carpeta y queda recordada.
 
 Se instala una vez, con una clave secreta de Supabase que Windows guarda
 cifrada (se copia, y el instalador la toma del portapapeles):

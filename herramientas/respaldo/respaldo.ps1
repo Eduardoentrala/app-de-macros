@@ -2,31 +2,39 @@
 #
 #   -Instalar  toma la clave del portapapeles, hace la primera copia y la programa cada domingo
 #   (nada)     hace una copia ahora; es lo que corre la tarea programada
+#   -Destino   cambia la carpeta de las copias y se queda recordada
 #
 # La clave se guarda cifrada por Windows: solo la abre este usuario en esta
 # computadora. No esta en el repositorio ni debe estarlo nunca.
-param([switch]$Instalar)
+param([switch]$Instalar, [string]$Destino)
 $ErrorActionPreference = 'Stop'
 
 # Fuera de OneDrive y del repositorio a proposito: lleva datos de salud de
 # varias personas y este repositorio es publico.
-$destino = Join-Path $env:USERPROFILE 'Respaldos Macros'
-$clave   = Join-Path $destino 'clave.cifrada'
-$bitacora = Join-Path $destino 'bitacora.txt'
+$ajustes = Join-Path $env:USERPROFILE '.respaldo-macros'
+$clave   = Join-Path $ajustes 'clave.cifrada'
+$donde   = Join-Path $ajustes 'destino.txt'
+New-Item -ItemType Directory -Force $ajustes | Out-Null
+if ($Destino) { Set-Content $donde $Destino -Encoding UTF8 }
+elseif (Test-Path $donde) { $Destino = (Get-Content $donde -Raw -Encoding UTF8).Trim() }
+else { $Destino = Join-Path $env:USERPROFILE 'Respaldos Macros' }
+$bitacora = Join-Path $Destino 'bitacora.txt'
 $tarea   = 'Respaldo Macros'
-New-Item -ItemType Directory -Force $destino | Out-Null
 
 function Read-Clave {
   $s = Get-Content $clave -Raw | ForEach-Object { $_.Trim() } | ConvertTo-SecureString
   (New-Object System.Net.NetworkCredential('', $s)).Password
 }
 function Invoke-Copia {
+  # Si el disco no esta, se dice; morir aqui seria fallar sin que nadie lo vea.
+  try { New-Item -ItemType Directory -Force $Destino | Out-Null }
+  catch { return @{ ok = $false; txt = "No se puede escribir en $Destino. Esta conectado ese disco?" } }
   # Por entorno y no como argumento: los argumentos se ven en el
   # administrador de tareas.
   $env:MACROS_CLAVE = Read-Clave
   $ErrorActionPreference = 'Continue'
   [Console]::OutputEncoding = [Text.Encoding]::UTF8
-  try { $txt = (& node (Join-Path $PSScriptRoot 'respaldo.mjs') $destino 2>&1 | Out-String).Trim(); $ok = ($LASTEXITCODE -eq 0) }
+  try { $txt = (& node (Join-Path $PSScriptRoot 'respaldo.mjs') $Destino 2>&1 | Out-String).Trim(); $ok = ($LASTEXITCODE -eq 0) }
   catch { $txt = "$_"; $ok = $false }
   finally { $env:MACROS_CLAVE = $null }
   $estado = 'FALLO'; if ($ok) { $estado = 'BIEN' }
