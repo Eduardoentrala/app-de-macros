@@ -11664,6 +11664,7 @@
       IA_MSGS.length = 0;
       try{ localStorage.removeItem(PLAN_KEY); }catch(e){}
       try{ localStorage.removeItem(CODIGOS_KEY); }catch(e){}
+      try{ localStorage.removeItem(SUPER_KEY); }catch(e){}
       goto('registro', false);
     });
   });
@@ -14019,6 +14020,385 @@
     (MI_PLAN.nota ? '<div class="plan-nota">' + escapar(MI_PLAN.nota) + '</div>' : '');
   }
 
+  // ---- LA LISTA DEL SÚPER ----
+  //
+  //  Sale del texto del plan, sumando lo que se repite. Sin IA y sin red: el
+  //  plan ya está en el teléfono, y en el súper muchas veces no hay señal.
+  //
+  //  Se lee con una lista de alimentos conocidos. Lo que trae gramos y no se
+  //  conoce entra igual, con sus palabras; y la comida de la que no se
+  //  entendió nada se enseña entera al final. Callarse algo aquí es que
+  //  falte en la cocina.
+  // -- super (lo ejecuta pruebas/la-lista-del-super.mjs) --
+  var PASILLOS = ['Frutas y verduras', 'Carnes, pescado y huevo', 'Lácteos', 'Despensa', 'Para dar sabor', 'Otros'];
+
+  // [nombre, pasillo, cómo se escribe, extras]. LO MÁS CONCRETO PRIMERO: lo
+  // que casa se tacha, y así «pan de dulce» no acaba siendo «pan».
+  //   fam: si en esa comida otro de la familia ya trae cantidad, este sobra
+  //        («Caldo de pollo con 95 g de pechuga» es un solo pollo).
+  //   k:   de un gramo comprado, cuántos se sirven: la carne encoge, el
+  //        arroz crece y la fruta trae cáscara. Los gramos del plan son los
+  //        del plato. Aproximado, y por eso se enseñan los dos números.
+  //   med: lo que pesa una medida de casa ya servida, para poder sumarla.
+  //   sin: no se cuenta aunque diga «un» («un café»).
+  var SUPER = (function(){
+    var carne = { k: 0.75, en: 'en crudo', ya: 'ya cocinado' };
+    var seco = { k: 2.5, en: 'en seco', ya: 'ya cocinado', med: { taza: 170 } };
+    var pelada = function(k){ return { k: k, en: 'con cáscara', ya: 'sin ella' }; };
+    var bebida = { med: { taza: 240, vaso: 240 }, liquido: true };
+    var mas = function(a, b){ return Object.assign({}, a, b); };
+    var pollo = mas(carne, { fam: 'pollo' }), pez = mas(carne, { fam: 'pez' });
+    return [
+      ['Clara de huevo', 1, 'claras?( de huevo)?', { fam: 'huevo', cada: 33, nombre: 'claras' }],
+      ['Proteína en polvo', 3, 'proteina( de suero)?( en polvo)?|whey'],
+      ['Crema de cacahuate', 3, '(crema|mantequilla) de (cacahuate|mani)'],
+      ['Leche de almendra', 2, 'leche de almendras?'],
+      ['Leche de coco', 3, 'leche de coco'],
+      ['Aceite de oliva', 3, 'aceite de oliva', { med: { cucharada: 14, cucharadita: 5 } }],
+      ['Aceite', 3, 'aceite( de (maiz|canola|girasol|aguacate|coco))?( vegetal)?', { med: { cucharada: 14, cucharadita: 5 } }],
+      ['Salsa de tomate', 3, '(salsa|pure) de (jito|to)mate'],
+      ['Salsa de soya', 4, '(salsa de )?soya'],
+      ['Salsa', 4, 'salsas?( verde| roja)?( casera)?'],
+      ['Pan dulce', 3, 'pan (de )?dulce|conchas?|mantecadas?|cuernitos?|donitas?|rol(es)? de canela|polvoron(es)?'],
+      ['Pan integral', 3, 'pan(es)?( de caja)? integral(es)?'],
+      ['Bolillo', 3, 'bolillos?|teleras?'],
+      ['Pan', 3, 'pan(es)?( de caja| blanco)?'],
+      ['Chocolate amargo', 3, 'chocolate( amargo| oscuro)?'],
+      ['Galletas', 3, 'galletas?( \\w+)?'],
+      ['Verduras congeladas', 0, 'verduras? congeladas?'],
+      ['Tostadas de maíz', 3, 'tostad(it)?as?( horneadas| suaves)?( de maiz)?', { fam: 'tortilla' }],
+      ['Tortillas de harina', 3, 'tortillas? de harina'],
+      ['Tortillas de maíz', 3, 'tortillas?( calientes)?( de maiz| de nopal)?', { fam: 'tortilla' }],
+      ['Totopos', 3, 'totopos'],
+      ['Tilapia', 1, '(filetes? de )?(tilapia|mojarra)', pez],
+      ['Salmón', 1, '(filetes? de )?salmon', pez],
+      ['Pescado', 1, '(filetes? de )?(pescado|merluza|huachinango|sierra|basa|robalo)', pez],
+      ['Atún', 1, 'atun( en agua)?( drenado| escurrido)?', { sub: 'ya escurrido' }],
+      ['Sardina', 1, 'sardinas?'],
+      ['Camarón', 1, 'camaron(es)?', carne],
+      ['Muslo o pierna de pollo', 1, '(muslos?|piernas?)( de pollo)?', pollo],
+      ['Pechuga de pollo', 1, 'pechugas?( de pollo)?( deshebrada| molida)?|pollo( deshebrado| molido| cocido)?|tinga', pollo],
+      ['Jamón de pavo', 1, 'jamon( de pavo| de pierna)?|pechuga de pavo'],
+      ['Pavo', 1, 'pavo( molido)?', carne],
+      ['Carne molida de res', 1, 'carne (de res )?molida( de res)?( magra)?|molida de res|picadillo|albondigas?', mas(carne, { fam: 'molida' })],
+      ['Bistec de res', 1, '(bistec(es)?|milanesas?|fajitas?|falda|arrachera)( de res)?|carne( de res| asada)?|res', mas(carne, { fam: 'molida' })],
+      ['Cerdo', 1, '(lomo|carne|chuletas?|pierna)( de cerdo)|cerdo|chuletas?', carne],
+      ['Huevo', 1, 'huevos?( enteros?)?', { fam: 'huevo' }],
+      ['Yogur griego', 2, 'yogh?urt? griego( natural)?( sin azucar| descremado)?', { med: { taza: 240, vaso: 240 } }],
+      ['Yogur natural', 2, 'yogh?urt?( natural)?', { med: { taza: 240, vaso: 240 } }],
+      ['Leche descremada', 2, 'leche (descremada|light|deslactosada light)', bebida],
+      ['Leche deslactosada', 2, 'leche deslactosada', bebida],
+      ['Leche', 2, 'leche( entera| semidescremada)?', bebida],
+      ['Queso panela', 2, 'queso panela|panela'],
+      ['Queso cottage', 2, '(queso )?cottage|requeson'],
+      ['Queso', 2, 'quesos?( \\w+)?'],
+      ['Crema', 2, 'crema( acida)?'],
+      ['Mantequilla', 2, 'mantequilla'],
+      ['Tofu', 2, 'tofu'],
+      ['Arroz', 3, 'arroz( blanco| integral)?( cocido)?( a la mexicana)?', mas(seco, { k: 3, med: { taza: 160 } })],
+      ['Frijol', 3, 'frijol(es)?( refritos| negros| bayos| cocidos)?( de( la)? olla)?', seco],
+      ['Lentejas', 3, 'lentejas?', seco],
+      ['Garbanzo', 3, 'garbanzos?', seco],
+      ['Pasta', 3, 'pasta|espagueti|fideos?|macarron(es)?', mas(seco, { k: 2.2, med: { taza: 140 } })],
+      ['Quinoa', 3, 'quinoa|quinua', mas(seco, { k: 2.8, med: { taza: 185 } })],
+      ['Avena', 3, 'avena'],
+      ['Granola', 3, 'granola'],
+      ['Cereal', 3, 'cereal( integral)?'],
+      ['Amaranto', 3, 'amaranto'],
+      ['Cacahuates', 3, 'cacahuates?|mani'],
+      ['Almendras', 3, 'almendras?'],
+      ['Nueces', 3, 'nuez|nueces'],
+      ['Pistaches', 3, 'pistaches?'],
+      ['Semillas', 3, 'chia|linaza|pepitas?|semillas?( de \\w+)?'],
+      ['Café', 3, 'cafe', { sin: true }],
+      ['Té', 3, '(?:una? )?te(?= |$|,|\\.)', { sin: true }],
+      ['Miel', 3, 'miel'],
+      ['Aguacate', 0, 'aguacates?|guacamole', pelada(0.7)],
+      ['Plátano', 0, 'platanos?', pelada(0.65)],
+      ['Manzana', 0, 'manzanas?'],
+      ['Papaya', 0, 'papayas?', pelada(0.65)],
+      ['Fresas', 0, 'fresas?'],
+      ['Naranja', 0, 'naranjas?', pelada(0.7)],
+      ['Mandarina', 0, 'mandarinas?', pelada(0.7)],
+      ['Toronja', 0, 'toronjas?', pelada(0.6)],
+      ['Guayaba', 0, 'guayabas?'],
+      ['Pera', 0, 'peras?'],
+      ['Sandía', 0, 'sandias?', pelada(0.6)],
+      ['Melón', 0, 'melon(es)?', pelada(0.6)],
+      ['Piña', 0, 'pinas?', pelada(0.5)],
+      ['Mango', 0, 'mangos?', pelada(0.65)],
+      ['Uvas', 0, 'uvas?'],
+      ['Durazno', 0, 'duraznos?'],
+      ['Kiwi', 0, 'kiwis?'],
+      ['Moras', 0, 'moras?( azul(es)?)?|arandanos?|frambuesas?|zarzamoras?|frutos rojos'],
+      ['Papa', 0, 'papas?( cocidas?)?'],
+      ['Camote', 0, 'camotes?'],
+      ['Elote', 0, 'elotes?'],
+      ['Calabacita', 0, 'calabacitas?|calabaza'],
+      ['Brócoli', 0, 'brocoli'],
+      ['Coliflor', 0, 'coliflor'],
+      ['Zanahoria', 0, 'zanahorias?'],
+      ['Pepino', 0, 'pepinos?'],
+      ['Jitomate', 0, '(jito|to)mates?( cherry)?'],
+      ['Cebolla', 0, 'cebollas?( morada)?'],
+      ['Nopales', 0, 'nopal(es|itos)?'],
+      ['Espinaca', 0, 'espinacas?'],
+      ['Lechuga', 0, 'lechugas?'],
+      ['Repollo', 0, 'repollo|col'],
+      ['Champiñones', 0, 'champinon(es)?|setas?|hongos?'],
+      ['Chayote', 0, 'chayotes?'],
+      ['Ejotes', 0, 'ejotes?'],
+      ['Chícharos', 0, 'chicharos?'],
+      ['Pimiento', 0, 'pimientos?( morron(es)?)?'],
+      ['Betabel', 0, 'betabel(es)?'],
+      ['Jícama', 0, 'jicamas?'],
+      ['Apio', 0, 'apio'],
+      ['Acelgas', 0, 'acelgas?'],
+      ['Verdolagas', 0, 'verdolagas?'],
+      ['Verduras variadas', 0, 'verduras?( mixtas)?|ensalada verde'],
+      ['Fruta de temporada', 0, 'frutas?(?! ?,)( picada| de temporada)'],
+      ['Limón', 0, 'limon(es)?'],
+      ['Cilantro', 0, 'cilantro'],
+      ['Chile', 4, 'chiles?( \\w+)?'],
+      ['Ajo', 4, 'ajos?'],
+      ['Canela', 4, 'canela'],
+      ['Orégano', 4, 'oregano'],
+      ['Mayonesa', 4, 'mayonesa'],
+      ['Mostaza', 4, 'mostaza'],
+      ['Vinagre', 4, 'vinagre(ta)?']
+    ].map(function(x){
+      return { n: x[0], pasillo: x[1], re: new RegExp('(^|[^a-z0-9])(' + x[2] + ')(?![a-z0-9])', 'g'), o: x[3] || {} };
+    });
+  })();
+
+  var SUPER_NUM = { un:1, una:1, dos:2, tres:3, cuatro:4, cinco:5, seis:6, siete:7, ocho:8, media:0.5, medio:0.5, '1/2':0.5, '1/4':0.25, '3/4':0.75 };
+  // unidad -> [cómo se suma, por cuánto]
+  var SUPER_UNI = [
+    [/^(g|gr|grs|gramos?)$/, 'g', 1], [/^kg$|^kilos?$/, 'g', 1000], [/^(ml|mililitros?)$/, 'ml', 1], [/^l$|^litros?$/, 'ml', 1000],
+    [/^tazas?$/, 'taza', 1], [/^cucharadas?$/, 'cucharada', 1], [/^cucharaditas?$/, 'cucharadita', 1],
+    [/^punos?$/, 'puño', 1], [/^vasos?$/, 'vaso', 1], [/^latas?$/, 'lata', 1], [/^rebanadas?$/, 'rebanada', 1],
+    [/^piezas?$/, '', 1]
+  ];
+
+  // Sin acentos y en minúsculas, LETRA A LETRA: así cada posición sigue
+  // siendo la misma que en el texto de verdad y se puede volver a él.
+  function superPlano(s){
+    return String(s || '').split('').map(function(c){
+      return (c.normalize('NFD')[0] || c).toLowerCase();
+    }).join('');
+  }
+
+  // Una comida -> { items:[{n, pasillo, uni, cant, o}] }. `cant` nula: sale
+  // en el plan sin decir cuánto.
+  function superDeTexto(texto){
+    // «(3 claras)» repite lo que ya dijo; «caldo de lentejas (340 g ya
+    // cocidas)» es donde lo dice.
+    var t = String(texto || '').replace(/\s+/g, ' ').normalize('NFC');
+    t = t.replace(/\s*\(([^)]*)\)/g, function(todo, dentro, pos){
+      var antes = t.slice(0, pos).split(/[,.;:]| (?:con|en|y|más|mas) /).pop();
+      var g = /(\d+(?:[.,]\d+)?)\s*(g|gramos|ml)\b/i.exec(dentro);
+      return g && !/\d\s*(g|gramos|kg|ml)\b/i.test(antes) ? ' de ' + g[0] : '';
+    });
+    t = t.replace(/(una|\d+) (taza|cucharada|cucharadita)s? y media/gi, function(x, n, u){
+      return ((Number(n) || 1) + 0.5) + ' ' + u;
+    }).replace(/pico de gallo/gi, 'jitomate, cebolla, cilantro');
+    var p = superPlano(t), libre = p, comida = [], i;
+
+    SUPER.forEach(function(a){
+      a.re.lastIndex = 0;
+      var m;
+      while((m = a.re.exec(libre))){
+        var ini = m.index + m[1].length, fin = ini + m[2].length;
+        comida.push({ a: a, ini: ini, fin: fin, cant: null, uni: '' });
+        libre = libre.slice(0, ini) + new Array(fin - ini + 1).join('#') + libre.slice(fin);
+        a.re.lastIndex = fin;
+      }
+    });
+    comida.sort(function(x, y){ return x.ini - y.ini; });
+
+    var corte = /[,.;:+]|(^| )(y|con|mas|en|sobre|sin) /;
+    var re = /(^|[^a-z0-9\/])(\d\/\d|\d+(?:[.,]\d+)?|una?|dos|tres|cuatro|cinco|seis|siete|ocho|medi[ao])(?![\/%\d])(?:\s*(g|grs?|gramos?|kg|kilos?|ml|mililitros?|l|litros?|tazas?|cucharadas?|cucharaditas?|punos?|vasos?|latas?|rebanadas?|piezas?)(?![a-z]))?/g;
+    var sueltos = [], m;
+    while((m = re.exec(p))){
+      var num = SUPER_NUM[m[2]] || Number(m[2].replace(',', '.'));
+      if(!(num > 0)) continue;
+      var uni = '', por = 1;
+      if(m[3]) SUPER_UNI.some(function(u){ if(u[0].test(m[3])){ uni = u[1]; por = u[2]; return true; } });
+      var a0 = m.index + m[1].length, a1 = m.index + m[0].length, de = null;
+      // El alimento que viene detrás, sin saltarse una coma ni un «con».
+      for(i = 0; i < comida.length && !de; i++){
+        if(comida[i].ini < a1) continue;
+        var medio = p.slice(a1, comida[i].ini);
+        if(m[3] ? !corte.test(medio) : /^\s*(de )?$/.test(medio)) de = comida[i];
+        break;
+      }
+      // O el de delante: «filete de tilapia de 200 g».
+      if(!de && m[3]) for(i = comida.length - 1; i >= 0; i--){
+        if(comida[i].fin > a0) continue;
+        if(/^( ya)?( cocid[ao]s?)?( de)? $/.test(p.slice(comida[i].fin, a0))) de = comida[i];
+        break;
+      }
+      if(de){
+        if(de.cant === null && !de.a.o.sin){
+          var med = de.a.o.med && de.a.o.med[uni];
+          de.cant = num * por * (med || 1);
+          de.uni = med ? (de.a.o.liquido ? 'ml' : 'g') : uni;
+        }
+      } else if(uni === 'g' || uni === 'ml'){
+        // Trae gramos y no se conoce: entra con sus palabras.
+        var resto = t.slice(a1).replace(/^\s*de\s+/i, '').split(/[,.;:]| y | con /)[0].trim().slice(0, 40);
+        if(resto) sueltos.push({ n: resto.charAt(0).toUpperCase() + resto.slice(1), pasillo: 5, uni: uni, cant: num * por, o: {} });
+      }
+    }
+
+    // La cantidad manda sobre la mención: en «Huevos con nopales: 1 huevo
+    // entero», el título no es otro huevo.
+    var con = {};
+    comida.forEach(function(x){ if(x.cant !== null) con[x.a.o.fam || x.a.n] = true; });
+    return sueltos.concat(comida.filter(function(x){
+      return x.cant !== null || !con[x.a.o.fam || x.a.n];
+    }).map(function(x){
+      return { n: x.a.n, pasillo: x.a.pasillo, uni: x.uni, cant: x.cant, o: x.a.o };
+    }));
+  }
+
+  // Las comidas -> la lista. `desde` es el primer día que cuenta, 0 = lunes.
+  // El plan de un solo día se come igual todos, así que se multiplica; en el
+  // semanal, lo que no lleva día no se ve en la pantalla y tampoco se compra.
+  function listaDelSuper(comidas, desde, semana){
+    var por = {}, sinLeer = [], dias = {}, de = 7 - desde;
+    var semanal = (comidas || []).some(function(c){ return c && c.dia; });
+    var veces = semanal ? 1 : de;
+    (comidas || []).forEach(function(c){
+      if(semanal && !(semana.indexOf((c || {}).dia) >= desde)) return;
+      var texto = String((c || {}).texto || '').trim();
+      if(!texto) return;
+      if(semanal) dias[c.dia] = 1;
+      var items = superDeTexto(texto), vistos = {};
+      if(!items.length){ if(sinLeer.indexOf(texto) < 0) sinLeer.push(texto); return; }
+      items.forEach(function(x){
+        var k = superPlano(x.n);
+        var r = por[k] || (por[k] = { k: k, n: x.n, pasillo: x.pasillo, o: x.o, sumas: {}, comidas: 0, mudas: 0 });
+        if(!vistos[k]){ vistos[k] = 1; r.comidas += veces; if(x.cant === null) r.mudas += veces; }
+        if(x.cant !== null) r.sumas[x.uni] = (r.sumas[x.uni] || 0) + x.cant * veces;
+      });
+    });
+    var filas = Object.keys(por).map(function(k){ return por[k]; }).sort(function(a, b){
+      return a.pasillo - b.pasillo || a.n.localeCompare(b.n, 'es');
+    });
+    filas.forEach(function(r){
+      var servido = r.sumas.g || 0, sumas = Object.assign({}, r.sumas);
+      if(r.o.k && servido) sumas.g = servido / r.o.k;
+      var partes = ['g', 'ml', ''].concat(Object.keys(sumas).filter(function(u){ return ['g', 'ml', ''].indexOf(u) < 0; }))
+        .filter(function(u){ return sumas[u]; }).map(function(u){ return superCantidad(sumas[u], u); });
+      r.cuanto = partes.join(' + ');
+      r.nota = !r.cuanto ? (r.comidas === 1 ? 'en 1 comida' : 'en ' + r.comidas + ' comidas')
+        : r.o.k && servido ? r.o.en + ' · en el plan, ' + superCantidad(servido, 'g') + ' ' + r.o.ya
+        : r.o.cada && servido ? 'unas ' + Math.ceil(servido / r.o.cada - 0.1) + ' ' + r.o.nombre
+        : (r.o.sub && servido ? r.o.sub : '');
+      // Con cantidad unos días y sin ella otros, el número solo se queda
+      // corto. Se dice, o se compra de menos.
+      if(r.cuanto && r.mudas) r.nota = (r.nota ? r.nota + ' · ' : '') + 'y otras ' + r.mudas + ' veces sin decir cuánto';
+      if(r.mudas === 1) r.nota = r.nota.replace('otras 1 veces', 'otra vez');
+    });
+    return { filas: filas, sinLeer: sinLeer, dias: Object.keys(dias).length, de: de };
+  }
+
+  // Redondeado HACIA ARRIBA: que sobren diez gramos, no que falten.
+  function superCantidad(v, u){
+    var dec = function(n){ return String(Math.round(n * 100) / 100); };
+    if(u === 'g' || u === 'ml'){
+      if(v > 995) return dec(Math.ceil(v / 50 - 1e-9) / 20) + (u === 'g' ? ' kg' : ' L');
+      return Math.ceil(v / (v > 100 ? 10 : 5) - 1e-9) * (v > 100 ? 10 : 5) + ' ' + u;
+    }
+    var n = Math.ceil(v * 2 - 1e-9) / 2;
+    if(!u) n = Math.ceil(n);
+    var ent = Math.floor(n), txt = (ent || '') + (n > ent ? '½' : '');
+    return txt + (u ? ' ' + u + (n > 1 ? 's' : '') : (n === 1 ? ' pieza' : ' piezas'));
+  }
+  // -- fin super --
+
+  // Lo que ya está en el carrito, solo en este teléfono. Se guarda con la
+  // CANTIDAD: si rearman el plan y ahora pide más, se desmarca solo. Y se
+  // olvida a los cuatro días del último toque, no el lunes: quien compra el
+  // domingo por la noche no puede perder la mitad de la lista a las doce.
+  var SUPER_KEY = 'macros.super';
+  var superDesde = 'semana';
+
+  function superMarcas(){
+    try{
+      var g = JSON.parse(localStorage.getItem(SUPER_KEY) || 'null');
+      if(g && sesion && sesion.user && g.dueno === sesion.user.id &&
+         Date.now() - g.cuando < 4 * 86400000) return g.marcas || {};
+    }catch(e){}
+    return {};
+  }
+  function guardarSuperMarcas(m){
+    if(!sesion || !sesion.user) return;
+    try{ localStorage.setItem(SUPER_KEY, JSON.stringify({ dueno: sesion.user.id, cuando: Date.now(), marcas: m })); }catch(e){}
+  }
+
+  function pintarSuper(){
+    var caja = document.getElementById('superLista');
+    var comidas = (MI_PLAN && MI_PLAN.comidas) || [];
+    var hoy = Math.max(0, DIAS_SEMANA.indexOf(diaDeHoy()));
+    var l = listaDelSuper(comidas, superDesde === 'hoy' ? hoy : 0, DIAS_SEMANA);
+    var marcas = superMarcas(), hechas = 0;
+    Array.from(document.querySelectorAll('#superDesde button')).forEach(function(b){
+      b.classList.toggle('active', b.dataset.desde === superDesde);
+    });
+    var pasillo = -1, h = '';
+    l.filas.forEach(function(r){
+      var k = r.k + '|' + r.cuanto + '|' + r.nota, si = !!marcas[k];
+      if(si) hechas++;
+      if(r.pasillo !== pasillo){
+        if(pasillo >= 0) h += '</div>';
+        pasillo = r.pasillo;
+        h += '<div class="prof-grupo">' + PASILLOS[pasillo] + '</div><div class="card super-card">';
+      }
+      h += '<button class="super-fila' + (si ? ' hecha' : '') + '" role="checkbox" aria-checked="' + si +
+           '" data-super="' + escapar(k) + '"><i class="super-caja"></i><span class="super-que"><b>' + escapar(r.n) + '</b>' +
+           (r.nota ? '<small>' + escapar(r.nota) + '</small>' : '') + '</span>' +
+           (r.cuanto ? '<span class="super-cuanto">' + escapar(r.cuanto) + '</span>' : '') + '</button>';
+    });
+    if(pasillo >= 0) h += '</div>';
+    if(l.sinLeer.length)
+      h += '<div class="prof-grupo">Esto no supe leerlo</div><div class="card super-card">' +
+           l.sinLeer.map(function(t){ return '<p class="super-suelto">' + escapar(t) + '</p>'; }).join('') + '</div>';
+    if(!h) h = '<div class="plan-vacio"><div class="ico"><svg><use href="#i-carrito"/></svg></div><b>No hay nada que comprar</b>' +
+               '<span>' + (superDesde === 'hoy' ? 'De hoy al domingo tu plan no tiene comidas escritas.' : 'Tu plan no tiene comidas escritas.') + '</span></div>';
+    caja.innerHTML = h;
+    document.getElementById('superSub').textContent = l.filas.length
+      ? (hechas ? hechas + ' de ' + l.filas.length + ' en el carrito' : l.filas.length + ' cosas') : '';
+    document.getElementById('superNota').textContent = !l.filas.length ? ''
+      : (l.dias && l.dias < l.de ? 'Tu plan tiene comidas en ' + l.dias + ' de estos ' + l.de + ' días. ' : '') +
+        'Las cantidades son para una persona. En carne, granos y fruta con cáscara, lo que hay que comprar es aproximado.';
+    document.getElementById('superLimpiar').hidden = !hechas;
+  }
+
+  // Desde `cargarPlan`, y NO desde `refrescarPestanaPlan`: esa corre también
+  // al arrancar, antes de que existan los días y la lista de alimentos, y
+  // tumbaba la app entera.
+  function refrescarSuper(){
+    document.getElementById('superPuerta').hidden = !tengoPlan();
+    pintarSuper();       // por si llega un plan nuevo con la lista abierta
+  }
+
+  document.getElementById('superPuerta').addEventListener('click', function(){ superDesde = 'semana'; pintarSuper(); });
+  document.getElementById('superDesde').addEventListener('click', function(e){
+    var b = e.target.closest('[data-desde]');
+    if(b){ superDesde = b.dataset.desde; pintarSuper(); }
+  });
+  document.getElementById('superLista').addEventListener('click', function(e){
+    var b = e.target.closest('[data-super]');
+    if(!b) return;
+    var m = superMarcas(), k = b.dataset.super;
+    if(m[k]) delete m[k]; else m[k] = 1;
+    guardarSuperMarcas(m);
+    pintarSuper();
+  });
+  document.getElementById('superLimpiar').addEventListener('click', function(){ guardarSuperMarcas({}); pintarSuper(); });
+
   // LA CUENTA DE UNA COMIDA, ATADA AL TEXTO DEL QUE SALIÓ.
   //
   //  Las kcal de cada comida se borraban al guardar, y la razón era buena:
@@ -14564,6 +14944,7 @@
     // servidor llega un segundo después y lo sustituye; sin ella, esto es lo
     // único que va a haber y es justo lo que se viene a mirar.
     if(cargarMiPlanGuardado()) pintarMiPlan();
+    refrescarSuper();
 
     var tareas = [ sbPlanDe(sesion.user.id).then(function(p){ MI_PLAN = p; }) ];
 
@@ -14603,6 +14984,7 @@
       guardarMiPlan();
       refrescarPestanaPlan();
       pintarMiPlan();
+      refrescarSuper();
       pintarPlanClientes();
     })['catch'](function(e){
       // AQUÍ NO SE PUEDE SALIR SIN PINTAR. Antes solo se avisaba, y como

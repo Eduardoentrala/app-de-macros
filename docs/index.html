@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'd35549c780';
+    var SELLO = '4a22a79e72';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -995,11 +995,10 @@
              empezar -acabas de venir de ahi-. En vez del boton, se dice de
              donde salen, que es lo que de verdad hacia falta saber. -->
         <div class="bottom-bar">
-          <p class="calc-note" style="margin:0 0 10px;text-align:center;">
+          <p class="calc-note" style="margin:0;text-align:center;">
             Las recetas se guardan desde una comida: apunta lo que comiste y
             toca «Guardar como receta».
           </p>
-          <button class="btn-outline btn-ico" disabled><svg><use href="#i-lupa"/></svg>Explorar recetas de la comunidad <em class="soon-tag">Próximamente</em></button>
         </div>
       </div>
 
@@ -1210,6 +1209,25 @@
       <!-- LOS PLANES QUE ESCRIBE, EN SU PANTALLA.
            Lo de aquí dentro es lo mismo que estaba en la pestaña: los
            mismos ids, el mismo `pintarPlanClientes`. Solo se mudó. -->
+      <!-- LA LISTA DEL SÚPER. Sale del plan que ya está en el teléfono. -->
+      <div class="app-view" data-view="super">
+        <div class="back-header stacked">
+          <div class="back-header-inner">
+            <button class="back-btn" data-back>‹ Regresar</button>
+            <div class="meal-title-row"><h2>Lista del súper</h2><span class="chip" id="superSub"></span></div>
+          </div>
+        </div>
+        <div class="unit-pills super-desde" id="superDesde">
+          <button class="active" data-desde="semana">Toda la semana</button>
+          <button data-desde="hoy">De hoy al domingo</button>
+        </div>
+        <div class="scroll">
+          <div id="superLista"></div>
+          <button class="btn-ghost-text" id="superLimpiar" hidden>Desmarcar todo</button>
+          <p class="hint super-nota" id="superNota"></p>
+        </div>
+      </div>
+
       <div class="app-view" data-view="planes">
         <div class="back-header stacked">
           <div class="back-header-inner">
@@ -1250,6 +1268,14 @@
                cosa: arriba se COME —con sus botones de «Me comí esto»—, y
                abajo, en la lista, se ESCRIBE. -->
           <div id="planMio"></div>
+
+          <div class="plan-puerta super-puerta" id="superPuerta" data-push="super" hidden>
+            <div class="meal-left">
+              <span class="meal-emoji"><svg><use href="#i-carrito"/></svg></span>
+              <span class="meal-name">Lista del súper</span>
+            </div>
+            <span class="meal-cal">&rsaquo;</span>
+          </div>
 
           <!-- UNA PUERTA, NO UNA SECCIÓN.
                La lista de los planes que escribe estuvo debajo de su propia
@@ -3017,7 +3043,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'd35549c780';
+    var SELLO = '4a22a79e72';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
