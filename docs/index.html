@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '5793fe1ece';
+    var SELLO = '39ecc5123d';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -938,6 +938,9 @@
           </div>
         </div>
         <div class="scroll"><div class="texto-legal" id="textoLegal">Cargando…</div></div>
+        <div class="bottom-bar" id="legalBarra" hidden>
+          <button class="btn-primary" data-acepta-legal style="width:100%;">Acepto</button>
+        </div>
       </div>
 
       <!-- FRECUENTES -->
@@ -2836,6 +2839,22 @@
         </div>
       </div>
 
+      <!-- CAMBIÓ EL AVISO DE PRIVACIDAD. El propio aviso promete pedirlo
+           otra vez; esto es lo que lo cumple. -->
+      <div class="sheet-backdrop hoja-accion" id="legalSheet">
+        <div class="accion-pila">
+          <div class="accion-grupo">
+            <div class="accion-cab">
+              <h4 id="legalTitulo">Cambió el aviso de privacidad</h4>
+              <p id="legalTexto"></p>
+            </div>
+            <button class="accion-btn" data-acepta-legal>Acepto</button>
+            <button class="accion-btn" id="legalLeer">Leerlo completo</button>
+          </div>
+          <button class="accion-btn accion-cancelar" id="legalLuego">Ahora no</button>
+        </div>
+      </div>
+
       <!-- Borrar el historial de peso. Vive aquí fuera por lo mismo que la
            hoja de cantidad: se abre desde Peso, que es una vista aparte. -->
       <div class="sheet-backdrop" id="pesoReinicioSheet">
@@ -3048,7 +3067,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '5793fe1ece';
+    var SELLO = '39ecc5123d';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
