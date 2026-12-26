@@ -55,7 +55,7 @@ function sacar(cab) {
 // EJECUTADO: la función de verdad, con un `sbFetch` de mentira, mirando
 // QUÉ PETICIONES SALEN y QUÉ LLEVA DENTRO la que escribe.
 const GUARDAR = sacar('function guardarSemanaSinCierre(){');
-const APAGADO = sacar('function cierreApagado(){');
+const APAGADO = 'function iaEnPausa(){ return false; } ' + sacar('function cierreApagado(){');
 
 function correr({ nivel = 'normal', llaves = null, yaHayFila = false, entreno = {} } = {}) {
   const salidas = [];
@@ -179,7 +179,7 @@ console.log('\nY «no va a haber cierre» se cumple de verdad, no solo sobre el 
     return APP.slice(i, APP.indexOf('\n  }', i) + 4);
   })();
   const dime = (nivel, llaves) => new Function('MI_NIVEL_IA', 'MIS_LLAVES',
-    fuente + '; return cierreApagado();')(nivel, llaves);
+    'function iaEnPausa(){ return false; } ' + fuente + '; return cierreApagado();')(nivel, llaves);
 
   ok(dime('apagada', null) === true, 'con la IA apagada, sus semanas se guardan igual',
      'es el caso que lo hizo nacer: apagarle la IA tres semanas no puede ' +

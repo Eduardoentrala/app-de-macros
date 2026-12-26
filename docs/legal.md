@@ -1,6 +1,6 @@
 # Aviso de privacidad y términos
 
-**Versión 4 · 26 de diciembre de 2026**
+**Versión 5 · 26 de diciembre de 2026**
 
 ## Quién es responsable de tus datos
 
@@ -17,7 +17,8 @@ Para cualquier cosa relacionada con tus datos, escribe a
 tu objetivo.
 
 **Lo que registras al usar la app:** las comidas que apuntas, tus pesos, tus
-entrenamientos, tus rutinas y tus recetas.
+entrenamientos, tus rutinas y tus recetas. También la última vez que abriste
+la app: a las tres semanas sin entrar se pausa el asistente de IA, y nada más.
 
 **Fotos de progreso**, si decides subirlas.
 

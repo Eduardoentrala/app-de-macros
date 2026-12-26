@@ -335,6 +335,7 @@
 .ia-atajo:active{opacity:.6;}
 
 /* Barra de escritura, pegada abajo */
+.ia-barra[hidden]{display:none;}
 .ia-barra{flex:none;padding:8px 16px 14px;background:var(--app-bg);border-top:1px solid var(--line);}
 .ia-entrada{display:flex;align-items:flex-end;gap:8px;}
 .ia-entrada textarea{

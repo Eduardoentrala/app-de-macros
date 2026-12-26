@@ -3984,6 +3984,7 @@
     { t:'planes',                 por:'user_id' },
     { t:'ia_permisos',            por:'user_id' },
     { t:'ia_uso',                 por:'user_id' },
+    { t:'ia_pausas',              por:'user_id' },
     { t:'avisos_coach',           por:'user_id' },
     { t:'ajustes_calorias',       por:'cliente_id' },
     { t:'plan_inscritos',         por:'cliente_id' },
@@ -12387,7 +12388,7 @@
     // Sin fecha no hay nada que pedir, y no se insiste: ponerla es
     // opcional de verdad.
     if(!MI_PERFIL || !MI_PERFIL.nacimiento) return;
-    if(CUMPLE_PEDIDO) return;
+    if(CUMPLE_PEDIDO || iaEnPausa()) return;
     CUMPLE_PEDIDO = true;
 
     iaLlamar({ accion: 'cumple' }).then(function(r){
@@ -12844,7 +12845,11 @@
       ? Math.round(STATS.clientes_activos / STATS.clientes * 100) : 0;
     var kbFoto = STATS.storage_objetos > 0
       ? Math.round(STATS.storage_bytes / STATS.storage_objetos / 1024) : 0;
-    return pintarUsoIA() + '<div class="kpi-grid">'+
+    var esperan = USUARIOS.filter(function(u){ return u.pidio; }).length;
+    return (esperan ? '<p class="cmp-aviso"><b class="usr-susp">' + esperan +
+      (esperan === 1 ? ' persona pidió' : ' personas pidieron') +
+      ' que reactives su IA.</b> Lo ves en Usuarios.</p>' : '') +
+      pintarUsoIA() + '<div class="kpi-grid">'+
       '<div class="kpi"><b>'+mil0(STATS.entrenadores)+'</b><span>Entrenadores</span>'+
         '<div class="sub">'+STATS.entrenadores_activos+' activos</div></div>'+
       '<div class="kpi"><b>'+mil0(STATS.clientes)+'</b><span>Clientes</span>'+
@@ -12870,6 +12875,9 @@
       var t = admFiltro.toLowerCase();
       return !t || u.n.toLowerCase().indexOf(t) >= 0 || u.c.toLowerCase().indexOf(t) >= 0;
     });
+    // Quien está esperando va primero: es a lo que se viene.
+    lista = lista.filter(function(u){ return u.pidio; })
+      .concat(lista.filter(function(u){ return !u.pidio; }));
     return '<div class="adm-busca">'+
       '<div class="searchbox"><svg><use href="#i-lupa"/></svg><input id="admBuscar" placeholder="Buscar por nombre o correo…" value="'+escapar(admFiltro)+'"></div>'+
       '<button class="btn-primary" id="admInvitar" style="width:100%;margin-top:10px;">+ Agregar a alguien por correo</button>'+
@@ -12877,7 +12885,7 @@
     '</div>'+
     '<div class="panel-seccion">Usuarios <small>'+lista.length+' de '+USUARIOS.length+'</small></div>'+
     (lista.length ? lista.map(function(u, i){
-      return '<div class="usr-row'+(u.on?'':' apagado')+'" data-usr="'+USUARIOS.indexOf(u)+'">'+
+      return '<div class="usr-row'+(u.on?'':' apagado')+(u.pausa?' en-pausa':'')+'" data-usr="'+USUARIOS.indexOf(u)+'">'+
         '<div class="cliente-ava">'+iniciales(u.n)+'</div>'+
         // NOMBRE_ROL y no un if de dos ramas: ahora hay cuatro roles, y con
         // el if tu propia cuenta de super admin salía etiquetada "Cliente".
@@ -12885,13 +12893,14 @@
           escapar(NOMBRE_ROL[u.r] || u.r)+'</span></b>'+
           '<span>'+escapar(u.c)+' · '+escapar(u.extra)+
             (u.estado !== 'activo' ? ' · <b class="usr-susp">'+escapar(u.estado.toUpperCase())+'</b>' : '')+
+            (u.pausa ? ' · <b class="usr-susp">'+(u.pidio ? 'PIDIÓ VOLVER' : 'IA EN PAUSA')+'</b>' : '')+
           '</span></div>'+
         '<div class="usr-acc">'+
           // La IA se apaga sola, sin tocar la cuenta: sigue apuntando a
           // mano pero deja de gastar. Es el caso más común, así que va
           // primero y con su estado a la vista.
           '<button class="'+(u.ia?'b-on':'b-off')+'" data-ia="'+USUARIOS.indexOf(u)+'" '+
-            'title="'+(u.ia?'Apagarle la IA':'Encenderle la IA')+'">'+(u.ia ? '<svg><use href="#i-chispa"/></svg>on' : '<svg><use href="#i-chispa"/></svg>off')+'</button>'+
+            'title="'+(u.ia?'Apagarle la IA':'Encenderle la IA')+'">'+'<svg><use href="#i-chispa"/></svg>'+(u.ia ? 'on' : u.pausa ? 'Reactivar' : 'off')+'</button>'+
           '<button class="'+(u.estado==='suspendido'?'b-on':'b-off')+'" data-susp="'+USUARIOS.indexOf(u)+'">'+
             (u.estado==='suspendido'?'Reactivar':'Suspender')+'</button>'+
           '<button class="b-key" data-pass="'+USUARIOS.indexOf(u)+'"><svg><use href="#i-llave"/></svg></button>'+
@@ -13593,12 +13602,14 @@
     var bi = e.target.closest('[data-ia]');
     if(bi){
       var ui = USUARIOS[Number(bi.dataset.ia)];
+      var pausaba = ui.pausa, pedia = ui.pidio;
       ui.ia = !ui.ia;
+      ui.pausa = ui.pidio = false;    // la base también la quita al encender
       pintarAdmin();
       toast('toastAdmin', ui.n + (ui.ia ? ': IA encendida' : ': IA apagada'));
       if(ui.id){
         sbRpc('admin_ia', { p_usuario: ui.id, p_habilitada: ui.ia })['catch'](function(err){
-          ui.ia = !ui.ia; pintarAdmin();
+          ui.ia = !ui.ia; ui.pausa = pausaba; ui.pidio = pedia; pintarAdmin();
           toast('toastAdmin', 'No se pudo guardar: ' + traducirError(err.message));
         });
       }
@@ -17971,8 +17982,11 @@
       aparte('el uso de la IA', sbRpc('admin_uso_ia_hoy'), []),
       aparte('los usuarios', sbRpc('admin_buscar_usuarios', { p_texto: '', p_limite: 200 }), []),
       aparte('los ajustes',
-        sbFetch('/rest/v1/feature_flags?select=clave,activo,titulo,descripcion,grupo,listo&order=grupo.asc,clave.asc'), [])
+        sbFetch('/rest/v1/feature_flags?select=clave,activo,titulo,descripcion,grupo,listo&order=grupo.asc,clave.asc'), []),
+      aparte('las pausas', sbRpc('admin_ia_pausas'), [])
     ]).then(function(r){
+      var pausas = {};
+      (r[4] || []).forEach(function(x){ pausas[x.user_id] = x; });
       var s = r[0] || {}, uso = (r[1] || [])[0] || null, us = r[2] || [], fl = r[3] || [];
       USO_IA = uso;
 
@@ -17997,6 +18011,9 @@
           ia: u.ia_habilitada !== false && u.nivel_ia !== 'apagada',
           nivel: u.nivel_ia || (u.ia_habilitada === false ? 'apagada' : 'normal'),
           estado: u.estado || 'activo',
+          pausa: !!(pausas[u.id] && pausas[u.id].pausada_en),
+          pidio: !!(pausas[u.id] && pausas[u.id].pidio_en),
+          nunca: !!(pausas[u.id] && pausas[u.id].nunca),
           extra: (u.coach ? 'Coach: ' + u.coach : 'Sin coach') +
                  ' · ' + (u.ultima_actividad ? 'activo ' + u.ultima_actividad : 'sin actividad')
         });
@@ -18044,6 +18061,7 @@
       b.classList.toggle('active', b.dataset.rol === u.r);
     });
     pintarNivelIA(u.nivel);
+    pintarNunca(u);
     usrSheet.classList.add('open');
 
     var q = '&user_id=eq.' + u.id;
@@ -18111,6 +18129,26 @@
     });
   }
 
+  // A quién no se le pausa nunca por no entrar. El super admin no se pausa.
+  function pintarNunca(u){
+    Array.from(document.querySelectorAll('#usrNunca button')).forEach(function(b){
+      b.classList.toggle('active', (b.dataset.nunca === '1') === !!u.nunca);
+    });
+  }
+  document.getElementById('usrNunca').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b || !usrActual) return;
+    var u = usrActual, nuevo = b.dataset.nunca === '1';
+    if(nuevo === !!u.nunca) return;
+    u.nunca = nuevo; pintarNunca(u);
+    sbRpc('admin_ia_nunca', { p_usuario: u.id, p_nunca: nuevo })
+      .then(function(){ toast('toastAdmin', u.n + (nuevo ? ': nunca se pausa' : ': se pausa si no entra')); })
+      ['catch'](function(err){
+        u.nunca = !nuevo;
+        if(usrActual === u) pintarNunca(u);
+        toast('toastAdmin', 'No se pudo cambiar: ' + traducirError(err.message));
+      });
+  });
+
   document.getElementById('usrNivelIA').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b || !usrActual) return;
     var u = usrActual, antes = u.nivel, nuevo = b.dataset.nivel;
@@ -18118,7 +18156,10 @@
 
     // Se pinta ya y se deshace si falla: esperar a la red deja el botón
     // muerto medio segundo y la gente vuelve a picarlo.
+    // Cambiar el nivel también la enciende y le quita la pausa.
+    var era = { ia: u.ia, pausa: u.pausa, pidio: u.pidio };
     u.nivel = nuevo;
+    u.ia = nuevo !== 'apagada'; u.pausa = u.pidio = false;
     pintarNivelIA(nuevo);
     pintarAdmin();
 
@@ -18128,6 +18169,7 @@
       .then(function(){ toast('toastAdmin', u.n + ': ' + NOMBRE_NIVEL[nuevo]); })
       ['catch'](function(err){
         u.nivel = antes;
+        u.ia = era.ia; u.pausa = era.pausa; u.pidio = era.pidio;
         pintarNivelIA(antes);
         pintarAdmin();
         toast('toastAdmin', 'No se pudo cambiar: ' + traducirError(err.message));
@@ -18655,7 +18697,10 @@
         // duda, encendidos: un bache de red no puede apagarle funciones a
         // nadie.
         flagActiva('fotografias'),
-        flagActiva('ia')
+        flagActiva('ia'),
+        // Apunta que abrió la app y dice si su IA está en pausa. Si falla,
+        // como si no lo estuviera: el servidor lo comprueba igual.
+        sbRpc('mi_visita')['catch'](function(){ return null; })
       ])
       .then(function(res){
         var p = res[0], filas = res[1] || [], pesos = res[2] || [],
@@ -18663,6 +18708,7 @@
         MIS_LLAVES = res[6] || null;
         FOTOS_ENCENDIDAS = res[9] !== false;
         IA_ENCENDIDA = res[10] !== false;
+        MI_PAUSA = (res[11] && res[11][0]) || null;
         refrescarPestanaFotos();
         aplicarLlavesIa();
 
@@ -19221,7 +19267,16 @@
     return LLAVE_DE_ACCION[a];
   }
 
+  // ---- La IA en pausa ----
+  // A las tres semanas sin abrir la app se le pausa la IA (0091). No se
+  // enciende sola al volver: se pide, y la reactiva el super admin.
+  var MI_PAUSA = null;
+  function iaEnPausa(){ return !!(MI_PAUSA && MI_PAUSA.pausada); }
+
   function iaLlamar(cuerpo){
+    if(iaEnPausa()) return Promise.reject(new Error(
+      'Tu asistente está en pausa porque llevabas más de 3 semanas sin entrar. ' +
+      'Ábrelo para pedir que lo activen.'));
     // CORTAR AQUÍ CUANDO YA SE SABE QUE NO. Sin esto, quien tenga algo
     // apagado pulsa, ve «Pensando…», espera el viaje de ida y vuelta y
     // recibe un no. El servidor lo comprueba igual —de esto no se fía
@@ -19276,7 +19331,8 @@
       if(e) e.hidden = !si;
     };
 
-    mostrar('iaBtn', foto || chat);
+    // En pausa el botón se queda: es la puerta para pedir que lo activen.
+    mostrar('iaBtn', foto || chat || iaEnPausa());
     mostrar('iaTomarFoto', foto);
     mostrar('iaTexto', chat);
     // ENVIAR se queda si queda CUALQUIERA de las dos. Con él se manda
@@ -19476,6 +19532,18 @@
     var btnBorrar = document.getElementById('iaBorrar');
     if(btnBorrar) btnBorrar.hidden = !IA_MSGS.length;
 
+    document.querySelector('.ia-barra').hidden = iaEnPausa();
+    if(iaEnPausa()){
+      iaChat.innerHTML =
+        '<div class="ia-msg de-el"><div class="burbuja"><b>Tu asistente está en pausa</b><br>' +
+        'Llevabas más de 3 semanas sin entrar. Todo lo demás sigue igual: ' +
+        'puedes apuntar comida, peso y rutinas, y no se borró nada.</div></div>' +
+        (MI_PAUSA.pidio
+          ? '<p class="cmp-aviso">Ya lo pediste. En cuanto te lo activen podrás usarlo otra vez.</p>'
+          : '<button class="btn-primary" id="iaPedirVolver" style="width:calc(100% - 32px);margin:12px 16px;">Pedir que lo activen</button>');
+      return;
+    }
+
     if(!IA_MSGS.length){
       iaChat.innerHTML =
         '<div class="ia-msg de-el"><div class="burbuja">' +
@@ -19561,6 +19629,20 @@
   }
 
   iaChat.addEventListener('click', function(e){
+    var pv = e.target.closest('#iaPedirVolver');
+    if(pv){
+      pv.disabled = true;
+      sbRpc('ia_pedir_volver').then(function(si){
+        // `false` es que ya se la activaron con esto abierto.
+        if(si === false) MI_PAUSA = null; else MI_PAUSA.pidio = true;
+        pintarChat(); pintarPlanIA();
+      })['catch'](function(err){
+        pv.disabled = false;
+        toast('toastIA2', 'No se pudo pedir: ' + traducirError(err.message));
+      });
+      return;
+    }
+
     var at = e.target.closest('[data-atajo]');
     if(at){ enviarIA(at.dataset.atajo); return; }
 
@@ -20077,7 +20159,7 @@
   }
 
   function revisarAvisoDelCoach(){
-    if(!sesion || !sesion.user || MI_NIVEL_IA !== 'plus') return;
+    if(!sesion || !sesion.user || MI_NIVEL_IA !== 'plus' || iaEnPausa()) return;
 
     // Primero lo que ya esté escrito y sin leer: eso no cuesta un céntimo.
     sbFetch('/rest/v1/avisos_coach?select=id,texto,creado_en&visto_en=is.null' +
@@ -20299,7 +20381,7 @@
   // La versión viaja con el consentimiento: sin ella, "acepto" no significa
   // nada dentro de un año, porque el texto habrá cambiado y no habrá forma
   // de saber qué leyó esa persona. Al tocar legal.md hay que subirla aquí.
-  var VERSION_LEGAL = '4';
+  var VERSION_LEGAL = '5';
   var legalCargado = false;
 
   // Un markdown mínimo, solo lo que legal.md usa. Una librería entera para
@@ -20468,7 +20550,7 @@
   function pintarPlanIA(){
     var p = planPorId(MI_NIVEL_IA);
     var fila = document.getElementById('profPlanIa');
-    if(fila) fila.innerHTML = p.nombre + '<i>›</i>';
+    if(fila) fila.innerHTML = p.nombre + (iaEnPausa() ? ' · en pausa' : '') + '<i>›</i>';
     pintarQuedanIA();
     pintarBotonHablar();
   }
@@ -20488,6 +20570,7 @@
     var p = planPorId(MI_NIVEL_IA);
     // El plan primero: es lo que explica por qué el asistente puede o no
     // puede hacer algo. El contador va detrás, y solo si se sabe.
+    if(iaEnPausa()){ el.textContent = p.nombre + ' · en pausa'; return; }
     el.textContent = p.nombre + (iaQuedanNum === null ? '' :
       ' · ' + (iaQuedanNum === 1
         ? 'te queda 1 consulta hoy'
@@ -20725,7 +20808,7 @@
     // Va AQUI y no en `aplicarLlavesIa`: esto se vuelve a llamar cada vez
     // que se guarda una respuesta, asi que apagarlo desde fuera duraria
     // hasta el siguiente repintado y el aviso volveria solo.
-    if(MIS_LLAVES && MIS_LLAVES.semanal === false) pendiente = false;
+    if((MIS_LLAVES && MIS_LLAVES.semanal === false) || iaEnPausa()) pendiente = false;
     if(b) b.hidden = !pendiente;
   }
 
@@ -20766,6 +20849,7 @@
   //  historial algo que nadie le ha ofrecido.
   function cierreApagado(){
     return MI_NIVEL_IA === 'apagada' ||
+           (iaEnPausa() && MI_NIVEL_IA === 'plus') ||
            !!(MIS_LLAVES && MIS_LLAVES.semanal === false);
   }
 
