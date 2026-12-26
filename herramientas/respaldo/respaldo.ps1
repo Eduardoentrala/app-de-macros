@@ -41,7 +41,8 @@ if ($Instalar) {
   Write-Host 'Copia la clave secreta en Supabase (con su boton de copiar).'
   $s = $null
   while (-not $s) {
-    Read-Host 'Cuando la hayas copiado, vuelve aqui y pulsa Enter' | Out-Null
+    # Tapado: si alguien pega la clave aqui de todas formas, no se ve.
+    Read-Host 'Cuando la hayas copiado, vuelve aqui y pulsa Enter' -AsSecureString | Out-Null
     $c = "$(Get-Clipboard -Raw)".Trim()
     if ($c -match '^(sb_secret_[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$') {
       $s = ConvertTo-SecureString $c -AsPlainText -Force
