@@ -29,7 +29,7 @@
      Las imagenes necesitan `data:` -la foto recien comprimida se pinta
      como base64 antes de subirla- y `blob:` -createObjectURL al
      encuadrarla-. Las de progreso llegan firmadas desde Supabase. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://jeeoxcsbkcthpwtkimdt.supabase.co; connect-src 'self' https://jeeoxcsbkcthpwtkimdt.supabase.co; font-src 'self'; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://jeeoxcsbkcthpwtkimdt.supabase.co; connect-src 'self' https://jeeoxcsbkcthpwtkimdt.supabase.co https://world.openfoodfacts.org; font-src 'self'; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 
 <!-- Las direcciones de esta app no se le cuentan a nadie de fuera. -->
 <meta name="referrer" content="same-origin">
@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '07052c3289';
+    var SELLO = 'd35549c780';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -335,6 +335,11 @@
           stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
     <path d="M4.6 19.4h3.3L19 8.3a1.9 1.9 0 0 0-2.7-2.7L5.3 16.7Z"/>
     <path d="M14.9 7.1 17.6 9.8"/>
+  </symbol>
+  <symbol id="i-codigo" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3.5 8V5.5a2 2 0 0 1 2-2H8M16 3.5h2.5a2 2 0 0 1 2 2V8M20.5 16v2.5a2 2 0 0 1-2 2H16M8 20.5H5.5a2 2 0 0 1-2-2V16"/>
+    <path d="M7.5 8v8M10.5 8v8M13.5 8v8M16.5 8v8"/>
   </symbol>
   <symbol id="i-lupa" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -844,7 +849,7 @@
           <input type="date" id="mealFecha" tabindex="-1" aria-label="Día en que se apunta">
         </div>
         <div class="search-wrap">
-          <div class="searchbox"><svg><use href="#i-lupa"/></svg><input id="mealSearch" placeholder="Busca un alimento..."></div>
+          <div class="searchbox"><svg><use href="#i-lupa"/></svg><input id="mealSearch" placeholder="Busca un alimento..."><button class="btn-escanear" id="btnEscanear" aria-label="Escanear código de barras"><svg><use href="#i-codigo"/></svg></button></div>
           <div class="src-pills">
             <button data-push="frecuentes">Frecuentes</button>
             <button data-push="misalimentos">Guardados</button>
@@ -1007,6 +1012,7 @@
           </div>
         </div>
         <div class="scroll">
+          <p class="hint nf-aviso" id="nfAviso" hidden></p>
           <div class="card"><input class="big-input" id="nfName" placeholder="Nombre del alimento"></div>
 
           <div class="card">
@@ -2758,6 +2764,22 @@
         </div>
       </div>
 
+        <!-- Escanear un producto. El número a mano está siempre: es la salida
+             cuando no hay permiso de cámara o el código está arrugado. -->
+        <div class="sheet-backdrop" id="escanerSheet">
+          <div class="sheet">
+            <h4>Escanear producto</h4>
+            <div class="esc-marco"><video id="escVideo" playsinline muted></video></div>
+            <p class="hint" id="escNota" aria-live="polite"></p>
+            <div class="esc-mano">
+              <input class="field-value" id="escNumero" type="text" inputmode="numeric" maxlength="16"
+                     placeholder="O escribe el número" aria-label="Número del código de barras">
+              <button class="btn-outline" id="escBuscar">Buscar</button>
+            </div>
+            <button class="btn-ghost-text" id="escCerrar">Cancelar</button>
+          </div>
+        </div>
+
       <!-- UNA ACTION SHEET DE iOS, y no un recuadro con dos botones.
            La forma importa porque la forma es la que avisa: en iOS, cuando
            algo se va a borrar, la hoja sube desde abajo, el titulo se
@@ -2995,7 +3017,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '07052c3289';
+    var SELLO = 'd35549c780';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

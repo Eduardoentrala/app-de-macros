@@ -489,6 +489,18 @@
 .searchbox input{
   flex:1;border:none;background:none;font:500 16px/1 sans-serif;color:var(--ink);outline:none;min-width:0;
 }
+/* 44 px para el dedo sin engordar la caja: el margen negativo se come el relleno. */
+.btn-escanear{
+  flex:none;width:44px;height:44px;margin:-14px -10px -14px 0;border:none;background:none;
+  display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer;
+}
+.btn-escanear svg{width:22px;height:22px;color:var(--ink);}
+.esc-marco{border-radius:18px;overflow:hidden;background:#000;margin-top:12px;}
+.esc-marco video{display:block;width:100%;height:220px;object-fit:cover;}
+.esc-marco video[hidden]{display:none;}
+.esc-mano{display:flex;gap:8px;margin-top:12px;}
+.esc-mano input{flex:1;min-width:0;border:none;font-family:inherit;color:var(--ink);text-align:left;font-size:16px;}
+.nf-aviso{margin:4px 20px 14px;font:500 13px/1.45 sans-serif;color:var(--ink-soft);}
 /* Los cuatro accesos caben completos en el ancho del teléfono */
 .src-pills{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;}
 .src-pills button{

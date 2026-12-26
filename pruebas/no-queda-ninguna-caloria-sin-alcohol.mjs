@@ -39,6 +39,8 @@ const ok = (c, q, extra = '') => {
 // LO QUE NO LLEVA ALCOHOL, Y POR QUÉ. Cada entrada es un trozo de la
 // línea, lo bastante para identificarla sin fijar el código entero.
 const SIN_ALCOHOL = [
+  { trozo: 'mias = P * 4 + C * 4 + G * 9',
+    por: 'compara la etiqueta de un producto escaneado; si lleva alcohol va por la rama de antes, que lo avisa' },
   // --- METAS. Son tres números que pone la persona en Perfil: proteína,
   // carbohidrato y grasa. No hay meta de alcohol ni la va a haber, así
   // que sumarle un cuarto macro sería inventarse un objetivo.
