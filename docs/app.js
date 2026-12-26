@@ -108,6 +108,7 @@
     }
     views.forEach(function(v){ v.classList.toggle('active', v.dataset.view === id); });
     if(id === 'ejercicio' || id === 'misejercicios') pintarAvance();
+    if(DESHACER) cerrarDeshacer();
     // Al mostrarse la pantalla ya se puede medir el ancho: revisar las flechas
     if(typeof refrescarFlechas === 'function') setTimeout(refrescarFlechas, 0);
   }
@@ -3439,6 +3440,8 @@
   // registrarse no tiene historial, y enseñarle una semana inventada le
   // falsea el anillo, la racha y el reparto semanal. Lo llena cargarDatos().
   var REGISTRO = {};
+  // Las filas de los últimos dos meses, para «Repetir» una comida.
+  var FILAS_DIARIO = [];
 
   // ---- En qué día se está apuntando ----
   // Normalmente hoy. Pero "ayer comí esto y no lo registré" es de las cosas
@@ -5663,12 +5666,105 @@
                      String(mealSearch.value || '').trim().length >= 2);
   }
 
+  // ---- REPETIR LA ÚLTIMA VEZ ----
+  //
+  //  Casi todo el mundo desayuna lo mismo, y había que buscarlo uno por uno.
+  //  Sale solo con la comida vacía, y trae las cantidades de aquel día.
+  // -- repetir (lo ejecuta pruebas/repetir-y-deshacer.mjs) --
+  var DIA_SIN_LEER = false;
+
+  function ultimaVez(momento, antesDe){
+    var fecha = '';
+    FILAS_DIARIO.forEach(function(f){
+      if(f.meal === momento && f.entry_date < antesDe && f.entry_date > fecha) fecha = f.entry_date;
+    });
+    return fecha ? { fecha: fecha, filas: FILAS_DIARIO.filter(function(f){
+      return f.meal === momento && f.entry_date === fecha; }) } : null;
+  }
+
+  function htmlRepetir(){
+    if(DIA_SIN_LEER) return '';
+    var dia = diaDeApunte(), u = ultimaVez(comidaActual, isoDe(dia));
+    if(!u) return '';
+    var cal = u.filas.reduce(function(t, f){
+      return t + calAlim({ P: Number(f.protein_g) || 0, C: Number(f.carbs_g) || 0,
+                           G: Number(f.fat_g) || 0, A: Number(f.alcohol_g) || 0 }); }, 0);
+    var ayer = new Date(dia); ayer.setDate(ayer.getDate() - 1);
+    var cuando = u.fecha !== isoDe(ayer) ? 'Lo del ' + fmtFecha(new Date(u.fecha + 'T12:00:00'))
+               : apuntandoEnHoy() ? 'Lo de ayer' : 'Lo del día anterior';
+    return '<div class="repetir"><div class="rp-txt"><b>' + cuando + ' · ' + mil(cal) + ' cal</b><span>' +
+      escapar(u.filas.map(function(f){ return f.food_name; }).join(', ')) +
+      '</span></div><button id="btnRepetir">Repetir</button></div>';
+  }
+
+  function repetirComida(){
+    var u = ultimaVez(comidaActual, isoDe(diaDeApunte()));
+    if(!u || COMIDAS[comidaActual].length) return;
+    u.filas.forEach(function(f){
+      var unidad = f.unit || 'Gramos';
+      agregarAlimento({ n: f.food_name, u: unidad,
+        cant: cantidadDeLaFila(unidad, Number(f.quantity) || null),
+        P: Number(f.protein_g) || 0, C: Number(f.carbs_g) || 0,
+        G: Number(f.fat_g) || 0, A: Number(f.alcohol_g) || 0 }, { calla: true });
+    });
+    // Se queda aquí: hoy a lo mejor fue un huevo menos.
+    toast('toastComida', u.filas.length + (u.filas.length === 1 ? ' alimento apuntado' : ' alimentos apuntados'));
+  }
+
+  // ---- DESHACER UN «QUITAR» ----
+  var DESHACER = null, relojDeshacer = null;
+
+  function cerrarDeshacer(){
+    DESHACER = null;
+    clearTimeout(relojDeshacer);
+    document.getElementById('deshacer').classList.remove('show');
+  }
+  function ofrecerDeshacer(a, donde, borrado){
+    clearTimeout(relojDeshacer);
+    DESHACER = { a: a, donde: donde, comida: comidaActual, borrado: borrado };
+    document.getElementById('deshacerTxt').textContent = 'Quitaste ' + a.n;
+    document.getElementById('deshacer').classList.add('show');
+    relojDeshacer = setTimeout(cerrarDeshacer, 6000);
+  }
+  function deshacerQuitar(){
+    var d = DESHACER;
+    if(!d) return Promise.resolve();
+    var dia = isoDe(diaDeApunte());
+    cerrarDeshacer();
+    // Primero se sabe si el borrado entró: si falló, la fila ya volvió sola
+    // y ponerla otra vez la dejaría dos veces.
+    return d.borrado.then(function(entro){
+      if(!entro || comidaActual !== d.comida || isoDe(diaDeApunte()) !== dia) return;
+      var a = Object.assign({}, d.a);
+      delete a.id; delete a.subiendo; delete a.quitado;
+      agregarAlimento(a, { calla: true });
+      var l = COMIDAS[d.comida];
+      l.splice(d.donde, 0, l.pop());       // a su sitio, no al final
+      pintarComida();
+    });
+  }
+
+  // Lo que quedaría del día con ese alimento dentro. `yaEsta` es lo que ya
+  // contaba, cuando se corrige algo apuntado.
+  function textoDeLoQueQueda(meta, hoy, nuevo, yaEsta){
+    var cal = function(x){ return x ? calAlim({ P: x.P || 0, C: x.C || 0, G: x.G || 0, A: x.A || 0 }) : 0; };
+    if(!(cal(meta) > 0)) return '';
+    var quedan = Math.round(cal(meta) - cal(hoy) - cal(nuevo) + cal(yaEsta));
+    var prote = Math.round(meta.P - ((hoy && hoy.P) || 0) - nuevo.P + ((yaEsta && yaEsta.P) || 0));
+    var yProte = prote > 0 ? prote + ' g de proteína' : '';
+    if(quedan < 0) return 'Con esto te pasas ' + mil(-quedan) + ' cal' + (yProte ? ' y te faltan ' + yProte : '') + '.';
+    return 'Después de esto te quedan ' + mil(quedan) + ' cal' +
+           (yProte ? ' y ' + yProte : '. Ya llegaste a tu proteína') + '.';
+  }
+  // -- fin repetir --
+
   function pintarComida(){
     pintarFilasComidas();
     var lista = COMIDAS[comidaActual];
     var cont = document.getElementById('mealList');
     document.getElementById('mealAddTitle').textContent = comidaActual;
-    document.getElementById('mealEmpty').style.display = lista.length ? 'none' : '';
+    var repetir = lista.length ? '' : htmlRepetir();
+    document.getElementById('mealEmpty').style.display = lista.length || repetir ? 'none' : '';
     var aReceta = document.getElementById('mealAReceta');
     if(aReceta) aReceta.hidden = !lista.length;
 
@@ -5710,7 +5806,7 @@
           '<button class="btn-mini edit" data-editar="'+i+'">Editar</button>'+
           '<button class="btn-mini del" data-quitar="'+i+'">Quitar</button>'+
         '</div></div>';
-    }).join('') + '</div>' : '';
+    }).join('') + '</div>' : repetir;
 
     // Y AQUÍ SE AJUSTA SI ESTA LISTA SE VE. NO BASTA CON ESTO SOLO, y el
     // primer arreglo se quedó justo aquí creyendo que sí.
@@ -5790,8 +5886,13 @@
   // Se pide solo ese día y no se guarda todo el historial en memoria: son
   // tres o cuatro filas y se consultan cuando hacen falta.
   function cargarComidasDelDia(fecha){
-    COMIDAS.Desayuno = []; COMIDAS.Comida = []; COMIDAS.Cena = [];
+    // TODAS, recorriéndolas. Escritas a mano faltaba Snack, que llegó
+    // después: el de hoy salía también en ayer, y al volver, repetido.
+    Object.keys(COMIDAS).forEach(function(k){ COMIDAS[k] = []; });
     DIA_LISTA = isoDe(fecha);            // de quién es la lista, para sumarAlRegistro
+    // Hasta que llegue lo de ese día, una comida vacía no se sabe vacía.
+    DIA_SIN_LEER = !!(sesion && sesion.user);
+    cerrarDeshacer();
     pintarComida();                      // vacío mientras llega
     if(!sesion || !sesion.user) return Promise.resolve();
 
@@ -5818,6 +5919,7 @@
             A: Number(f.alcohol_g) || 0
           }));
         });
+        DIA_SIN_LEER = false;
         pintarComida();
       })['catch'](function(e){
         // Aquí NO se puede callar. Una lista vacía significa "ese día no
@@ -5896,9 +5998,10 @@
     // deshacerlo — mostrar un alimento que no está guardado es peor que
     // no mostrarlo.
     if(sesion && sesion.user){
-      sbAgregarAlimento(a, comida)
+      a.subiendo = sbAgregarAlimento(a, comida)
         .then(function(fila){ if(fila) a.id = fila.id; })
         ['catch'](function(e){
+          if(a.quitado) return;          // ya lo quitó: no hay nada que deshacer
           // Se deshace sobre el MISMO día en que se sumó. Para cuando falla
           // la red, la persona ya puede haber cambiado la fecha, y restar
           // del día equivocado dejaría dos días mal en vez de uno.
@@ -5966,6 +6069,13 @@
     document.getElementById('cantP').textContent = un(P).toFixed(1) + ' g';
     document.getElementById('cantC').textContent = un(C).toFixed(1) + ' g';
     document.getElementById('cantG').textContent = un(G).toFixed(1) + ' g';
+
+    // Solo apuntando en hoy: de otro día no hay nada que decidir ya.
+    var q = document.getElementById('cantQueda');
+    if(q) q.textContent = !apuntandoEnHoy() ? '' : textoDeLoQueQueda(
+      metaCompensada(num(goalP, 600), num(goalC, 900), num(goalG, 400)).meta,
+      REGISTRO[isoDe(HOY)], { P:P, C:C, G:G, A:A },
+      confirmarCantidad === guardarCantidadEditada ? a : null);
   }
 
   // La misma hoja sirve para dos momentos: antes de apuntar algo que se
@@ -6234,6 +6344,10 @@
     toast('toastComida', a.n + ': ' + un(a.cant) + ' ' + abreviarUnidad(a.u));
 
     if(!a.id || !sesion) return;
+    FILAS_DIARIO.forEach(function(f){
+      if(f.id !== a.id) return;
+      f.quantity = a.cant; f.protein_g = a.P; f.carbs_g = a.C; f.fat_g = a.G; f.alcohol_g = a.A || 0;
+    });
 
     // Si su alta sigue en la cola, se cambia ahí y no hay nada que mandar.
     if(retocarEnCola(a.id, { quantity: a.cant, alcohol_g: a.A || 0, protein_g: a.P,
@@ -6255,7 +6369,9 @@
     }
   }
 
+  document.getElementById('btnDeshacer').addEventListener('click', deshacerQuitar);
   document.getElementById('mealList').addEventListener('click', function(e){
+    if(e.target.closest('#btnRepetir')){ repetirComida(); return; }
     var ed = e.target.closest('[data-editar]');
     if(ed){
       var aEd = COMIDAS[comidaActual][Number(ed.dataset.editar)];
@@ -6272,17 +6388,26 @@
 
     // Si estaba guardado, se borra también de la base. Si el borrado falla,
     // vuelve a su sitio: la pantalla no debe mentir sobre lo que hay guardado.
-    if(quitado && quitado.id && sesion){
-      sbQuitarAlimento(quitado.id)['catch'](function(e){
+    //
+    // Y si su alta va en camino, se la espera: quitado antes de tener `id`
+    // no se borraba, y reaparecía al abrir la app.
+    if(!quitado) return;
+    quitado.quitado = true;
+    var borrado = Promise.resolve(quitado.subiendo).then(function(){
+      return quitado.id && sesion ? sbQuitarAlimento(quitado.id) : null;
+    }).then(function(){ return true; }, function(e){
+        quitado.quitado = false;
         // A su sitio, no al final. Con `push`, borrar el primero de tres y
         // que fallara lo devolvía el tercero: la lista queda distinta de
         // como estaba y parece que pasó algo más.
         COMIDAS[comida].splice(dondeEstaba, 0, quitado);
         sumarAlRegistro(quitado, +1);
         pintarComida();
+        cerrarDeshacer();
         toast('toastComida', 'No se pudo borrar: ' + traducirError(e.message));
+        return false;
       });
-    }
+    ofrecerDeshacer(quitado, dondeEstaba, borrado);
   });
 
   // Listas de Frecuentes y Mis alimentos
@@ -18467,9 +18592,11 @@
       headers:{ 'Prefer':'return=representation' },
       body: JSON.stringify(fila)
     };
+    FILAS_DIARIO.push(fila);
     return sbFetch('/rest/v1/diary_entries', op)
       .then(function(f){ return (f && f[0]) || fila; })
       ['catch'](function(e){
+        if(!sinConexion(e)) quitarFila(fila.id);
         if(!sinConexion(e)) throw e;      // error de verdad: que lo deshaga quien llamó
         encolar({ ruta:'/rest/v1/diary_entries', op: op, fila: fila.id, tipo:'comida' });
         toast('toastComida', 'Sin señal: se subirá cuando vuelva');
@@ -18480,7 +18607,13 @@
         return fila;
       });
   }
+  // Para que «Repetir» no ofrezca lo que ya se borró.
+  function quitarFila(id){
+    FILAS_DIARIO = FILAS_DIARIO.filter(function(f){ return f.id !== id; });
+  }
   function sbQuitarAlimento(id){
+    var filas = FILAS_DIARIO;
+    quitarFila(id);
     // Si el alta todavía está en la cola, se cancela y no se manda nada. Un
     // DELETE de una fila que el servidor no ha visto nunca no borraría nada
     // y encima dejaría un error en la cola.
@@ -18488,6 +18621,7 @@
     var op = { method:'DELETE' };
     return sbFetch('/rest/v1/diary_entries?id=eq.' + id, op)
       ['catch'](function(e){
+        if(!sinConexion(e)) FILAS_DIARIO = FILAS_DIARIO.concat(filas.filter(function(f){ return f.id === id; }));
         if(!sinConexion(e)) throw e;
         encolar({ ruta:'/rest/v1/diary_entries?id=eq.' + id, op: op, tipo:'comida' });
         return null;
@@ -18664,7 +18798,8 @@
     // de la misma cuenta. Dejarlo sería arrastrar los días de quien estaba
     // antes en este teléfono.
     DIAS_SUELTOS = {};
-    COMIDAS.Desayuno = []; COMIDAS.Comida = []; COMIDAS.Cena = [];
+    Object.keys(COMIDAS).forEach(function(k){ COMIDAS[k] = []; });
+    FILAS_DIARIO = filas.slice();
     var hoy = isoDe(HOY);
 
     // Por hora, no por el orden en que llegaron: lo de la cola se apuntó
@@ -18693,7 +18828,7 @@
         // cantidad y los macros consumidos, para poder volver a editarla.
         COMIDAS[f.meal].push(prepararAlimento({
           id:f.id, n:f.food_name, u:unidad,
-          cant: cantidad, P:P, C:C, G:G
+          cant: cantidad, P:P, C:C, G:G, A:A
         }));
       }
     });

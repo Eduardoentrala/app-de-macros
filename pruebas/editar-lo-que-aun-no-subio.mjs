@@ -98,7 +98,7 @@ function montar({ cola = [] } = {}) {
 function correr(ctx, alimento) {
   ctx.alimentoEditando = alimento;
   const nombres = Object.keys(ctx);
-  const fuente = (APP.includes('function retocarEnCola(')
+  const fuente = 'var FILAS_DIARIO = [];' + (APP.includes('function retocarEnCola(')
     ? sacar('function retocarEnCola(') + '\n' : '') +
     sacar('function guardarCantidadEditada(){');
   new Function(...nombres, fuente + '; guardarCantidadEditada();')(

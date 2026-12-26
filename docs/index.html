@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '981d7518c3';
+    var SELLO = 'aba394840a';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -870,6 +870,7 @@
           <button id="mealAReceta" hidden>Guardar como receta</button>
         </div>
         <div class="totals-bar">
+          <div class="deshacer" id="deshacer"><span id="deshacerTxt"></span><button id="btnDeshacer">Deshacer</button></div>
           <div class="totals-grid">
             <div><b id="tP">0.0 g</b><span>Prote</span></div>
             <div><b id="tC">0.0 g</b><span>Carb</span></div>
@@ -2999,6 +3000,7 @@
             </div>
             <div class="cant-total"><span>Total</span><b><i id="cantCal">0</i> cal</b></div>
           </div>
+          <p class="cant-queda" id="cantQueda"></p>
 
           <button class="btn-primary" id="cantGuardar">Agregar</button>
           <button class="btn-ghost-text" id="cantCancelar">Cancelar</button>
@@ -3104,7 +3106,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '981d7518c3';
+    var SELLO = 'aba394840a';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

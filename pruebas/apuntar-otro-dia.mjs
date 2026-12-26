@@ -60,7 +60,7 @@ console.log('\n— Al elegir un día se ve lo de ESE día —');
   check('pide solo ese día', /entry_date=eq\.' \+ isoDe\(fecha\)/.test(trozo));
   check('y solo lo suyo', /user_id=eq\.' \+ sesion\.user\.id/.test(trozo));
   check('vacía la lista antes, para no mezclar dos días',
-    /COMIDAS\.Desayuno = \[\]; COMIDAS\.Comida = \[\]; COMIDAS\.Cena = \[\];/.test(trozo));
+    /Object\.keys\(COMIDAS\)\.forEach\(function\(k\)\{ COMIDAS\[k\] = \[\]; \}\)/.test(trozo));
   // Si mientras llegaba se cambió de día otra vez, esa respuesta ya no vale.
   check('descarta una respuesta que llega tarde',
     /if\(isoDe\(diaDeApunte\(\)\) !== isoDe\(fecha\)\) return;/.test(trozo),

@@ -66,7 +66,7 @@ function hoja(alimento, cuanto) {
   const el = (id) => (campos[id] = campos[id] ||
     (id === 'cantCajaA' ? { hidden: true, parentNode: fila } : { textContent: '' }));
   new Function('alimentoEditando', 'cantValor', 'document', 'mil', 'un',
-    CUERPO + '; alimentoEditando = prepararAlimento(alimentoEditando); pintarPreviaCantidad();')(
+    'function apuntandoEnHoy(){ return false; }' + CUERPO + '; alimentoEditando = prepararAlimento(alimentoEditando); pintarPreviaCantidad();')(
     alimento, { value: String(cuanto) }, { getElementById: el },
     (x) => String(Math.round(x)), (x) => x);
   return {
