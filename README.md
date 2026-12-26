@@ -45,3 +45,22 @@ suspendidas y cupos. No hace falta Docker ni conexión a internet.
 
 El sitio se despliega solo en Netlify con cada cambio en `main`.
 `netlify.toml` indica que la carpeta a publicar es `docs/`.
+
+## Copia de seguridad
+
+El plan gratuito de Supabase no guarda copias. `herramientas/respaldo/` hace
+una cada domingo en esta computadora: todas las tablas, también lo borrado, y
+las fotos. Va a `Respaldos Macros`, en la carpeta del usuario: fuera de este
+repositorio, que es público, y fuera de OneDrive.
+
+Se instala una vez, con una clave secreta de Supabase que Windows guarda
+cifrada:
+
+```
+powershell -ExecutionPolicy Bypass -File herramientas/respaldo/respaldo.ps1 -Instalar
+```
+
+Para volver a poner una copia en un proyecto nuevo, los pasos están al
+principio de `restaurar.mjs`. Lo único que no se puede copiar son las
+contraseñas. `supabase/tests/respaldo.mjs` hace el viaje entero: copia,
+restaura en una base vacía y compara fila por fila.
