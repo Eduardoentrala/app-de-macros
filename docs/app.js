@@ -6419,6 +6419,8 @@
 
   function editarGuardado(a){
     alimentoGuardadoEditando = a;
+    codigoPendiente = '';
+    document.getElementById('nfAviso').hidden = true;
     document.getElementById('nfTitulo').textContent = 'Editar alimento';
     document.getElementById('nfSave').textContent = 'Guardar cambios';
     document.getElementById('nfName').value = a.n;
@@ -7290,6 +7292,8 @@
   // pantalla se quedaría en modo editar desde la vez anterior.
   function limpiarFormularioAlimento(){
     alimentoGuardadoEditando = null;
+    codigoPendiente = '';
+    document.getElementById('nfAviso').hidden = true;
     document.getElementById('nfTitulo').textContent = 'Agregar alimento';
     document.getElementById('nfSave').textContent = 'Guardar alimento';
     document.getElementById('nfName').value = '';
@@ -7298,6 +7302,306 @@
     calcNuevo();
   }
   document.getElementById('pillCrear').addEventListener('click', limpiarFormularioAlimento);
+
+  // ---- ESCANEAR UN PRODUCTO ----
+  //
+  //  Se lee el código de barras, se busca en Open Food Facts —un catálogo
+  //  abierto que llena la gente— y se abre «Agregar alimento» ya relleno.
+  //  NUNCA se apunta solo: ahí hay datos mal copiados y productos que no
+  //  están, así que quien tiene el empaque en la mano es quien confirma.
+  //  Sin IA: no gasta consultas.
+  //
+  //  EL LECTOR ES NUESTRO porque el iPhone no trae ninguno. Donde sí lo hay
+  //  (Android) se usa el del sistema, que lee mejor.
+  // -- lector (lo ejecuta pruebas/el-codigo-de-barras-se-lee.mjs) --
+  var EAN_L = ['3211','2221','2122','1411','1132','1231','1114','1312','1213','3112'];
+  var EAN_PARIDAD = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+
+  // El último dígito sale de los demás: caza un número mal leído o mal
+  // tecleado. Devuelve el código limpio, o ''.
+  function codigoValido(t){
+    var c = String(t || '').replace(/[\s-]/g, '');
+    if(!/^(\d{8}|\d{12}|\d{13})$/.test(c) || /^0+$/.test(c)) return '';
+    var s = 0;
+    for(var i = c.length - 2, p = 3; i >= 0; i--, p = 4 - p) s += Number(c[i]) * p;
+    if((10 - s % 10) % 10 !== Number(c[c.length - 1])) return '';
+    return c.length === 12 ? '0' + c : c;      // el de Estados Unidos, en 13
+  }
+
+  // Una línea de grises -> el código, o ''.
+  function codigoDeLinea(g){
+    var n = g.length, i, k, min = 255, max = 0;
+    for(i = 0; i < n; i++){ if(g[i] < min) min = g[i]; if(g[i] > max) max = g[i]; }
+    if(max - min < 40) return '';
+    // El umbral es el punto medio entre lo más claro y lo más oscuro DE
+    // ALREDEDOR, y no uno fijo: con media sombra encima, uno fijo se come
+    // medio código. Donde no hay contraste —el margen— no hay barras.
+    var r = Math.max(6, Math.round(n / 28)), margen = (max - min) * 0.12;
+    var bordes = [], oscuro = null, primero = null, cruce = 0, antes = 0;
+    for(i = 0; i < n; i++){
+      var lo = 255, hi = 0;
+      for(k = Math.max(0, i - r); k <= i + r && k < n; k++){ if(g[k] < lo) lo = g[k]; if(g[k] > hi) hi = g[k]; }
+      var d = hi - lo < margen ? 0 : g[i] - (lo + hi) / 2;
+      if(i && (d < 0) !== (antes < 0)) cruce = i - 1 + antes / ((antes - d) || 1);
+      antes = d;
+      if(Math.abs(d) <= (hi - lo) * 0.1) continue;
+      if(oscuro === null){ oscuro = d < 0; primero = oscuro; continue; }
+      if((d < 0) !== oscuro){ oscuro = d < 0; bordes.push(cruce); }
+    }
+    var L = [];
+    for(i = 0; i + 1 < bordes.length; i++) L.push(bordes[i + 1] - bordes[i]);
+    // El tramo 0 empieza en el primer borde: es lo contrario de `primero`.
+    for(i = primero ? 1 : 0; i < L.length; i += 2){
+      for(k = 0; k < 2; k++){
+        var c = codigoDeTramos(L, i, k ? 4 : 6, bordes, n);
+        if(c) return c;
+      }
+    }
+    return '';
+  }
+
+  function codigoDeTramos(L, i, mitad, bordes, n){
+    var cuantos = 11 + mitad * 8, fin = i + cuantos;
+    if(fin > L.length) return '';
+    var m = (bordes[fin] - bordes[i]) / (11 + mitad * 14);
+    // Los márgenes en blanco: sin ellos cualquier texto rayado parece código.
+    if((i ? L[i - 1] : bordes[0]) < 4 * m || (fin < L.length ? L[fin] : n - bordes[fin]) < 4 * m) return '';
+    var medio = i + 3 + mitad * 4;
+    var guias = [i, i+1, i+2, medio, medio+1, medio+2, medio+3, medio+4, fin-3, fin-2, fin-1];
+    var osc = 0, cla = 0, nO = 0, nC = 0, j;
+    for(j = 0; j < guias.length; j++){
+      var v = L[guias[j]];
+      if(v < 0.3 * m || v > 1.9 * m) return '';
+      if((guias[j] - i) % 2){ cla += v; nC++; } else { osc += v; nO++; }
+    }
+    // La tinta engorda o el desenfoque adelgaza todas las barras por igual:
+    // las guías miden cuánto, y se descuenta.
+    var sesgo = (osc / nO - cla / nC) / 2;
+    var cifra = function(desde){
+      var w = [], t = 0, q;
+      for(q = 0; q < 4; q++){ var x = L[desde + q] + ((desde + q - i) % 2 ? sesgo : -sesgo); w.push(x); t += x; }
+      if(t < 5.6 * m || t > 8.4 * m) return null;
+      var mejor = null, err = 9;
+      for(q = 0; q < 20; q++){
+        var p = EAN_L[q % 10], e = 0;
+        for(var z = 0; z < 4; z++) e += Math.abs(w[z] / t * 7 - Number(p[q < 10 ? z : 3 - z]));
+        if(e < err){ err = e; mejor = { d: q % 10, G: q >= 10 }; }
+      }
+      return err < 1.6 ? mejor : null;
+    };
+    var c = '', par = '', der = '', x;
+    for(j = 0; j < mitad; j++){
+      x = cifra(i + 3 + j * 4); if(!x) return '';
+      c += x.d; par += x.G ? 'G' : 'L';
+      x = cifra(medio + 5 + j * 4); if(!x) return '';
+      der += x.d; if(x.G !== false) par += 'x';
+    }
+    // Boca abajo todo sale espejado y cae aquí; se lee dando la vuelta a la
+    // línea, en codigoDeImagen.
+    if(/x/.test(par)) return '';
+    if(mitad === 4) return par === 'LLLL' ? codigoValido(c + der) : '';
+    var uno = EAN_PARIDAD.indexOf(par);
+    return uno < 0 ? '' : codigoValido(uno + c + der);
+  }
+
+  // Una foto RGBA -> el código. Hacen falta DOS líneas que digan lo mismo:
+  // una sola con mala luz puede dar otro producto con el dígito correcto.
+  function codigoDeImagen(px, an, al){
+    var votos = {}, f, i, j;
+    for(f = 0; f < 30; f++){
+      var acostada = f % 2, largo = acostada ? al : an, ancho = acostada ? an : al;
+      var y = Math.round(ancho * (0.2 + 0.6 * f / 29)), g = [];
+      for(i = 0; i < largo; i++){
+        var s = 0;
+        for(j = -1; j < 2; j++){
+          var o = (acostada ? i * an + y + j : (y + j) * an + i) * 4;
+          s += px[o] * 0.3 + px[o + 1] * 0.59 + px[o + 2] * 0.11;
+        }
+        g.push(s / 3);
+      }
+      var c = codigoDeLinea(g) || codigoDeLinea(g.reverse());
+      if(c && (votos[c] = (votos[c] || 0) + 1) >= (c.length === 8 ? 3 : 2)) return c;
+    }
+    return '';
+  }
+
+  // Lo que manda el catálogo -> lo que va al formulario. SOLO lo que venga:
+  // un macro que falta se deja en blanco, no en cero, porque un cero se lee
+  // como dato.
+  function productoDelCatalogo(p){
+    p = p || {};
+    var nut = p.nutriments || {};
+    var lee = function(k){
+      var v = nut[k + '_100g'];
+      if(v === undefined || v === null || v === '') return null;
+      v = Number(v);
+      return v >= 0 && v <= 100 ? Math.round(v * 10) / 10 : null;
+    };
+    var n = String(p.product_name_es || p.product_name || '').replace(/\s+/g, ' ').trim();
+    var marca = String(p.brands || '').split(',')[0].trim();
+    if(marca && normalizarBusqueda(n).indexOf(normalizarBusqueda(marca)) < 0) n = (n + ' ' + marca).trim();
+    var P = lee('proteins'), C = lee('carbohydrates'), G = lee('fat');
+    var completo = P !== null && C !== null && G !== null && P + C + G <= 105;
+    var r = { n: n.slice(0, 80), P: completo ? P : null, C: completo ? C : null, G: completo ? G : null,
+              cant: 100, completo: completo, avisos: [] };
+    var racion = Number(p.serving_quantity);
+    if(racion >= 1 && racion <= 1000) r.cant = Math.round(racion * 10) / 10;
+    if(!completo){ r.avisos.push('Al catálogo le faltan los macros de este producto. Cópialos de la etiqueta, por 100 g.'); return r; }
+    r.avisos.push('Viene de un catálogo público que llena la gente. Compáralo con la etiqueta antes de guardar.');
+    var kcal = Number(nut['energy-kcal_100g']), mias = P * 4 + C * 4 + G * 9;
+    if(Number(nut.alcohol_100g) > 0.5)
+      r.avisos.push('Lleva alcohol y aquí no se cuentan esas calorías: mejor busca la bebida en la base de la app.');
+    else if(kcal >= 0 && Math.abs(kcal - mias) > Math.max(20, kcal * 0.2))
+      r.avisos.push('Ojo: el catálogo dice ' + Math.round(kcal) + ' cal por 100 g y con estos macros salen ' + Math.round(mias) + '.');
+    return r;
+  }
+  // -- fin lector --
+
+  var escSheet = document.getElementById('escanerSheet');
+  var escVideo = document.getElementById('escVideo');
+  var escNota = document.getElementById('escNota');
+  var escFlujo = null, escReloj = null, escVez = 0;
+  // Qué alimento tuyo es cada código, en este teléfono: la segunda vez no se
+  // busca nada, y vale también para lo que tuviste que copiar a mano.
+  var CODIGOS_KEY = 'macros.codigos';
+  var codigoPendiente = '';
+
+  function codigosGuardados(){
+    try{ return JSON.parse(localStorage.getItem(CODIGOS_KEY) || '{}') || {}; }catch(e){ return {}; }
+  }
+  function recordarCodigo(a){
+    if(!codigoPendiente || !a) return;
+    var c = codigosGuardados();
+    c[codigoPendiente] = { n: a.n, u: a.u };
+    codigoPendiente = '';
+    try{ localStorage.setItem(CODIGOS_KEY, JSON.stringify(c)); }catch(e){}
+  }
+
+  function apagarCamara(){
+    escVez++;                       // lo que estuviera en camino ya no vale
+    clearTimeout(escReloj);
+    if(escFlujo) escFlujo.getTracks().forEach(function(t){ t.stop(); });
+    escFlujo = null;
+    escVideo.srcObject = null;
+  }
+  function cerrarEscaner(){ apagarCamara(); escSheet.classList.remove('open'); }
+
+  function abrirEscaner(){
+    apagarCamara();
+    var vez = escVez;
+    document.getElementById('escNumero').value = '';
+    escVideo.hidden = false;
+    escNota.textContent = 'Pon el código de barras dentro del recuadro.';
+    escSheet.classList.add('open');
+    var sinCamara = function(e){
+      if(vez !== escVez) return;
+      escVideo.hidden = true;
+      escNota.textContent = e && e.name === 'NotAllowedError'
+        ? 'No hay permiso para usar la cámara. Escribe el número que está debajo de las barras.'
+        : 'No se pudo abrir la cámara. Escribe el número que está debajo de las barras.';
+    };
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ sinCamara(); return; }
+    navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+    }).then(function(f){
+      // Se cerró mientras se pedía el permiso: que no se quede encendida.
+      if(vez !== escVez){ f.getTracks().forEach(function(t){ t.stop(); }); return; }
+      escFlujo = f;
+      escVideo.srcObject = f;
+      return escVideo.play().then(function(){ mirarCodigo(vez); });
+    })['catch'](sinCamara);
+  }
+
+  function mirarCodigo(vez){
+    var lienzo = document.createElement('canvas'), nativo = null;
+    try{ if('BarcodeDetector' in window) nativo = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a'] }); }catch(e){}
+    var otra = function(){ if(vez === escVez) escReloj = setTimeout(paso, 120); };
+    var nuestro = function(){
+      var an = escVideo.videoWidth, al = escVideo.videoHeight;
+      if(!an) return '';
+      var esc = Math.min(1, 1000 / Math.max(an, al));
+      lienzo.width = Math.round(an * esc); lienzo.height = Math.round(al * esc);
+      var x = lienzo.getContext('2d', { willReadFrequently: true });
+      x.drawImage(escVideo, 0, 0, lienzo.width, lienzo.height);
+      return codigoDeImagen(x.getImageData(0, 0, lienzo.width, lienzo.height).data, lienzo.width, lienzo.height);
+    };
+    var paso = function(){
+      if(vez !== escVez) return;
+      var lee = nativo
+        ? nativo.detect(escVideo).then(function(r){ return r && r[0] ? codigoValido(r[0].rawValue) : ''; },
+                                       function(){ nativo = null; return ''; })
+        : Promise.resolve(nuestro());
+      lee.then(function(c){
+        if(vez !== escVez) return;
+        if(c) buscarCodigo(c); else otra();
+      })['catch'](otra);
+    };
+    paso();
+  }
+
+  function abrirConProducto(codigo, p){
+    cerrarEscaner();
+    limpiarFormularioAlimento();
+    codigoPendiente = codigo;
+    if(p){
+      document.getElementById('nfTitulo').textContent = 'Revisa el producto';
+      document.getElementById('nfName').value = p.n;
+      if(p.completo){ nfP.value = p.P; nfC.value = p.C; nfG.value = p.G; }
+      document.getElementById('nfQty').value = p.cant;
+      calcNuevo();
+    }
+    var nota = document.getElementById('nfAviso');
+    nota.textContent = p ? p.avisos.join(' ')
+      : 'Este producto no está en el catálogo. Copia los datos de la etiqueta una vez: la próxima, al escanearlo sale solo.';
+    nota.hidden = false;
+    goto('crearalimento', true);
+  }
+
+  function buscarCodigo(codigo){
+    apagarCamara();
+    var vez = escVez;
+    // Los que empiezan por 2 los pone cada tienda para lo que pesa en caja:
+    // el mismo número es queso aquí y jamón en otra.
+    if(codigo.length === 13 && codigo[0] === '2'){ abrirConProducto('', { n:'', cant:100, avisos:['Ese código es de la tienda, no del producto. Copia los datos de la etiqueta.'] }); return; }
+    var ya = codigosGuardados()[codigo];
+    var mio = ya && guardadoIgual(ya.n, ya.u);
+    if(mio){ cerrarEscaner(); elegirAlimento(Object.assign({}, mio), mio); return; }
+
+    escNota.textContent = 'Buscando el producto…';
+    var corta = window.AbortController ? new AbortController() : null;
+    var reloj = setTimeout(function(){ if(corta) corta.abort(); }, 10000);
+    fetch('https://world.openfoodfacts.org/api/v2/product/' + codigo +
+          '.json?fields=product_name,product_name_es,brands,serving_quantity,nutriments',
+          { credentials: 'omit', signal: corta ? corta.signal : undefined })
+      .then(function(r){
+        if(r.status === 404) return { status: 0 };
+        if(!r.ok) throw new Error('El catálogo contestó ' + r.status);
+        return r.json();
+      }).then(function(d){
+        if(vez !== escVez) return;
+        abrirConProducto(codigo, d && d.status !== 0 && d.product ? productoDelCatalogo(d.product) : null);
+      })['catch'](function(e){
+        if(vez !== escVez) return;
+        // «No está» y «no pude mirar» llevan a cosas distintas.
+        escVideo.hidden = true;
+        document.getElementById('escNumero').value = codigo;
+        escNota.textContent = 'No se pudo consultar el catálogo. Revisa tu conexión y toca «Buscar» otra vez.';
+        if(!sinConexion(e)) apuntarFallo('codigo_de_barras', e);
+      }).then(function(){ clearTimeout(reloj); });
+  }
+
+  document.getElementById('btnEscanear').addEventListener('click', abrirEscaner);
+  document.getElementById('escCerrar').addEventListener('click', cerrarEscaner);
+  escSheet.addEventListener('click', function(e){ if(e.target === escSheet) cerrarEscaner(); });
+  document.getElementById('escBuscar').addEventListener('click', function(){
+    var c = codigoValido(document.getElementById('escNumero').value);
+    if(!c){ escNota.textContent = 'Ese número no cuadra. Revísalo: son 8, 12 o 13 cifras.'; return; }
+    buscarCodigo(c);
+  });
+  // Con la app en segundo plano la cámara no se queda encendida.
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden && escFlujo) cerrarEscaner();
+  });
 
   // ---- Preguntar antes de hacer algo ----
   //
@@ -7467,6 +7771,7 @@
                                                 document.getElementById('nfQty').value,
                                                 alcoholDeFicha(yaLoTiene));
         conCantidad.id = yaLoTiene.id;
+        recordarCodigo(yaLoTiene);
         apuntarYLimpiar(conCantidad);
       });
       return;
@@ -7475,6 +7780,7 @@
     var a = alimentoDelFormulario(nombre, P, C, G, unidadActual,
                                   document.getElementById('nfQty').value);
     MIS_ALIMENTOS.unshift(a);
+    recordarCodigo(a);
     pintarListas();
     apuntarYLimpiar(a);
 
@@ -11357,6 +11663,7 @@
       // leía la conversación de la anterior.
       IA_MSGS.length = 0;
       try{ localStorage.removeItem(PLAN_KEY); }catch(e){}
+      try{ localStorage.removeItem(CODIGOS_KEY); }catch(e){}
       goto('registro', false);
     });
   });
@@ -19610,7 +19917,7 @@
   // La versión viaja con el consentimiento: sin ella, "acepto" no significa
   // nada dentro de un año, porque el texto habrá cambiado y no habrá forma
   // de saber qué leyó esa persona. Al tocar legal.md hay que subirla aquí.
-  var VERSION_LEGAL = '3';
+  var VERSION_LEGAL = '4';
   var legalCargado = false;
 
   // Un markdown mínimo, solo lo que legal.md usa. Una librería entera para

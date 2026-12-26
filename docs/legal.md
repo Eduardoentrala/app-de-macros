@@ -1,6 +1,6 @@
 # Aviso de privacidad y términos
 
-**Versión 3 · 26 de diciembre de 2026**
+**Versión 4 · 26 de diciembre de 2026**
 
 ## Quién es responsable de tus datos
 
@@ -54,6 +54,7 @@ Para que la app funcione, tus datos pasan por estos servicios:
 | **Anthropic** | El asistente de IA, cuando lo usas | Estados Unidos |
 | **GitHub** | Servir la aplicación | Estados Unidos |
 | **Apple, Google, Mozilla o Microsoft**, según tu teléfono | Entregar los avisos, solo si los activas | Estados Unidos |
+| **Open Food Facts** | Buscar un producto cuando escaneas su código de barras | Francia |
 
 Tus datos salen de México hacia esos proveedores. Al aceptar este aviso
 consientes esa transferencia.
@@ -67,6 +68,10 @@ foto. **Anthropic no usa esos datos para entrenar sus modelos.**
 que tu teléfono nos da para poder avisarte, y qué día te avisamos. El texto
 viaja cifrado y nunca lleva tu peso, tus calorías ni tu salud. Se quitan
 cuando quieras desde Perfil → Avisos.
+
+**Al escanear un producto** solo sale de tu teléfono el número del código de
+barras, sin tu nombre ni tu cuenta. Lo que ve la cámara no se guarda ni se
+envía.
 
 **Tus fotos de progreso también, si lo autorizas.** Una vez al mes, y solo
 si activaste «Analizar mis fotos», la app manda a Anthropic dos series de
