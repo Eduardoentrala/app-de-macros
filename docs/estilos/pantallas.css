@@ -428,6 +428,7 @@
   display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
   margin-top:11px;padding-top:11px;border-top:1px solid var(--line);
 }
+.ia-macros.cinco{grid-template-columns:repeat(5,1fr);}
 .ia-macros div{text-align:center;min-width:0;}
 .ia-macros b{
   display:block;font:800 15px/1 sans-serif;color:var(--ink);
@@ -443,6 +444,17 @@
   flex:0 0 auto;font:700 9.5px/1 sans-serif;padding:4px 7px;border-radius:6px;
   text-transform:uppercase;letter-spacing:.05em;margin-top:2px;
 }
+.ia-cant{display:flex;align-items:center;gap:7px;margin-top:6px;font:600 13px/1 sans-serif;color:var(--ink-faint);}
+/* 16 px: con menos, el iPhone hace zoom al tocar el campo. */
+.ia-cant input{
+  width:84px;height:40px;padding:0 10px;border:none;border-radius:10px;background:var(--card-bg);
+  font:700 16px/1 sans-serif;color:var(--ink);outline:none;
+}
+.ia-fuera{flex:none;width:40px;height:40px;margin:-6px -8px 0 0;border:none;background:none;color:var(--ink-faint);font-size:15px;cursor:pointer;}
+.ia-momento .meta-opt.toca{background:var(--ink);color:var(--card-bg);}
+.ia-apuntado{padding:0 20px 10px;}
+.ia-apuntado button{border:none;background:none;padding:12px 10px;color:var(--ink);font:700 13px/1 sans-serif;text-decoration:underline;cursor:pointer;}
+.ia-otra{display:block;margin:0 16px 12px;padding:0 18px;min-height:44px;border:none;border-radius:12px;background:var(--pill-bg);color:var(--ink);font:700 14px/1 sans-serif;cursor:pointer;}
 .ia-duda.media{background:var(--amber-soft);color:var(--amber);}
 .ia-duda.baja{background:var(--red-soft);color:var(--red);}
 .ia-foto-btn{

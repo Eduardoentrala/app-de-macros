@@ -156,7 +156,7 @@ console.log('\n— Y todo eso esta enchufado a la app —');
 
   check('el evento se guarda en la base', APP.includes("'/rest/v1/eventos"));
   check('y con upsert, para no sumar dos veces el mismo dia',
-    APP.includes('on_conflict=user_id,fecha'));
+    /buscar: '\/rest\/v1\/eventos\?select=id/.test(APP));
 
   // Nada se guarda mientras el asistente siga preguntando.
   const g = APP.slice(APP.indexOf('function guardarEventoSiEstaCompleto('),

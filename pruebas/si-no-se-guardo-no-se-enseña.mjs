@@ -56,7 +56,7 @@ function cancelar(falla) {
   const fn = new Function(
     'EVENTOS', 'actualizarSemana', 'toast', 'sesion', 'sbFetch',
     'traducirError', 'pintarEventos', 'apuntarFallo', 'Promise', 'Date', 'JSON',
-    FUENTE + '; return cancelarEvento;')(
+    'function quitarDeLaCola(){} ' + FUENTE + '; return cancelarEvento;')(
     EVENTOS,
     () => { visto.semanas++; },
     (_, t) => visto.avisos.push(t),

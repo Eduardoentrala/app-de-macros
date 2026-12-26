@@ -73,6 +73,7 @@ function enviar({ revienta = null, fallaLlamada = false } = {}) {
     'guardarMemoriaIA', 'marcarAvisoVisto', 'traducirError', 'apuntarFallo',
     'Intl', `
     var iaOcupado = false;
+    function turnoParaIA(m){ return m; } function loDeHoyParaIA(){ return {}; }
     var IA_FOTOS = [];
     var iaQuedanNum = null;
     var MI_NIVEL_IA = null;

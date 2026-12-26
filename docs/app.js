@@ -12521,6 +12521,8 @@
       // La siguiente cuenta que entrara en este teléfono abría el chat y
       // leía la conversación de la anterior.
       IA_MSGS.length = 0;
+      IA_FOTOS = []; pintarFotoIA();
+      iaTexto.value = ''; avisoEsperandoRespuesta = null; iaQuedanNum = null;
       vaciarFotos();
       ANALISIS = null; pintarAnalisis();
       try{ localStorage.removeItem(PLAN_KEY); }catch(e){}
@@ -20115,6 +20117,7 @@
             prioridad: e.prioridad || 'ambas'
           };
         });
+        eventosSinSubir();
         // Solo con IA Plus: a quien no la tiene no se le ofrece algo que la
         // app le va a negar después.
         MI_NIVEL_IA = (p && p.nivel_ia) || 'normal';
@@ -20518,6 +20521,7 @@
       .map(function(m){
         var x = { r: m.rol, t: String(m.texto || '').slice(0, 2000), c: m.c };
         if(m.foto || m.fotoIda) x.f = 1;
+        if(m.fallo) x.e = 1;
         return x;
       })
       .slice(-CHAT_TOPE);
@@ -20566,7 +20570,7 @@
       // seguro.
       var cuando = Number(x.c) || 0;
       IA_MSGS.push({
-        rol: x.r, texto: String(x.t || ''), fotoIda: !!x.f, c: cuando,
+        rol: x.r, texto: String(x.t || ''), fotoIda: !!x.f, fallo: !!x.e, c: cuando,
         viejo: isoDe(new Date(cuando)) !== hoy
       });
     });
@@ -20583,6 +20587,8 @@
   };
   var IA_ATAJOS = [
     { icono: iconoSVG('carrito'), texto:'Hazme la lista del súper' },
+    // Con plan, la lista ya está hecha: sale de él, y sin gastar consulta.
+    { icono: iconoSVG('carrito'), texto:'Ver mi lista del súper', conPlan: true },
     { icono: iconoSVG('cubierto'),  texto:'¿Qué me recomiendas comer hoy?' }
   ];
 
@@ -20906,7 +20912,7 @@
         'Cuéntame qué comiste y lo apunto, o mándame una foto del plato. ' +
         'También te digo qué te conviene comer con lo que te queda del día.' +
         '</div></div>' +
-        IA_ATAJOS.map(function(a){
+        IA_ATAJOS.filter(atajoSirve).map(function(a){
           // Con un `span` alrededor del texto y no dos espacios: el icono ya
           // no es una letra, así que la separación la pone la rejilla y no
           // una pareja de espacios que además se comían al partir la línea.
@@ -20927,9 +20933,76 @@
       var tarjetas = (m.alimentos && m.alimentos.length)
         ? pintarAlimentosPropuestos(m, i) : '';
       return '<div class="ia-msg ' + (m.rol === 'yo' ? 'de-mi' : 'de-el') + '">' +
-             cuerpo + '</div>' + tarjetas;
+             cuerpo + '</div>' + tarjetas +
+             (m.otraVez && i === IA_MSGS.length - 1
+               ? '<button class="ia-otra" data-ia-otra>Reintentar</button>' : '');
     }).join('');
     iaChat.scrollTop = iaChat.scrollHeight;
+  }
+
+  // Sin el chat encendido, un atajo que pregunta solo devuelve un «no».
+  function atajoSirve(a){
+    var hay = tengoPlan();
+    if(a.conPlan) return hay;
+    return (!MIS_LLAVES || MIS_LLAVES.chat !== false) && !(hay && /súper/.test(a.texto));
+  }
+
+  // Solo un punto de partida: se puede tocar cualquiera de las cuatro.
+  function comidaPorHora(h){
+    return h >= 5 && h < 12 ? 'Desayuno' : h >= 12 && h < 18 ? 'Comida' : 'Cena';
+  }
+
+  // UN DATO POR COLUMNA, con su nombre debajo.
+  //
+  //  Iba todo en una línea gris: «109 g · 354 cal · P6 C51 G14». Cuatro
+  //  cosas de peso muy distinto —lo que pesa el alimento, lo que suma al
+  //  día, y los tres macros— con el mismo tamaño y el mismo color, así
+  //  que no había nada que mirar primero.
+  //
+  //  Y LOS MACROS EN CLAVE. «P6 C51 G14» lo entiende quien hizo la app.
+  //  Era el único sitio de toda la pantalla que no hablaba en español, y
+  //  justo el que hay que revisar, porque son una estimación.
+  function macrosDePropuesta(a){
+    var celda = function(valor, rotulo){
+      return '<div><b>' + valor + '</b><span>' + rotulo + '</span></div>';
+    };
+    // Con el alcohol, que es lo que se va a apuntar: sin él una cerveza
+    // enseñaba aquí menos calorías que en el Diario.
+    var conA = (a.A || 0) > 0.05;
+    return '<div class="ia-macros' + (conA ? ' cinco' : '') + '">' +
+      celda(mil(Math.round(calAlim(a))), 'cal') +
+      celda(un(a.P) + ' g', 'Proteína') +
+      celda(un(a.C) + ' g', 'Carbos') +
+      celda(un(a.G) + ' g', 'Grasas') +
+      (conA ? celda(un(a.A) + ' g', 'Alcohol') : '') + '</div>';
+  }
+
+  // Lo que él mismo propuso, para mandárselo de vuelta. Sin esto, «era el
+  // doble» le llegaba sin saber el doble de qué.
+  function notaDePropuesta(m){
+    if(!m.alimentos || !m.alimentos.length) return '';
+    return '\n[Propuesto: ' + m.alimentos.map(function(a){
+      return a.n + ' ' + un(a.cant) + ' ' + a.u + ' P' + un(a.P) + ' C' + un(a.C) + ' G' + un(a.G) +
+             ((a.A || 0) > 0.05 ? ' alcohol ' + un(a.A) : '');
+    }).join('; ').slice(0, 900) + '. ' +
+      (m.apuntados ? 'YA apuntado en ' + m.comida : 'Sin apuntar') + ']';
+  }
+  function turnoParaIA(m){
+    var nota = m.rol === 'el' ? notaDePropuesta(m) : '';
+    return { rol: m.rol, texto: String(m.texto || '').slice(0, 2000 - nota.length) + nota };
+  }
+
+  // Lo que comió hoy y lo que le toca en su plan, con sus cambios de hoy.
+  function loDeHoyParaIA(){
+    var comio = [], hoy = diaDeHoy(), plan = [];
+    if(apuntandoEnHoy()) Object.keys(COMIDAS).forEach(function(k){
+      (COMIDAS[k] || []).forEach(function(a){
+        comio.push({ comida: k, texto: a.n + ', ' + un(a.cant) + ' ' + a.u });
+      });
+    });
+    if(tengoPlan()) plan = MI_PLAN.comidas.filter(function(c){ return c.texto && (!c.dia || c.dia === hoy); })
+      .map(function(c){ return { comida: c.momento, texto: conCambio(c).texto }; });
+    return { comio: comio.slice(0, 40), plan: plan.slice(0, 8) };
   }
 
   // Los alimentos que propone no se apuntan solos: se enseñan con sus
@@ -20937,50 +21010,41 @@
   // confirme sería pasarse.
   function pintarAlimentosPropuestos(m, idx){
     if(m.apuntados){
-      return '<p class="calc-note" style="padding:0 20px 10px;">✓ Apuntado en ' +
-             escapar(m.comida || 'tu diario') + '</p>';
+      return '<p class="calc-note ia-apuntado">✓ Apuntado en ' +
+             escapar(m.comida || 'tu diario') +
+             (sePuedeDeshacer(m) ? ' <button data-deshacer-ia="' + idx + '">Deshacer</button>' : '') + '</p>';
     }
+    var toca = comidaPorHora(new Date().getHours());
     return '<div class="calc-box" style="margin:0 16px 10px;">' +
-      m.alimentos.map(function(a){
-        var cal = Math.round(a.P*4 + a.C*4 + a.G*9);
-        // UN DATO POR COLUMNA, con su nombre debajo.
-        //
-        //  Iba todo en una línea gris: «109 g · 354 cal · P6 C51 G14». Cuatro
-        //  cosas de peso muy distinto —lo que pesa el alimento, lo que suma al
-        //  día, y los tres macros— con el mismo tamaño y el mismo color, así
-        //  que no había nada que mirar primero.
-        //
-        //  Y LOS MACROS EN CLAVE. «P6 C51 G14» lo entiende quien hizo la app.
-        //  Era el único sitio de toda la pantalla que no hablaba en español, y
-        //  justo el que hay que revisar, porque son una estimación.
-        var celda = function(valor, rotulo){
-          return '<div><b>' + valor + '</b><span>' + rotulo + '</span></div>';
-        };
-        return '<div class="ia-item">' +
+      m.alimentos.map(function(a, i){
+        // Si uno falló a medias, los de antes ya están en el Diario: ahí se
+        // corrigen, no aquí.
+        var ya = i < (m.yaFueron || 0);
+        return '<div class="ia-item" data-item="' + idx + '|' + i + '">' +
           '<div class="ia-fila">' +
           (a.seguridad !== 'alta'
             ? '<span class="ia-duda ' + a.seguridad + '">' +
               (a.seguridad === 'baja' ? 'a ojo' : 'aprox') + '</span>' : '') +
-          '<div class="txt"><b>' + escapar(a.n) + '</b><span>' +
-            un(a.cant) + ' ' + escapar(abreviarUnidad(a.u)) + '</span></div></div>' +
-          '<div class="ia-macros">' +
-            celda(mil(cal), 'cal') +
-            celda(un(a.P) + ' g', 'Proteína') +
-            celda(un(a.C) + ' g', 'Carbos') +
-            celda(un(a.G) + ' g', 'Grasas') +
-          '</div></div>';
+          '<div class="txt"><b>' + escapar(a.n) + '</b>' +
+            (ya ? '<span>' + un(a.cant) + ' ' + escapar(abreviarUnidad(a.u)) + ' · ya apuntado</span></div>'
+                : '<label class="ia-cant"><input type="number" inputmode="decimal" min="0.1" step="any" value="' +
+                  un(a.cant) + '" aria-label="Cantidad de ' + escapar(a.n) + '"> ' +
+                  escapar(abreviarUnidad(a.u)) + '</label></div>' +
+                  '<button class="ia-fuera" data-fuera="' + idx + '|' + i + '" aria-label="Quitar ' +
+                  escapar(a.n) + '">✕</button>') + '</div>' +
+          macrosDePropuesta(a) + '</div>';
       }).join('') +
       '<div class="ia-momento" style="margin-top:10px;">' +
         // Las cuatro, no tres: si el chat no ofrece «Snack», lo que la
         // cámara reconozca como una manzana a media tarde acaba apuntado
         // en la cena, y el reparto del día deja de parecerse al real.
         ['Desayuno','Comida','Cena','Snack'].map(function(c){
-          return '<button class="meta-opt" data-apuntar="' + idx + '" data-comida="' + c + '">' +
+          return '<button class="meta-opt' + (c === toca ? ' toca' : '') + '" data-apuntar="' + idx + '" data-comida="' + c + '">' +
                  c + '</button>';
         }).join('') +
       '</div>' +
-      '<p class="calc-note" style="margin-top:8px;">Elige dónde apuntarlo. ' +
-        'Los macros marcados son estimación: revísalos.</p>' +
+      '<p class="calc-note" style="margin-top:8px;">Puedes cambiar la cantidad o quitar algo, ' +
+        'y luego elige dónde apuntarlo. Los macros marcados son estimación.</p>' +
     '</div>';
   }
 
@@ -21000,11 +21064,55 @@
     }
 
     var at = e.target.closest('[data-atajo]');
-    if(at){ enviarIA(at.dataset.atajo); return; }
+    if(at){
+      if(IA_ATAJOS.some(function(x){ return x.conPlan && x.texto === at.dataset.atajo; })){
+        superDesde = 'semana'; pintarSuper(); goto('super', true);
+      }else enviarIA(at.dataset.atajo);
+      return;
+    }
+    if(e.target.closest('[data-ia-otra]')){ reintentarIA(); return; }
+
+    var arriba = iaChat.scrollTop, fuera = e.target.closest('[data-fuera]');
+    if(fuera){
+      var p = fuera.dataset.fuera.split('|'), suyo = IA_MSGS[p[0]];
+      if(!suyo || suyo.apuntados || Number(p[1]) < (suyo.yaFueron || 0)) return;
+      suyo.alimentos.splice(Number(p[1]), 1);
+      pintarChat(); iaChat.scrollTop = arriba;
+      return;
+    }
+    var des = e.target.closest('[data-deshacer-ia]');
+    if(des){ deshacerPropuesta(Number(des.dataset.deshacerIa)); iaChat.scrollTop = arriba; return; }
 
     var ap = e.target.closest('[data-apuntar]');
     if(ap) apuntarPropuesta(Number(ap.dataset.apuntar), ap.dataset.comida);
   });
+
+  // LA CANTIDAD SE CAMBIA SIN REPINTAR EL CHAT. Repintar al salir del campo
+  // cambiaba el botón justo cuando el dedo lo estaba tocando, y «Comida» no
+  // hacía nada.
+  function alCambiarCantidad(e){
+    var caja = e.target.closest('.ia-cant input'), fila = caja && caja.closest('[data-item]');
+    if(!fila) return;
+    var p = fila.dataset.item.split('|'), m = IA_MSGS[p[0]], a = m && m.alimentos && m.alimentos[p[1]];
+    if(!a || m.apuntados) return;
+    var n = Number(String(caja.value).replace(',', '.'));
+    if(n > 0) aplicarCantidad(a, Math.min(n, 5000));
+    if(e.type === 'change') caja.value = un(a.cant);       // vacío o disparate: la que vale
+    fila.querySelector('.ia-macros').outerHTML = macrosDePropuesta(a);
+  }
+  iaChat.addEventListener('input', alCambiarCantidad);
+  iaChat.addEventListener('change', alCambiarCantidad);
+
+  // Se quita el par que falló y se manda igual. Las fotos ya volvieron a su
+  // sitio al fallar, así que salen con él.
+  function reintentarIA(){
+    var i = IA_MSGS.length - 1, m = IA_MSGS[i];
+    if(iaOcupado || !m || !m.otraVez) return;
+    IA_MSGS.splice(i, 1);
+    var suyo = IA_MSGS.indexOf(m.otraVez);
+    if(suyo >= 0) IA_MSGS.splice(suyo, 1);
+    enviarIA(m.otraVez.texto || '');
+  }
 
   // ---- Mandar un mensaje ----
   function enviarIA(textoForzado){
@@ -21016,10 +21124,15 @@
     // En la conversacion se enseña la primera; las demas van al servidor
     // igual. Pintar cuatro miniaturas en la burbuja del chat la convierte
     // en un mosaico y se pierde lo que se escribio.
-    IA_MSGS.push({ rol:'yo', texto: texto, foto: IA_FOTOS.length ? IA_FOTOS[0].vista : null });
+    var pregunta = { rol:'yo', texto: texto, foto: IA_FOTOS.length ? IA_FOTOS[0].vista : null };
+    IA_MSGS.push(pregunta);
     var fotosEnvio = IA_FOTOS.slice();
-    iaTexto.value = '';
-    iaTexto.style.height = '';
+    // De quién es. Si mientras contesta se cierra la sesión y entra otra
+    // persona, la respuesta no es para ella, y lo aprendido tampoco.
+    var dueno = sesion.user && sesion.user.id;
+    var sigueSiendo = function(){ return !!sesion && (sesion.user && sesion.user.id) === dueno; };
+    // Un atajo o un reintento no se llevan lo que se estuviera escribiendo.
+    if(textoForzado == null){ iaTexto.value = ''; iaTexto.style.height = ''; }
     IA_FOTOS = [];
     pintarFotoIA();
 
@@ -21050,8 +21163,9 @@
       // Sin la burbuja del «…» y sin lo restaurado de otro día: eso se
       // guarda para poder LEERLO, no para que el modelo razone sobre
       // números que ya no son. Los de hoy se los manda `progreso`.
-      mensajes: IA_MSGS.filter(function(m){ return !m.pensando && !m.viejo; })
-                       .map(function(m){ return { rol:m.rol, texto:m.texto }; }),
+      // Tampoco los avisos de fallo: los escribe la app, no él.
+      mensajes: IA_MSGS.filter(function(m){ return !m.pensando && !m.viejo && !m.fallo; })
+                       .map(turnoParaIA),
       // Las dos formas a la vez, y no por gusto. La app y la funcion se
       // despliegan por separado; entre un despliegue y el otro hay minutos
       // en que esta app le habla a la funcion VIEJA, que solo entiende
@@ -21066,6 +21180,7 @@
         ? fotosEnvio.map(function(f){ return { datos: f.base64, tipo: f.tipo }; })
         : undefined,
       macros: macrosDeHoy(),
+      hoy: loDeHoyParaIA(),
       // El servidor corre en UTC. A las 8 de la noche en México allí ya es
       // mañana, y "el viernes" saldría corrido un día.
       zona: (function(){
@@ -21080,6 +21195,7 @@
       if(p) pedido.progreso = p;
       return iaLlamar(pedido);
     }).then(function(r){
+      if(!sigueSiendo()) return;
       quitarPensando();
       IA_MSGS.push({
         rol: 'el',
@@ -21131,8 +21247,12 @@
       }catch(err){ apuntarFallo('tras_responder', err); }
       pintarChat();
     })['catch'](function(e){
+      if(!sigueSiendo()) return;
       quitarPensando();
-      IA_MSGS.push({ rol:'el', texto: traducirError(e.message) });
+      // Sin «Reintentar» cuando repetir va a dar el mismo no.
+      var norma = /consultas de hoy|en pausa|desactiv/.test(String(e.message));
+      IA_MSGS.push({ rol:'el', texto: traducirError(e.message), fallo: true,
+                     otraVez: norma ? null : pregunta });
 
       // LAS FOTOS VUELVEN. Se vacían antes de llamar para que la pantalla
       // quede limpia mientras se espera, y eso está bien; lo que faltaba
@@ -21210,6 +21330,7 @@
     var yaEsta = IA_MSGS.some(function(m){ return m.rol === 'el' && m.texto === texto; });
     if(!yaEsta) IA_MSGS.push({ rol:'el', texto: texto });
     pintarChat();
+    mirarQuedanIA();
     pintarFotoIA();
     goto('asistente', true);
     setTimeout(function(){ iaTexto.focus(); }, 200);
@@ -21586,6 +21707,7 @@
     // Un evento de la semana pasada no reparte nada: lo que ya pasó, pasó.
     if(ev.fecha < isoDe(HOY)) return;
 
+    var comoEstaba = EVENTOS[ev.fecha];
     EVENTOS[ev.fecha] = {
       titulo: String(ev.titulo || 'Evento').slice(0, 120),
       calorias: cal,
@@ -21596,11 +21718,16 @@
     actualizarSemana();          // la meta de hoy ya baja, sin recargar nada
 
     if(!sesion || !sesion.user) return;
-    // upsert por (user_id, fecha): si cambian de idea sobre el mismo día,
-    // se corrige la reserva en vez de sumar dos.
-    sbFetch('/rest/v1/eventos?on_conflict=user_id,fecha', {
+    // SE BUSCA ANTES DE GUARDAR: si cambian de idea sobre el mismo día se
+    // corrige esa reserva. Iba con `on_conflict=user_id,fecha`, y la clave
+    // única de esa tabla solo cubre los no cancelados: la base contestaba
+    // con un error SIEMPRE, y ningún evento llegó a guardarse.
+    var pendiente = { ruta: '/rest/v1/eventos', tipo:'evento', clave:'evento:' + ev.fecha,
+      buscar: '/rest/v1/eventos?select=id&user_id=eq.' + sesion.user.id +
+              '&fecha=eq.' + ev.fecha + '&cancelado_en=is.null' };
+    pendiente.op = {
       method: 'POST',
-      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      headers: { 'Prefer': 'return=minimal' },
       body: JSON.stringify({
         user_id: sesion.user.id,
         fecha: ev.fecha,
@@ -21609,9 +21736,34 @@
         bebidas: EVENTOS[ev.fecha].bebidas,
         prioridad: EVENTOS[ev.fecha].prioridad
       })
-    })['catch'](function(){
-      // Sin toast: el asistente ya dijo que lo acomodó, y contradecirle con
-      // un error rojo justo debajo es peor que reintentarlo al recargar.
+    };
+    return sbFetch(pendiente.buscar).then(function(hay){
+      var id = hay && hay[0] && hay[0].id;
+      return id
+        ? sbFetch('/rest/v1/eventos?id=eq.' + id + '&user_id=eq.' + sesion.user.id,
+                  { method: 'PATCH', headers: pendiente.op.headers, body: pendiente.op.body })
+        : sbFetch(pendiente.ruta, pendiente.op);
+    })['catch'](function(e){
+      // No se reintentaba nada: el evento se veía y al volver a abrir la app
+      // ya no estaba. Sin señal espera con lo demás; si es un no de verdad,
+      // se quita y se dice.
+      if(sinConexion(e) || esperaMejorMomento(e)){
+        encolar(pendiente);
+        return;
+      }
+      if(comoEstaba) EVENTOS[ev.fecha] = comoEstaba; else delete EVENTOS[ev.fecha];
+      actualizarSemana();
+      toast('toastIA2', 'No pude guardar «' + String(ev.titulo || 'Evento') + '»: ' + traducirError(e.message));
+      apuntarFallo('guardar_evento', e);
+    });
+  }
+  // Los que esperan señal siguen contando al recargar.
+  function eventosSinSubir(){
+    COLA.forEach(function(x){
+      if(x.tipo !== 'evento' || x.dueno !== sesion.user.id) return;
+      var e = JSON.parse(x.op.body);
+      if(e.fecha >= isoDe(HOY)) EVENTOS[e.fecha] = { titulo: e.titulo, calorias: e.calorias,
+        bebidas: e.bebidas, prioridad: e.prioridad };
     });
   }
 
@@ -21624,6 +21776,7 @@
     // Guardado para poder reponerlo si el servidor no se entera.
     var comoEstaba = EVENTOS[fecha];
     delete EVENTOS[fecha];
+    quitarDeLaCola('evento:' + fecha);  // que no vuelva solo al haber señal
     actualizarSemana();                 // la meta de hoy vuelve al momento
     toast('toastDiario', titulo + ' quitado · tus calorías vuelven a la normalidad');
 
@@ -21993,6 +22146,23 @@
   // decía «1 consulta hoy», o sea «apenas has usado nada», cuando la
   // siguiente te deja fuera hasta mañana.
   var iaQuedanNum = null;
+  // El mismo tope que la función del servidor, y el mismo día: el de México,
+  // que es donde el contador vuelve a cero. Se puede leer sin gastar nada.
+  var IA_TOPES = { normal: 3, plus: 15 };
+  function mirarQuedanIA(){
+    var tope = IA_TOPES[MI_NIVEL_IA];
+    if(!tope || iaOcupado || iaEnPausa() || !sesion || !sesion.user) return Promise.resolve();
+    var antes = iaQuedanNum, yo = sesion.user.id;
+    var dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City',
+      year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    return sbFetch('/rest/v1/ia_uso?select=consultas&user_id=eq.' + yo + '&dia=eq.' + dia).then(function(f){
+      // Si mientras tanto se mandó algo, el número bueno es el de la respuesta.
+      if(iaOcupado || iaQuedanNum !== antes || !sesion || !sesion.user || sesion.user.id !== yo) return;
+      iaQuedanNum = Math.max(0, tope - (Number(f && f[0] && f[0].consultas) || 0));
+      pintarQuedanIA();
+    })['catch'](function(e){ if(!sinConexion(e)) apuntarFallo('quedan_ia', e); });
+  }
+
   function pintarQuedanIA(){
     var el = document.getElementById('iaQuedan');
     if(!el) return;
@@ -25219,7 +25389,10 @@
   function apuntarPropuesta(idx, comida){
     var m = IA_MSGS[idx];
     if(!m || !m.alimentos || m.apuntados || !sesion) return;
-    m.apuntados = true; m.comida = comida;
+    // Repetido a medias y en otra comida, cada una lleva lo suyo: solo se
+    // deshace lo de la última.
+    if(m.comida !== comida) m.ids = [];
+    m.apuntados = 'poniendo'; m.comida = comida;
     pintarChat();
 
     // SE SIGUE DONDE SE QUEDÓ, no se empieza de cero.
@@ -25243,6 +25416,7 @@
           if(fila) a.id = fila.id;
           COMIDAS[comida].push(a);
           sumarAlRegistro(a, 1);
+          (m.ids = m.ids || []).push(a.id);
           // Uno más confirmado. Va aquí dentro y no al final: si el
           // siguiente revienta, esto ya quedó apuntado.
           m.yaFueron = (m.yaFueron || 0) + 1;
@@ -25251,6 +25425,8 @@
     }, Promise.resolve());
 
     cadena.then(function(){
+      m.apuntados = true; m.dia = isoDe(diaDeApunte());
+      pintarChat();
       pintarFilasComidas();
       pintarComida();
       toast('toastIA2', m.alimentos.length + ' apuntado(s) en ' + comida.toLowerCase());
@@ -25266,6 +25442,41 @@
         : 'No se pudo guardar: ' + traducirError(e.message));
       // La pantalla ya tiene lo que sí entró; que se vea.
       if(hechos){ pintarFilasComidas(); pintarComida(); }
+    });
+  }
+
+  // Solo mientras el Diario esté en el día en que se apuntó.
+  function sePuedeDeshacer(m){
+    return m.apuntados === true && m.dia === isoDe(HOY) && apuntandoEnHoy();
+  }
+  // Quita los que sigan en esa comida. Lo que ya se borró o se cambió a mano
+  // en el Diario se respeta: se resta lo que hay ahora, no lo que se propuso.
+  function deshacerPropuesta(idx){
+    var m = IA_MSGS[idx];
+    if(!m || !sesion || !sePuedeDeshacer(m)) return Promise.resolve();
+    var comida = m.comida, ids = m.ids || [], fallaron = 0;
+    m.apuntados = 'quitando';
+    pintarChat();
+    return ids.reduce(function(antes, id){
+      return antes.then(function(){
+        var a = (COMIDAS[comida] || []).filter(function(x){ return x.id === id; })[0];
+        if(!a) return;
+        return sbQuitarAlimento(id).then(function(){
+          var donde = COMIDAS[comida].indexOf(a);
+          if(donde >= 0) COMIDAS[comida].splice(donde, 1);
+          sumarAlRegistro(a, -1);
+          soltarDelPlan(id);
+          m.ids = m.ids.filter(function(x){ return x !== id; });
+        })['catch'](function(e){ fallaron++; apuntarFallo('deshacer_propuesta', e); });
+      });
+    }, Promise.resolve()).then(function(){
+      if(fallaron) m.apuntados = true;          // sigue ahí, y se puede volver a tocar
+      else{
+        m.apuntados = false; m.yaFueron = 0; m.ids = [];
+        m.alimentos = m.alimentos.map(function(a){ var b = Object.assign({}, a); delete b.id; return b; });
+      }
+      pintarChat(); pintarFilasComidas(); pintarComida();
+      toast('toastIA2', fallaron ? 'No se pudo quitar todo. Toca Deshacer otra vez.' : 'Quitado de tu diario');
     });
   }
 
@@ -25312,6 +25523,7 @@
 
   document.getElementById('iaBtn').addEventListener('click', function(){
     pintarChat();
+    mirarQuedanIA();
     pintarFotoIA();
     goto('asistente', true);
     setTimeout(function(){ iaTexto.focus(); }, 200);

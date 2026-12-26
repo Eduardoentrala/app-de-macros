@@ -75,13 +75,6 @@ const SIN_ALCOHOL = [
     por: 'la previa de «crear alimento», que no pide alcohol' },
   { trozo: 'var cal = Math.round(P * 4 + C * 4 + G * 9);\n      var calAntes',
     por: 'lo tecleado en «crear alimento», que no pide alcohol' },
-
-  // --- LO QUE PROPONE LA IA DE UNA FOTO. El modelo devuelve tres
-  // macros; no estima alcohol y no se le va a pedir que lo haga mirando
-  // un plato. Son tarjetas para confirmar, y al apuntarse pasan por el
-  // camino normal.
-  { trozo: 'var cal = Math.round(a.P*4 + a.C*4 + a.G*9);',
-    por: 'los alimentos que propone la IA de una foto' }
 ];
 
 // ------------------------------------------------------------------

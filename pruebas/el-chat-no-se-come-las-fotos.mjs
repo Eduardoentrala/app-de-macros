@@ -59,6 +59,7 @@ function correr({ fotos = [], falla = false, texto = 'esto qué es' } = {}) {
     getElementById: () => ({ set disabled(v) { ctx.botonApagado = v; } }),
   };
   const fuente =
+    'function turnoParaIA(m){ return m; } function loDeHoyParaIA(){ return {}; }\n' +
     'var IA_FOTOS = __fotos;\n' +
     // La de VERDAD, no un doble: el mapeo de los alimentos salió del chat
     // a su propia función y lo lee también el botón de «me comí esto» del

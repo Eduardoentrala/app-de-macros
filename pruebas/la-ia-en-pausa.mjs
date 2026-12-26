@@ -16,7 +16,7 @@ const monta = (pausa, nivel = 'plus') => {
     function llaveDe(){ return 'chat'; } function guardarChat(){} function pintarBotonHablar(){} function escapar(x){ return x; }
     function sbFetch(u){ llamadas.push(u); return Promise.resolve({}); }
     function iaEnPausa(){ return !!(MI_PAUSA && MI_PAUSA.pausada); }
-    ${saca('iaLlamar(')} ${saca('aplicarLlavesIa(')} ${saca('pintarChat(')} ${saca('cierreApagado(')} ${saca('pintarChequeoPendiente(')}
+    ${saca('iaLlamar(')} ${saca('aplicarLlavesIa(')} ${saca('pintarChat(')} function atajoSirve(){ return true; } ${saca('cierreApagado(')} ${saca('pintarChequeoPendiente(')}
     return { iaLlamar, aplicarLlavesIa, pintarChat, cierreApagado, pintarChequeoPendiente };`)(doc, llamadas, pausa, nivel);
   return { f, llamadas, nodos };
 };

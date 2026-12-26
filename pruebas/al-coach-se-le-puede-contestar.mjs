@@ -92,7 +92,7 @@ console.log('\nY contestar abre el chat SABIENDO qué le dijeron');
     const abierto = [];
     new Function('IA_MSGS', 'pintarChat', 'pintarFotoIA', 'goto', 'setTimeout',
       'iaTexto', 'texto',
-      c + '; contestarAviso(texto);')(
+      'function mirarQuedanIA(){} ' + c + '; contestarAviso(texto);')(
       msgs, () => {}, () => {}, (v) => abierto.push(v), () => {},
       { focus: () => {} }, texto);
     return abierto;

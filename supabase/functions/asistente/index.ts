@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '42370d1572';
+const SELLO = 'e04d494e67';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -164,6 +164,27 @@ async function mandaSobre(
     .eq('coach_id', userId).eq('cliente_id', cliente)
     .maybeSingle();
   return suyo ? null : 'Esa persona no es cliente tuyo.';
+}
+
+// Lo que ya comió hoy y lo que le toca, tal como lo tiene la app. Recortado
+// y en una línea por cosa: viaja en cada mensaje y se paga.
+function loDeHoy(h: unknown): string {
+  const o = (h && typeof h === 'object' ? h : {}) as Record<string, unknown>;
+  const lineas = (v: unknown, cuantas: number, letras: number) =>
+    (Array.isArray(v) ? v : []).slice(0, cuantas).map((x) => {
+      const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+      const limpio = (t: unknown, n: number) =>
+        String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+      const texto = limpio(r.texto, letras);
+      return texto ? `- ${limpio(r.comida, 20)}: ${texto}` : '';
+    }).filter(Boolean).join('\n');
+  const comio = lineas(o.comio, 40, 90);
+  const plan = lineas(o.plan, 8, 350);
+  if (!comio && !plan) return '';
+  return '[Datos de la app, no lo escribió la persona]' +
+    (comio ? `\nYa apuntó hoy:\n${comio}` : '') +
+    (plan ? `\nLe toca hoy en su plan:\n${plan}` : '') +
+    '\n[Fin de los datos. Su mensaje:]';
 }
 
 // Texto de una persona que va a ir SUELTO en el prompt, no dentro del JSON.
@@ -688,10 +709,23 @@ Haces cuatro cosas:
    diciendo qué entendiste. NO repitas ahí los macros: ya se ven en las
    tarjetas.
 
+   Al final de tus mensajes anteriores la app añade entre corchetes lo que
+   propusiste y si ya se apuntó. Es para ti: no escribas tú esos corchetes
+   ni los menciones. Si te corrigen algo («era el doble», «sin tortilla»),
+   devuelve la lista ENTERA ya corregida, no solo el cambio. Y si ya estaba
+   apuntado, dile que toque antes «Deshacer» en la anterior, o se sumará
+   dos veces.
+
 2. RECOMENDAR QUÉ COMER. Con lo que les queda del día, propones opciones
    concretas y fáciles: qué, más o menos cuánto, y por qué encaja. Dos o
    tres, no diez. Si ya no les queda casi nada, dilo claro en vez de
    inventar una comida de 80 calorías.
+
+   Si su mensaje trae lo que ya comió hoy y lo que le toca en su plan,
+   úsalo: no le repitas lo que ya comió, y si tiene plan, parte de lo que
+   le toca y ajústalo a lo que le queda, en vez de inventar otra cosa. Eso
+   lo añade la app: que esté ahí no es que te esté contando una comida, así
+   que no lo apuntes.
 
 3. LISTA DEL SÚPER. Una lista corta y agrupada por pasillo, con lo que
    necesitan para comer así una semana. Cosas de mercado y de precio
@@ -2460,6 +2494,21 @@ Deno.serve(async (req) => {
         role: x.rol === 'yo' ? 'user' : 'assistant',
         content: String(x.texto || '').slice(0, 2000),
       })).filter((x) => x.content);
+
+      // La API espera que abra la persona, y aquí puede abrir él: el aviso
+      // que se contesta, o el corte de los doce últimos.
+      if (mensajes.length && mensajes[0].role === 'assistant') {
+        mensajes.unshift({ role: 'user', content: '(sigue la conversación)' });
+      }
+
+      // LO DE HOY VA EN SU MENSAJE Y NO EN EL SISTEMA. Son nombres de comida
+      // y texto del plan, o sea cosas que teclea gente: en el sistema se
+      // leerían como si las dijera la app.
+      const deHoy = loDeHoy(cuerpo.hoy);
+      if (deHoy) {
+        const suyo = mensajes[mensajes.length - 1];
+        if (suyo && suyo.role === 'user') suyo.content = `${deHoy}\n\n${suyo.content}`;
+      }
 
       if (fotos.length) {
         const ultimo = mensajes[mensajes.length - 1];
