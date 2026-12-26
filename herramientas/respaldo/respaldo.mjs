@@ -46,15 +46,19 @@ async function pedir(ruta, opciones = {}) {
 }
 
 // Las tablas las dice el servidor, no una lista de aquí: el día que haya una
-// nueva entra sola. Lo que no tiene clave primaria es una vista, y una vista
-// no guarda nada propio.
+// nueva entra sola. Las vistas se saltan: no guardan nada propio, y ésta repite a
+// quien tenga dos entrenadores. Hay que nombrarlas porque el servidor las
+// enseña igual que a una tabla, con clave y todo; la prueba vigila la lista.
+const VISTAS = ['mis_clientes'];
 async function tablas() {
   const doc = await (await pedir('/rest/v1/', { headers: { Accept: 'application/openapi+json' } })).json();
   const salen = [];
   for (const [nombre, def] of Object.entries(doc.definitions || {})) {
     const pk = Object.entries(def.properties || {})
       .filter(([, c]) => /<pk\/>/.test(c.description || '')).map(([c]) => c);
-    if (pk.length) salen.push({ nombre, pk });
+    if (VISTAS.includes(nombre)) continue;
+    if (!pk.length) throw new Error(nombre + ': no se sabe cuál es su clave');
+    salen.push({ nombre, pk });
   }
   if (!salen.length) throw new Error('El servidor no enseñó ninguna tabla');
   return salen.sort((a, b) => (a.nombre < b.nombre ? -1 : 1));

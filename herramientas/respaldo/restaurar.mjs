@@ -38,6 +38,9 @@ set local session_replication_role = replica;
 create function pg_temp.meter(t text, d jsonb) returns void language plpgsql as $f$
 declare cols text; r record;
 begin
+  -- El servidor enseña alguna vista como si fuera tabla (mis_clientes).
+  -- No guarda nada propio: sale sola de las otras.
+  if (select relkind from pg_class where oid = ('public.' || t)::regclass) <> 'r' then return; end if;
   -- Las columnas calculadas las vuelve a calcular la base.
   select string_agg(quote_ident(attname), ',') into cols from pg_attribute
    where attrelid = ('public.' || t)::regclass and attnum > 0
@@ -51,7 +54,11 @@ begin
       'public.' || t, r.attname, r.attname, r.attname, t);
   end loop;
 end $f$;
-truncate ${nombres.map((n) => 'public.' + n).join(', ')} cascade;
+do $t$ begin
+  execute (select 'truncate ' || string_agg(format('public.%I', relname), ', ') || ' cascade'
+    from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'
+     and relname in (${nombres.map((n) => `'${n}'`).join(', ')}));
+end $t$;
 `;
 for (const n of nombres) {
   for (let i = 0; i < datos[n].length; i += 500) {
