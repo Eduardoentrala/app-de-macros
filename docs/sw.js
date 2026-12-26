@@ -285,3 +285,28 @@ self.addEventListener('message', (e) => {
     });
   })).catch(() => {});
 });
+
+// ---- AVISOS EN EL TELÉFONO ----
+//
+//  Llegan con la app cerrada. SIEMPRE se enseña algo: en iPhone, un aviso
+//  que llega y no se enseña hace que el sistema retire el permiso.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data.json() || {}; } catch (err) { d = {}; }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Macros', {
+    body: d.texto || 'Abre la app para verlo.',
+    icon: 'iconos/icono-192.png',
+    // Uno nuevo del mismo motivo pisa al viejo en vez de amontonarse.
+    tag: 'macros-' + (d.tipo || 'aviso')
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((vs) => {
+    // Si la app ya está abierta se trae delante, sin recargarla: podría
+    // haber algo a medio escribir.
+    const abierta = vs.find((v) => v.url.startsWith(self.registration.scope));
+    return abierta ? abierta.focus() : self.clients.openWindow(self.registration.scope);
+  }));
+});

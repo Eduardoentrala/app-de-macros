@@ -1,6 +1,6 @@
 # Aviso de privacidad y términos
 
-**Versión 2 · 12 de noviembre de 2026**
+**Versión 3 · 26 de diciembre de 2026**
 
 ## Quién es responsable de tus datos
 
@@ -53,6 +53,7 @@ Para que la app funcione, tus datos pasan por estos servicios:
 | **Supabase** | Guardar tu cuenta, tus registros y tus fotos | Estados Unidos |
 | **Anthropic** | El asistente de IA, cuando lo usas | Estados Unidos |
 | **GitHub** | Servir la aplicación | Estados Unidos |
+| **Apple, Google, Mozilla o Microsoft**, según tu teléfono | Entregar los avisos, solo si los activas | Estados Unidos |
 
 Tus datos salen de México hacia esos proveedores. Al aceptar este aviso
 consientes esa transferencia.
@@ -61,6 +62,11 @@ consientes esa transferencia.
 mensaje, tus calorías y macros del día, y —si tienes IA Plus— las notas que
 ha ido guardando sobre ti. Si mandas una foto de un platillo, se manda la
 foto. **Anthropic no usa esos datos para entrenar sus modelos.**
+
+**Los avisos en tu teléfono, si los activas.** Guardamos la dirección técnica
+que tu teléfono nos da para poder avisarte, y qué día te avisamos. El texto
+viaja cifrado y nunca lleva tu peso, tus calorías ni tu salud. Se quitan
+cuando quieras desde Perfil → Avisos.
 
 **Tus fotos de progreso también, si lo autorizas.** Una vez al mes, y solo
 si activaste «Analizar mis fotos», la app manda a Anthropic dos series de

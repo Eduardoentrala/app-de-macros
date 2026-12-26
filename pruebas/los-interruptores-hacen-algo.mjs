@@ -67,11 +67,16 @@ console.log('\nLos ocho siguen siendo ocho, y se sabe cuáles encienden algo');
 
   const dormidos = (SQL.match(/set listo = false[\s\S]*?where clave in \(([^)]*)\)/) || [])[1] || '';
   const marcados = [...dormidos.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+  // `notificaciones` despertó en la 0090.
+  ok(/set listo = true, activo = true where clave = 'notificaciones'/.test(
+       readFileSync(join(RAIZ, 'supabase', 'migrations', '0090_avisos_en_el_telefono.sql'), 'utf8')) &&
+     APP.includes('pushManager.subscribe('),
+     'el de notificaciones se encendió cuando ya hacía algo');
   ok(JSON.stringify(marcados) ===
      JSON.stringify(['chat', 'notificaciones', 'registro_entrenadores', 'suscripciones']),
      'y los cuatro que no encienden nada están marcados',
      'marcados: ' + marcados.join(', ') + '. Chat no tiene tabla de mensajes, ' +
-     'notificaciones no tiene una línea de PushManager, suscripciones no tiene ' +
+     'suscripciones no tiene ' +
      'cobros, y a los entrenadores los crea el super admin');
   ok(/add column if not exists listo boolean not null default true/.test(SQL),
      'y lo que ya había queda por defecto como listo',
