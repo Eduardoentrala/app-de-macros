@@ -90,7 +90,7 @@ const lee = [
   /SERIES_DE\[llaveEjercicio\(nombre\)\] \|\| \[\]/,
   /ult2\(SERIES_DE\[llaveEjercicio\(nombre\)\], malos\)/,
   /var hist = HISTORIAL\[llaveEjercicio\(nombre\)\];/,
-  /var hist = \(HISTORIAL\[llaveEjercicio\(nombre\)\] \|\| \[\]\)\.slice\(\);/
+  /mejorPorDia\(SERIES_DE\[llaveEjercicio\(nombre\)\]\)/
 ];
 escribe.forEach((re, i) => ok(re.test(APP), 'se escribe por la llave (' + (i+1) + ' de 4)',
                               String(re)));

@@ -7,13 +7,15 @@ const APP = readFileSync(join(RAIZ, 'docs', 'app.js'), 'utf8').replace(/\r\n/g, 
 let mal = 0;
 const ok = (c, n, p = '') => { console.log((c ? '  ok  ' : '  FALLA  ') + n + (c || !p ? '' : '\n         ' + p)); if (!c) mal++; };
 const trozo = APP.slice(APP.indexOf('// -- mes ('), APP.indexOf('// -- fin mes --'));
-const { cuentasDelMes } = new Function(trozo + '; return { cuentasDelMes };')();
+const saca = (n) => { const i = APP.indexOf('  function ' + n + '('); return APP.slice(i, APP.indexOf('\n  }\n', i) + 5); };
+const vara = ['seriesQueCuentan', 'mejorSerie', 'llaveEjercicio', 'tendenciaDePeso'].map(saca).join('\n') + 'var DIAS_DE_TENDENCIA = 3;' + APP.match(/  function comparaSerie.*/)[0];
+const { cuentasDelMes } = new Function(vara + trozo + '; return { cuentasDelMes };')();
 const f = (d, m = '03') => `2027-${m}-${String(d).padStart(2, '0')}`;
 const dia = (d, P = 100, cal = 2000) => [{ entry_date: f(d), protein_g: P / 2, calories: cal / 2 }, { entry_date: f(d), protein_g: P / 2, calories: cal / 2 }];
 const muchos = (n, P, cal) => Array.from({ length: n }, (_, i) => dia(i + 1, P, cal)).flat();
 const ses = (iso, ...ej) => ({ session_date: iso, exercises: ej.map(([nombre, ...s]) => ({ nombre, series: s.map(([peso, reps, hecho = true]) => ({ peso, reps, hecho })) })) });
 const gym = (n) => Array.from({ length: n }, (_, i) => ses(f(i * 2 + 1)));
-const pesos = (a, b) => ({ [f(2)]: a - 0.5, [f(5)]: a + 0.5, [f(15)]: 200, [f(25)]: b - 0.5, [f(30)]: b + 0.5 });
+const pesos = (a, b) => Object.fromEntries([1, 6, 11, 16, 21, 26, 31].map((d) => [f(d), a + (b - a) * (d - 1) / 30]));
 const m = (x = {}) => cuentasDelMes({ comidas: muchos(28), sesiones: gym(13), pesos: pesos(70, 69), desde: f(1), hasta: f(31), hoy: '2027-05-01',
   antesDesde: f(1, '02'), suelo: 700, metaDe: () => ({ P: 100, cal: 2000 }), metaDias: 3, objetivo: 'bajar', ...x });
 
@@ -31,8 +33,8 @@ ok(r.metaCal === 2000, 'cada día contra la meta que tenía entonces');
 ok(m({ comidas: [{ entry_date: f(3, '02'), protein_g: 9, calories: 2000 }] }).dias === 0, 'lo del mes de antes no se cuela');
 
 console.log('\nPeso');
-r = m(); ok(r.cambio === -1 && r.pesoIni === 70 && r.pesoFin === 69, 'principio contra final, con medias');
-ok(m({ pesos: { [f(2)]: 70, [f(30)]: 60 } }).cambio === null, 'con un pesaje en cada punta no se dice nada');
+r = m(); ok(r.cambio === -1 && r.enDias === 30, 'la tendencia del mes, la misma de «Mi Peso»');
+ok(m({ pesos: { [f(2)]: 70, [f(30)]: 60 } }).cambio === null, 'con dos pesajes no se dice nada');
 ok(m({ hasta: f(12), pesos: { [f(1)]: 70, [f(2)]: 70, [f(11)]: 69, [f(12)]: 69 } }).cambio === null, 'ni con doce días');
 
 console.log('\nGimnasio');
@@ -44,6 +46,9 @@ r = m({ sesiones: [
 ok(r.comparables === 3 && r.subieron.map((e) => e.n).join() === 'Press,Remo', 'sube por peso o por repeticiones; lo nuevo no cuenta', JSON.stringify(r.subieron));
 ok(r.subieron[0].b.peso === 55, 'y una serie sin hacer no es un récord');
 ok(m({ sesiones: [ses(f(28, '02'), ['Press', [50, 8]]), ses(f(1), ['Press', [55, 8]])] }).subieron.length === 1, 'el último día de un mes y el primero del otro caen cada uno en el suyo');
+
+r = m({ sesiones: [ses(f(10, '02'), ['Remo', [40, 10, false]]), ses(f(10), ['remo ', [42, 10, false]])] });
+ok(r.subieron.length === 1 && r.subieron[0].n === 'remo', 'sin ninguna palomita cuentan todas, y el nombre se junta aunque cambie una mayúscula');
 
 console.log('\nQué ajustar');
 const c = (x) => m(x).consejos.join(' | ');

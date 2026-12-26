@@ -50,6 +50,9 @@ const FUENTE = [
   sacar('function rangoDeSemana(iso){'),
   sacar('function semanaQueJuzga(f){'),
   sacar('function mediasDeApuntes(comidas, desde, hasta){'),
+  sacar('function seriesQueCuentan(series){'),
+  sacar('function mejorSerie(series){'),
+  APP.match(/function comparaSerie.*/)[0],
   sacar('function progresionDeFuerza(sesiones, desde, hasta, desdeAntes){'),
   sacar('function logroSusMacros(m){'),
   sacar('function armarSemana(f, crudos){'),
@@ -456,7 +459,8 @@ console.log('\nY la progresión lee los campos que el guardado escribe');
   const lee = sacar('function progresionDeFuerza(sesiones, desde, hasta, desdeAntes){');
   ok(/ej\.nombre/.test(lee), 'y la progresión lee «nombre»');
   ok(/ej\.series/.test(lee), 'y la progresión lee «series»');
-  ok(/se\.peso/.test(lee) && /se\.reps/.test(lee) && /se\.hecho/.test(lee),
+  const vara = sacar('function seriesQueCuentan(series){') + sacar('function mejorSerie(series){');
+  ok(/mejorSerie\(ej\.series\)/.test(lee) && /s\.peso/.test(vara) && /s\.reps/.test(vara) && /s\.hecho/.test(vara),
      'y de cada serie el peso, las repeticiones y si se hizo',
      'si dejan de coincidir con lo que escribe el guardado, la progresión ' +
      'sale vacía sin un solo error');

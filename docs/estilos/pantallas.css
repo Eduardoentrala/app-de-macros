@@ -1185,6 +1185,11 @@
   color:var(--ink);font:400 24px/1 sans-serif;cursor:pointer;
 }
 .mes-nav button:disabled{opacity:.3;}
+button.kpi{border:none;text-align:left;font:inherit;color:inherit;cursor:pointer;}
+button.kpi:active{background:var(--pill-bg);}
+.av-ej{margin-top:10px;}
+.av-ej .fi-sub b{color:var(--ink);}
+.mes-kpi{padding-bottom:12px;}
 .mes-kpi i{font:700 15px/1 sans-serif;color:var(--ink-faint);}
 /* El nombre arriba y la cifra debajo: lado a lado, un nombre largo la partía. */
 .mes-ej .dato-row{display:block;}

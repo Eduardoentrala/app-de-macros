@@ -107,6 +107,7 @@
       revertirMetasSinGuardar();
     }
     views.forEach(function(v){ v.classList.toggle('active', v.dataset.view === id); });
+    if(id === 'ejercicio' || id === 'misejercicios') pintarAvance();
     // Al mostrarse la pantalla ya se puede medir el ancho: revisar las flechas
     if(typeof refrescarFlechas === 'function') setTimeout(refrescarFlechas, 0);
   }
@@ -740,6 +741,20 @@
     });
     var hechas = l.filter(function(s){ return s.hecho; });
     return hechas.length ? hechas : l;
+  }
+
+  // La mejor serie: más peso, y a igual peso más repeticiones. Es la vara de
+  // la gráfica, la lista de Progreso y el resumen del mes.
+  function comparaSerie(a, b){ return (b.peso - a.peso) || (b.reps - a.reps); }
+  function mejorSerie(series){
+    return seriesQueCuentan(series).reduce(function(m, s){
+      var x = { peso: Number(s.peso) || 0, reps: Number(s.reps) || 0 };
+      return !m || comparaSerie(m, x) > 0 ? x : m;
+    }, null);
+  }
+  function textoSerie(s){
+    return s.peso ? String(Math.round(s.peso * 10) / 10).replace('.', ',') + ' kg × ' + s.reps
+                  : s.reps + (s.reps === 1 ? ' rep' : ' reps');
   }
 
   // Como trabajo ese dia: el peso de arriba y las repeticiones que hizo en
@@ -1627,7 +1642,7 @@
       return;
     }
     if(act.dataset.act === 'notas'){ abrirNotas(card, nombre); return; }
-    if(act.dataset.act === 'grafica'){ abrirGrafica(card, nombre); return; }
+    if(act.dataset.act === 'grafica'){ abrirGrafica(nombre); return; }
     if(act.dataset.act === 'nombre'){
       openNameSheet({
         title: 'Nombre del ejercicio',
@@ -2232,6 +2247,7 @@
           });
         });
         pintarEjercicio();
+        if(typeof pintarAvance === 'function') pintarAvance();
         // Las dos cargas van en paralelo y no se sabe cuál termina antes,
         // así que las dos llaman a esto. Es idempotente a propósito.
         ponerReferencias();
@@ -2437,54 +2453,44 @@
   //  fecha, igual que `HISTORIAL`, y por NOMBRE por lo mismo: sobrevive a
   //  reordenar la rutina y a borrar y recrear un ejercicio.
   var SERIES_DE = {};
-  function abrirGrafica(card, nombre){
-    var hist = (HISTORIAL[llaveEjercicio(nombre)] || []).slice();
-    var volHoy = 0;
-    Array.from(card.querySelectorAll('.sets-table tr')).forEach(function(tr){
-      var ins = tr.querySelectorAll('.set-input');
-      if(ins.length >= 2) volHoy += (Number(ins[0].value)||0) * (Number(ins[1].value)||0);
+  // La mejor serie de cada día, de la más vieja a la más nueva. De las
+  // sesiones GUARDADAS y nada más: antes se añadía «hoy» con lo escrito en
+  // la tarjeta, que viene relleno de la rutina, así que salía un punto sin
+  // haber entrenado, y dos si ya se había guardado.
+  function mejorPorDia(dias){
+    var de = {};
+    (dias || []).forEach(function(d){
+      var s = mejorSerie(d.series);
+      if(s) de[d.fecha] = s;          // guardada dos veces: vale la última
     });
-    if(volHoy > 0) hist.push(volHoy);
+    return Object.keys(de).sort().map(function(f){ return { f: f, peso: de[f].peso, reps: de[f].reps }; });
+  }
 
-    document.getElementById('grafTitulo').textContent = 'Progreso · ' + nombre;
+  function diaYMes(d){ return d.getDate() + ' ' + MESES_LARGO[d.getMonth()].slice(0, 3); }
+
+  function abrirGrafica(nombre){
+    var pts = mejorPorDia(SERIES_DE[llaveEjercicio(nombre)]);
     var cont = document.getElementById('grafChart');
     var resumen = document.getElementById('grafResumen');
-
-    if(hist.length < 2){
-      cont.innerHTML = '<div class="sin-datos">Necesitas al menos dos sesiones de este ejercicio para ver la tendencia.</div>';
-      resumen.textContent = 'Guarda esta sesión y la próxima vez aparecerá tu progreso.';
-      document.getElementById('graficaSheet').classList.add('open');
-      return;
+    document.getElementById('grafTitulo').textContent = nombre;
+    // Con ligas y peso corporal el peso no se mueve: ahí se mira cuántas.
+    var conPeso = pts.some(function(p){ return p.peso !== pts[0].peso; });
+    document.getElementById('grafPista').textContent =
+      'Tu mejor serie de cada día, en ' + (conPeso ? 'kilos.' : 'repeticiones.');
+    if(pts.length < 2){
+      cont.innerHTML = '<div class="sin-datos">' + (pts.length
+        ? 'Llevas un día guardado: ' + textoSerie(pts[0]) + '. Con el segundo sale la gráfica.'
+        : 'Aquí sale tu progreso cuando guardes dos sesiones de este ejercicio.') + '</div>';
+      resumen.textContent = '';
+    } else {
+      cont.innerHTML = svgDeSerie(pts.map(function(p){
+        return { d: new Date(p.f + 'T12:00:00'), v: conPeso ? p.peso : p.reps };
+      }), function(p){ return diaYMes(p.d); });
+      var a = pts[0], b = pts[pts.length - 1], s = comparaSerie(a, b);
+      resumen.textContent = (s > 0 ? 'Subiste: ' : s < 0 ? 'Bajaste: ' : 'Igual: ') +
+        (s ? textoSerie(a) + ' → ' : '') + textoSerie(b) +
+        ' · ' + pts.length + ' días desde el ' + diaYMes(new Date(a.f + 'T12:00:00'));
     }
-
-    var W=320, H=170, L=38, R=310, T=16, B=132;
-    var min = Math.min.apply(null, hist), max = Math.max.apply(null, hist);
-    if(max === min){ min -= 1; max += 1; }
-    var pad = (max-min)*0.18; min -= pad; max += pad;
-    function x(i){ return L + i*(R-L)/(hist.length-1); }
-    function y(v){ return B - (v-min)/(max-min)*(B-T); }
-
-    var svg = '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="165" role="img">';
-    for(var g=0; g<=3; g++){
-      var gy = T + g*(B-T)/3, gv = max - (max-min)*g/3;
-      svg += '<line x1="'+L+'" y1="'+gy+'" x2="'+R+'" y2="'+gy+'" stroke="var(--line)"/>'+
-             '<text x="0" y="'+(gy+3.5)+'" font-size="9.5" fill="var(--ink-faint)">'+Math.round(gv)+'</text>';
-    }
-    svg += '<polyline fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linejoin="round" points="'+
-           hist.map(function(v,i){ return x(i)+','+y(v); }).join(' ')+'"/>';
-    svg += hist.map(function(v,i){
-      var ult = i === hist.length-1;
-      return '<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(ult?4.4:3.2)+'" fill="'+(ult&&volHoy>0?'var(--green)':'var(--ink)')+'"/>';
-    }).join('');
-    svg += '<text x="'+L+'" y="'+(H-6)+'" font-size="9.5" fill="var(--ink-faint)">sesión 1</text>'+
-           '<text x="'+R+'" y="'+(H-6)+'" font-size="9.5" fill="var(--ink-faint)" text-anchor="end">'+
-           (volHoy>0 ? 'hoy' : 'sesión '+hist.length)+'</text>';
-    cont.innerHTML = svg + '</svg>';
-
-    var dif = hist[hist.length-1] - hist[0];
-    var pct = Math.round(dif / hist[0] * 100);
-    resumen.textContent = (dif >= 0 ? 'Subiste ' : 'Bajaste ') + mil(Math.abs(dif)) +
-      ' de volumen desde la primera sesión (' + (dif>=0?'+':'') + pct + '%) · ' + hist.length + ' sesiones';
     document.getElementById('graficaSheet').classList.add('open');
   }
   document.getElementById('grafCerrar').addEventListener('click', function(){
@@ -8662,8 +8668,8 @@
     return 'en ' + m + (m === 1 ? ' mes' : ' meses');
   }
 
-  function serieDePeso(){
-    var n = DIAS_RANGO[RANGO], pts = [];
+  function serieDePeso(rango){
+    var n = DIAS_RANGO[rango || RANGO], pts = [];
     for(var i = n - 1; i >= 0; i--){
       var d = haceDias(i), k = isoDe(d);
       if(PESOS[k] != null) pts.push({d: d, w: PESOS[k]});
@@ -19054,6 +19060,7 @@
         estirarRacha();
         pintarPeso();
         if(typeof pintarEjercicio    === 'function') pintarEjercicio();
+        if(typeof pintarAvance       === 'function') pintarAvance();
         // Repintar Fotos: ya se sabe desde cuándo contar las semanas
         if(typeof pintarFotos        === 'function') pintarFotos();
 
@@ -22875,12 +22882,10 @@
       lista.forEach(function(ej){
         var n = String((ej && (ej.nombre || ej.name)) || '').trim();
         if(!n || !ej || !Array.isArray(ej.series)) return;
-        ej.series.forEach(function(se){
-          if(!se || se.hecho === false) return;
-          var reps = Number(se.reps) || 0;
-          if(!reps) return;              // una serie sin repeticiones no es nada
-          donde[n] = mejorDe(donde[n], { peso: Number(se.peso) || 0, reps: reps });
-        });
+        // Las marcadas, o todas si no marcó ninguna: quien no usa las
+        // palomitas se quedaba sin progresión.
+        var se = mejorSerie(ej.series);
+        if(se) donde[n] = mejorDe(donde[n], se);
       });
     });
 
@@ -23322,13 +23327,10 @@
       if(!Array.isArray(lista)) return;
       lista.forEach(function(ej){
         var n = String((ej && (ej.nombre || ej.name)) || '').trim();
-        if(!n || !Array.isArray(ej.series)) return;
-        ej.series.forEach(function(se){
-          var reps = Number(se && se.reps) || 0, peso = Number(se && se.peso) || 0;
-          if(!reps || se.hecho === false) return;
-          var a = de[n];
-          if(!a || peso > a.peso || (peso === a.peso && reps > a.reps)) de[n] = { peso: peso, reps: reps };
-        });
+        var lv = llaveEjercicio(n), se = lv && Array.isArray(ej.series) && mejorSerie(ej.series);
+        if(!se) return;
+        if(!de[lv] || comparaSerie(de[lv], se) > 0) de[lv] = se;
+        de[lv].n = n;
       });
     });
     return de;
@@ -23361,22 +23363,15 @@
     m.metaP = media(dias.map(function(f){ return x.metaDe(f).P; }));
     m.diasP = dias.filter(function(f){ return por[f].P >= x.metaDe(f).P * 0.9; }).length;
 
-    // ---- Peso: el principio contra el final ----
-    // La media de los primeros diez días y la de los últimos diez. Un peso
-    // suelto se mueve un kilo por agua; con menos de dos pesajes en cada
-    // punta no se dice nada.
-    var fechas = Object.keys(x.pesos || {}).filter(function(f){
-      return f >= x.desde && f <= x.hasta && x.pesos[f] != null; });
-    m.pesajes = fechas.length;
-    var kg = function(f){ return Number(x.pesos[f]); };
-    var ini = fechas.filter(function(f){ return num(f) - num(x.desde) < 10; });
-    var fin = fechas.filter(function(f){ return num(x.hasta) - num(f) < 10; });
-    m.cambio = null;
-    if(num(x.hasta) - num(x.desde) >= 19 && ini.length >= 2 && fin.length >= 2){
-      m.pesoIni = Math.round(media(ini.map(kg)) * 10) / 10;
-      m.pesoFin = Math.round(media(fin.map(kg)) * 10) / 10;
-      m.cambio = Math.round((m.pesoFin - m.pesoIni) * 10) / 10;
-    }
+    // ---- Peso: la misma tendencia que «Mi Peso» ----
+    // Con cuatro pesajes y dos semanas por lo menos: menos que eso es agua.
+    var pts = Object.keys(x.pesos || {}).filter(function(f){
+      return f >= x.desde && f <= x.hasta && x.pesos[f] != null;
+    }).sort().map(function(f){ return { d: new Date(f + 'T12:00:00'), w: Number(x.pesos[f]) }; });
+    m.pesajes = pts.length;
+    var t = pts.length >= 4 ? tendenciaDePeso(pts) : null;
+    m.cambio = t && t.dias >= 14 ? t.dif : null;
+    m.enDias = t && t.dias;
 
     // ---- Gimnasio ----
     var idas = {};
@@ -23394,7 +23389,7 @@
       var a = antes[n], b = ahora[n];
       if(!a) return;
       m.comparables++;
-      if(b.peso > a.peso || (b.peso === a.peso && b.reps > a.reps)) m.subieron.push({ n: n, a: a, b: b });
+      if(comparaSerie(a, b) > 0) m.subieron.push({ n: b.n, a: a, b: b });
     });
     // Primero lo que subió de peso, que es lo que más cuesta.
     m.subieron.sort(function(p, q){
@@ -23435,16 +23430,85 @@
 
   var mesVisto = null, mesVez = 0;      // primer día del mes que se mira
 
-  function abrirMes(){
-    mesVisto = new Date(HOY.getFullYear(), HOY.getMonth(), 1);
-    // Los primeros días no hay mes que resumir: se abre el que acabó.
-    if(HOY.getDate() <= 5) mesVisto.setMonth(mesVisto.getMonth() - 1);
-    cargarMes();
+  // Los primeros días no hay mes que resumir: toca el que acabó.
+  function mesQueToca(){
+    return new Date(HOY.getFullYear(), HOY.getMonth() - (HOY.getDate() <= 5 ? 1 : 0), 1);
   }
+  function abrirMes(){ mesVisto = mesQueToca(); cargarMes(); }
+
+  // ---- PROGRESO: lo de arriba, y la lista de ejercicios ----
+  // -- avance (lo ejecuta pruebas/progreso-de-un-vistazo.mjs) --
+
+  // Cada ejercicio: su mejor serie de los últimos 30 días contra la de los
+  // 30 de antes. El que se dejó de hacer va al final, con lo último que hizo.
+  function avanceDeEjercicios(){
+    var desde = isoDe(haceDias(29)), antesDe = isoDe(haceDias(59));
+    var mejor = function(l){
+      return l.reduce(function(m, p){ return !m || comparaSerie(m, p) > 0 ? p : m; }, null); };
+    return Object.keys(SERIES_DE).map(function(lv){
+      var pts = mejorPorDia(SERIES_DE[lv]);
+      if(!pts.length) return null;
+      var b = mejor(pts.filter(function(p){ return p.f >= desde; }));
+      var a = mejor(pts.filter(function(p){ return p.f >= antesDe && p.f < desde; }));
+      var ult = pts[pts.length - 1];
+      return { n: NOMBRE_DE[lv] || lv, a: a, b: b, ult: ult, cambio: a && b ? comparaSerie(a, b) : null };
+    }).filter(Boolean).sort(function(p, q){
+      return p.ult.f < q.ult.f ? 1 : p.ult.f > q.ult.f ? -1 : p.n < q.n ? -1 : 1; });
+  }
+
+  // Los días apuntados del mes, con la misma regla que su resumen.
+  function diasApuntadosDelMes(){
+    var ini = mesQueToca(), hoy = isoDe(HOY), suelo = sueloDeDiaCreible(), r = { mes: ini, dias: 0, total: 0 };
+    for(var d = new Date(ini); d.getMonth() === ini.getMonth() && isoDe(d) < hoy; d.setDate(d.getDate() + 1)){
+      r.total++;
+      var c = REGISTRO[isoDe(d)] ? calDe(REGISTRO[isoDe(d)]) : 0;
+      if(c > 0 && c >= suelo) r.dias++;
+    }
+    return r;
+  }
+
+  function pintarAvance(){
+    var pon = function(id, html){ document.getElementById(id).innerHTML = html; };
+    var t = tendenciaDePeso(serieDePeso('mes'));
+    pon('avPesoNum', !t ? '—' : (t.dif > 0 ? '+' : t.dif < 0 ? '−' : '') +
+      Math.abs(t.dif).toFixed(1).replace('.', ',') + ' kg');
+    pon('avPesoSub', t ? lapso(t.dias) : 'faltan pesajes');
+
+    var l = avanceDeEjercicios();
+    var comp = l.filter(function(e){ return e.cambio !== null; });
+    var sub = comp.filter(function(e){ return e.cambio > 0; }).length;
+    pon('avEjNum', comp.length ? sub + '<i> / ' + comp.length + '</i>' : '—');
+
+    var m = diasApuntadosDelMes();
+    pon('avMesNum', m.dias + '<i> / ' + m.total + '</i>');
+    pon('avMesTxt', 'Días apuntados en ' + MESES_LARGO[m.mes.getMonth()]);
+
+    pon('avLista', !l.length
+      ? '<p class="cmp-aviso">Cuando guardes una sesión en Rutinas, tus ejercicios salen aquí.</p>'
+      : l.map(function(e){
+          var flecha = e.cambio === null ? '' : e.cambio > 0 ? '↑ ' : e.cambio < 0 ? '↓ ' : '= ';
+          return '<button class="fila-ir av-ej" data-ej="' + escapar(e.n) + '">' +
+            '<span class="fi-txt">' + escapar(e.n) + '</span><span class="fi-sub">' +
+            (e.cambio ? '<b>' + flecha + '</b>' + textoSerie(e.a) + ' → ' + textoSerie(e.b)
+                      : flecha + textoSerie(e.b || e.ult)) +
+            (e.b ? '' : ' · ' + diaYMes(new Date(e.ult.f + 'T12:00:00'))) +
+            '</span><span class="fi-chev">›</span></button>';
+        }).join(''));
+  }
+  // -- fin avance --
+
+  // La tarjeta dice 30 días: la gráfica se abre en esos mismos.
+  document.getElementById('avPeso').addEventListener('click', function(){
+    document.querySelector('#pesoRango [data-rango="mes"]').click();
+  });
+  document.getElementById('avLista').addEventListener('click', function(e){
+    var b = e.target.closest('[data-ej]');
+    if(b) abrirGrafica(b.dataset.ej);
+  });
 
   // La meta que regía ese día: la de su semana si quedó guardada, y si no
   // la de hoy.
-  function metaDelDia(iso){
+  function metaDeEseDia(iso){
     var hoy = leerMetas();
     var r = { P: hoy.P, cal: calDe(hoy) };
     SEMANAS.forEach(function(f){
@@ -23480,7 +23544,7 @@
       if(vez !== mesVez) return;         // ya se pasó a otro mes
       caja.innerHTML = htmlDelMes(cuentasDelMes({
         comidas: r[0], sesiones: r[1], pesos: PESOS, desde: desde, hasta: hasta, hoy: isoDe(HOY),
-        antesDesde: isoDe(antes), suelo: sueloDeDiaCreible(), metaDe: metaDelDia,
+        antesDesde: isoDe(antes), suelo: sueloDeDiaCreible(), metaDe: metaDeEseDia,
         metaDias: MI_PERFIL && Number(MI_PERFIL.dias_entreno) || null,
         objetivo: MI_PERFIL && MI_PERFIL.goal
       }), enCurso);
@@ -23495,14 +23559,13 @@
     if(m.vacio) return '<div class="plan-vacio"><div class="ico"><svg><use href="#i-grafica"/></svg></div>' +
       '<b>No hay nada apuntado este mes</b><span>Aquí sale tu peso, tu comida y tu gimnasio.</span></div>';
     var kg = function(n){ return String(Math.round(n * 10) / 10).replace('.', ','); };
-    var serie = function(s){ return s.peso ? kg(s.peso) + ' kg × ' + s.reps : s.reps + ' reps'; };
     var caja = function(num, rotulo, sub){
       return '<div class="kpi"><b>' + num + '</b><span>' + rotulo + '</span><div class="sub">' + sub + '</div></div>'; };
     return '<div class="prof-grupo">Qué conviene ajustar</div><div class="card mes-consejos">' +
         m.consejos.map(function(t){ return '<p>' + escapar(t) + '</p>'; }).join('') + '</div>' +
       '<div class="kpi-grid mes-kpi">' +
         caja(m.cambio === null ? '—' : (m.cambio > 0 ? '+' : m.cambio < 0 ? '−' : '') + kg(Math.abs(m.cambio)) + ' kg',
-             'Cambio de peso', m.cambio === null ? 'faltan pesajes' : 'de ' + kg(m.pesoIni) + ' a ' + kg(m.pesoFin)) +
+             'Cambio de peso', m.cambio === null ? 'faltan pesajes' : lapso(m.enDias)) +
         caja(m.gym + (m.metaGym ? '<i> / ' + m.metaGym + '</i>' : ''), 'Días de gimnasio',
              enCurso ? 'hasta hoy' : 'en el mes') +
         caja(m.dias + '<i> / ' + m.total + '</i>', 'Días apuntados', 'completos') +
@@ -23513,7 +23576,7 @@
         '<div class="dato-row"><span>Proteína</span><b>' + Math.round(m.P) + ' g de ' + Math.round(m.metaP) + ' g</b></div></div>' : '') +
       (m.comparables ? '<div class="prof-grupo">Subiste en ' + m.subieron.length + ' de ' + m.comparables + ' ejercicios</div>' +
         (m.subieron.length ? '<div class="card mes-ej">' + m.subieron.slice(0, 6).map(function(e){
-          return '<div class="dato-row"><span>' + escapar(e.n) + '</span><b>' + serie(e.a) + ' → ' + serie(e.b) + '</b></div>';
+          return '<div class="dato-row"><span>' + escapar(e.n) + '</span><b>' + textoSerie(e.a) + ' → ' + textoSerie(e.b) + '</b></div>';
         }).join('') + '</div>' : '') +
         '<p class="hint super-nota">Tu mejor serie contra la del mes anterior.</p>' : '');
   }

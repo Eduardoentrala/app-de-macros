@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'd529ba5896';
+    var SELLO = '981d7518c3';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1878,16 +1878,6 @@
         </div>
         <div class="toast" id="toastRutina">Sesión guardada</div>
 
-        <div class="sheet-backdrop" id="graficaSheet">
-          <div class="sheet">
-            <h4 id="grafTitulo">Progreso del ejercicio</h4>
-            <p class="hint">Volumen de cada sesión (reps × peso). Así ves si vas subiendo carga.</p>
-            <div id="grafChart"></div>
-            <div class="peso-resumen" id="grafResumen">—</div>
-            <button class="btn-primary" id="grafCerrar">Cerrar</button>
-          </div>
-        </div>
-
         <div class="sheet-backdrop" id="notasSheet">
           <div class="sheet">
             <h4 id="notasTitulo">Notas del ejercicio</h4>
@@ -2004,11 +1994,18 @@
         <div class="back-header">
           <div class="back-header-inner">
             <button class="back-btn" data-back>‹ Regresar</button>
-            <span class="back-title">Tu semana</span>
+            <span class="back-title">Progreso</span>
             <span style="width:60px;"></span>
           </div>
         </div>
         <div class="scroll">
+          <!-- Lo que se viene a mirar, arriba. Cada una abre su detalle y
+               enseña el mismo número que hay dentro. -->
+          <div class="kpi-grid mes-kpi">
+            <button class="kpi" id="avPeso" data-push="peso"><b id="avPesoNum">—</b><span>Tu peso</span><div class="sub" id="avPesoSub">&nbsp;</div></button>
+            <button class="kpi" data-push="misejercicios"><b id="avEjNum">—</b><span>Ejercicios que subieron</span><div class="sub">últimos 30 días</div></button>
+            <button class="kpi ancho" data-push="mes"><b id="avMesNum">—</b><span id="avMesTxt">Días apuntados</span><div class="sub">Ver el resumen del mes ›</div></button>
+          </div>
           <div class="card">
             <div class="week-card-title">
               <div>
@@ -2052,6 +2049,21 @@
         </div>
         <div class="toast" id="toastEjercicio">Listo</div>
 
+      </div>
+
+      <!-- MIS EJERCICIOS: todos juntos, sin ir a buscarlos a la rutina. -->
+      <div class="app-view" data-view="misejercicios">
+        <div class="back-header">
+          <div class="back-header-inner">
+            <button class="back-btn" data-back>‹ Regresar</button>
+            <span class="back-title">Mis ejercicios</span>
+            <span style="width:60px;"></span>
+          </div>
+        </div>
+        <div class="scroll">
+          <p class="hint super-nota">Tu mejor serie de los últimos 30 días contra la de los 30 de antes. Toca uno para ver su gráfica.</p>
+          <div id="avLista"></div>
+        </div>
       </div>
 
       <!-- MI PESO -->
@@ -2209,11 +2221,6 @@
           </div>
         </div>
         <div class="scroll">
-          <button class="fila-ir" data-push="mes">
-            <span class="fi-txt">Resumen del mes</span>
-            <span class="fi-sub">peso, comida, gimnasio y qué ajustar</span>
-            <span class="fi-chev">›</span>
-          </button>
           <div id="semanasLista"></div>
         </div>
       </div>
@@ -2834,6 +2841,16 @@
           </div>
         </div>
 
+      <div class="sheet-backdrop" id="graficaSheet">
+        <div class="sheet">
+          <h4 id="grafTitulo">Progreso del ejercicio</h4>
+          <p class="hint" id="grafPista"></p>
+          <div id="grafChart"></div>
+          <div class="peso-resumen" id="grafResumen">—</div>
+          <button class="btn-primary" id="grafCerrar">Cerrar</button>
+        </div>
+      </div>
+
       <!-- UNA ACTION SHEET DE iOS, y no un recuadro con dos botones.
            La forma importa porque la forma es la que avisa: en iOS, cuando
            algo se va a borrar, la hoja sube desde abajo, el titulo se
@@ -3087,7 +3104,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'd529ba5896';
+    var SELLO = '981d7518c3';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
