@@ -18873,6 +18873,7 @@
         // Fuera del `if` de Plus a propósito: las fotos de progreso las sube
         // cualquiera, no son parte de la IA.
         revisarAvisoDeFotos();
+        revisarLegal();
         // Con el día de arranque ya cargado: hasta aquí valía el lunes por
         // defecto, y para quien no empieza en lunes eso apunta al cajón que
         // no es.
@@ -20382,7 +20383,66 @@
   // nada dentro de un año, porque el texto habrá cambiado y no habrá forma
   // de saber qué leyó esa persona. Al tocar legal.md hay que subirla aquí.
   var VERSION_LEGAL = '5';
+  // Qué cambió, en una frase. Se reescribe cada vez que sube la versión.
+  var NOVEDADES_LEGAL = 'Ahora explica los avisos en el teléfono, el escáner de ' +
+    'códigos de barras, y que guardamos la última vez que abriste la app.';
   var legalCargado = false;
+
+  // ---- Pedirlo otra vez cuando cambia ----
+  //
+  //  El aviso promete «si cambiamos algo importante, te lo pedimos otra vez
+  //  dentro de la app», y no se pedía. Y quien se registró antes de que se
+  //  guardara la aceptación no tiene ninguna apuntada.
+  //
+  //  NO ES UN MURO: «Ahora no» deja seguir y vuelve a preguntar mañana.
+  //  Cerrarle a alguien su propio diario por un texto nuevo no es pedir
+  //  permiso.
+  var LEGAL_LUEGO = 'macros.legal-luego';
+  function faltaLegal(){
+    return !!MI_PERFIL &&
+      (Number(MI_PERFIL.consentimiento_version) || 0) < Number(VERSION_LEGAL);
+  }
+  function revisarLegal(){
+    var falta = faltaLegal();
+    document.getElementById('legalBarra').hidden = !falta;
+    if(!falta) return;
+    var luego = null;
+    try{ luego = localStorage.getItem(LEGAL_LUEGO); }catch(e){}
+    // Una hoja encima de otra tapa a la primera: si ya hay una, mañana.
+    if(luego === isoDe(HOY) || document.querySelector('.sheet-backdrop.open')) return;
+    var nuevo = !MI_PERFIL.consentimiento_version;
+    document.getElementById('legalTitulo').textContent =
+      nuevo ? 'Aviso de privacidad' : 'Cambió el aviso de privacidad';
+    document.getElementById('legalTexto').textContent =
+      (nuevo ? 'Todavía no tenemos guardado que lo aceptaste. ' : '') + NOVEDADES_LEGAL;
+    document.getElementById('legalSheet').classList.add('open');
+  }
+  function cerrarLegalSheet(){
+    document.getElementById('legalSheet').classList.remove('open');
+  }
+  function aceptarLegal(){
+    var datos = { consentimiento_en: new Date().toISOString(),
+                  consentimiento_version: VERSION_LEGAL };
+    var botones = Array.from(document.querySelectorAll('[data-acepta-legal]'));
+    botones.forEach(function(b){ b.disabled = true; });
+    return sbFetch('/rest/v1/profiles?id=eq.' + sesion.user.id, {
+      method:'PATCH', headers:{ 'Prefer':'return=minimal' }, body: JSON.stringify(datos)
+    }).then(function(){
+      // Solo cuando la base dijo que sí: una aceptación que no se guardó no
+      // es una aceptación.
+      if(MI_PERFIL) MI_PERFIL.consentimiento_version = VERSION_LEGAL;
+      cerrarLegalSheet();
+      var barra = document.getElementById('legalBarra');
+      if(!barra.hidden && document.querySelector('[data-view="legal"].active')) back();
+      barra.hidden = true;
+    })['catch'](function(e){
+      apuntarFallo('aceptar_legal', e);
+      document.getElementById('legalTexto').textContent =
+        'No se pudo guardar: ' + traducirError(e && e.message);
+      if(!document.querySelector('#legalSheet.open'))
+        document.getElementById('legalSheet').classList.add('open');
+    }).then(function(){ botones.forEach(function(b){ b.disabled = false; }); });
+  }
 
   // Un markdown mínimo, solo lo que legal.md usa. Una librería entera para
   // esto serían 40 KB en cada teléfono para pintar cuatro encabezados.
@@ -20497,6 +20557,19 @@
   // porque el del registro vive dentro de una tarjeta que se repinta.
   document.addEventListener('click', function(e){
     if(e.target.closest('[data-ver-legal]')) abrirLegal();
+    if(e.target.closest('[data-acepta-legal]')) aceptarLegal();
+  });
+  document.getElementById('legalLeer').addEventListener('click', function(){
+    cerrarLegalSheet();
+    abrirLegal();
+  });
+  function legalLuego(){
+    cerrarLegalSheet();
+    try{ localStorage.setItem(LEGAL_LUEGO, isoDe(HOY)); }catch(e){}
+  }
+  document.getElementById('legalLuego').addEventListener('click', legalLuego);
+  document.getElementById('legalSheet').addEventListener('click', function(e){
+    if(e.target === this) legalLuego();
   });
 
   // ---- Qué plan tiene esta persona ----
