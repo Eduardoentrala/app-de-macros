@@ -79,7 +79,7 @@ console.log('\nAhora hay un botón, y solo cuando hace falta');
 // ------------------------------------------------------------------
 console.log('\nY el botón se va cuando ya no hace falta');
 {
-  const iAcep = APP.indexOf('apuntarCambioDeMeta(calDe(metasVigentes), calDe(metasPendientes));');
+  const iAcep = APP.indexOf('apuntarCambioDeMeta(calDe(metasVigentes), calDe(nuevas));');
   ok(APP.slice(iAcep, iAcep + 300).includes('pintarMetasPendientes()'),
      'al guardar: ya no hay nada pendiente');
 

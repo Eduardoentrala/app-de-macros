@@ -128,7 +128,7 @@ console.log('\nY al ponerlo, se respeta lo que la columna acepta');
   ok(/sbActualizarPerfil\(\{ weight_kg: kg \}\)/.test(f),
      'se guarda en el perfil, con el nombre de columna bueno',
      'es de donde lo lee su entrenador y de donde sale al volver a entrar');
-  ok(/campo\.value = kg;/.test(f) && /el\.textContent = kg\.toFixed\(1\)/.test(f),
+  ok(/campo\.value = kg;/.test(f) && /el\.innerHTML = kg\.toFixed\(1\)/.test(f),
      'y se ponen los dos sitios: el campo que calcula y el texto que se ve',
      'solo el texto sería pintar la verdad y seguir calculando con la mentira');
 }

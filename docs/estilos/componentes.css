@@ -468,6 +468,10 @@ table.week-table tr.today td{font-weight:800;}
   margin:0;width:100%;background:var(--azul);color:#fff;
 }
 .card-azul .goal-guardar .btn-primary:active{opacity:.75;}
+.metas-desde{margin-top:10px;}
+.metas-hist .info-row{align-items:flex-start;}
+.metas-hist small{display:block;margin-top:5px;font:500 12px/1 sans-serif;color:var(--ink-faint);}
+.metas-hist .v{text-align:right;}
 
 
 /* ---- Que el dedo alcance ----

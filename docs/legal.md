@@ -100,10 +100,12 @@ seis meses. No era cierto —la limpieza nunca llegó a programarse— y
 preferimos decir lo que de verdad pasa antes que dejar escrita una promesa
 que no se cumplía.
 
-Si borras tu cuenta, se borra **todo de verdad**: tu perfil, tu diario, tus
-pesos, tus fotos, tus rutinas y el historial interno. No queda copia y no
-hay papelera. Solo se conserva la constancia de que aceptaste este aviso,
-porque es lo que permite demostrar que hubo consentimiento.
+Si borras tu cuenta, se borra **todo lo de la app**: tu perfil, tu diario, tus
+pesos, tus fotos, tus rutinas y el historial interno. No hay papelera. Lo que
+sí puede quedar es lo que ya estuviera en las copias de seguridad: se hace una
+cada semana, es privada y solo sirve para recuperar la app si algo falla. Si
+quieres que se borre también de ahí, escríbenos al correo de arriba. Además se
+conserva la constancia de que aceptaste este aviso, porque es lo que permite demostrar que hubo consentimiento.
 
 ## Tus derechos (ARCO)
 

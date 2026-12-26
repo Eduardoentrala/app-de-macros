@@ -115,13 +115,14 @@ console.log('\n— Lo que decide calorías nunca calla —');
     /Tus calorías nuevas no se guardaron/.test(ap),
     'sin esto, el domingo siguiente el entrenador decide sobre una meta que nunca existió');
 
-  const j = APP.indexOf("getElementById('wcAccept')");
-  const wc = APP.slice(j, j + 1200);
-  check('los macros a mano también', /No se pudieron guardar/.test(wc));
+  const wc = cuerpoDe("getElementById('wcAccept').addEventListener('click', function()");
+  const gp = cuerpoDe('function guardarPerfilY(');
+  check('los macros a mano también', /guardarPerfilY\(/.test(wc) && /No se pudo guardar/.test(gp));
   // Y el "guardado" se dice DESPUÉS de que la base conteste, no antes.
   check('el aviso de éxito va después de la respuesta',
-    wc.indexOf('.then(function(){ toast') < wc.indexOf("['catch']") &&
-    /\.then\(function\(\)\{ toast\('toastPeso', 'Macros guardados'\); \}\)/.test(wc),
+    /return sbActualizarPerfil\(campos\)\.then\(function\(\)\{[\s\S]*?listo\(\);\s*\}, function\(e\)/.test(gp) &&
+    wc.indexOf('this, function(){') > 0 &&
+    wc.indexOf('this, function(){') < wc.indexOf("'Macros guardados'"),
     'decir «guardado» antes de que conteste la base es prometer algo que no ha pasado');
 }
 

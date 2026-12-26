@@ -267,7 +267,8 @@ console.log('\nY ninguno se queda sin tamaño');
   // hueco sale de `card.querySelector('[data-act="notas"]')` y su clase
   // -`chip`- está a cien líneas, en la plantilla de la tarjeta. Se anota a
   // mano y con la regla que lo mide, que se comprobó en un navegador: 13px.
-  const A_MANO = { 'i-lapiz': '.chip svg' };
+  // Y el muñeco sin foto, que se escribe dentro de `#avatarBox`: `.avatar`.
+  const A_MANO = { 'i-lapiz': '.chip svg', 'i-persona': '.avatar svg' };
 
   for (const m of APP.matchAll(/<svg(?: class="[^"]*")?><use href="#(i-[a-z-]+)"/g)) {
     const antes = APP.slice(Math.max(0, m.index - 1400), m.index);

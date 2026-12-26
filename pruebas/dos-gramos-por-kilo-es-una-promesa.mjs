@@ -47,7 +47,7 @@ function correr({ P, C, G, peso, conds = [], haySesion = true, topeProt = null,
     'goalP','goalC','goalG','gastoEstimado','condicionesElegidas',
     'ajustarPorSalud','sesion','sbActualizarPerfil','actualizarMetas',
     'apuntarFallo','num', `
-    var metasVigentes = null;
+    var metasVigentes = null, MI_PERFIL = null;
     ${fn('function leerMetas(')}
     ${fn('function escribirMetas(')}
     ${fn('function calDe(')}

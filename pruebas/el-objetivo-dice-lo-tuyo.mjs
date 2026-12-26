@@ -180,7 +180,7 @@ console.log('\nY el botón no pisa nada sin querer');
      'el mismo objetivo no se guarda',
      'guardar reescribe los gramos con los de la fórmula: sin cambiar de ' +
      'objetivo, eso solo puede borrar el ajuste de los lunes');
-  ok(guardar.indexOf('if(objElegido === reg.objetivo)') < guardar.indexOf('sbActualizarPerfil'),
+  ok(guardar.indexOf('if(objElegido === reg.objetivo)') < guardar.indexOf('guardarPerfilY('),
      'y sale antes de tocar la base');
 }
 

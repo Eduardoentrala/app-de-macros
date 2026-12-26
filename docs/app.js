@@ -112,6 +112,7 @@
     if(DESHACER) cerrarDeshacer();
     if(FOTO_QUITADA) confirmarQuitar();
     if(id === 'fotos' || id === 'comparar') refrescarFotos();
+    if(id === 'perfil'){ pintarMetasDesde(); traerMetasHist(); }
     if(typeof verDiaActivo === 'function') verDiaActivo();
     // Al mostrarse la pantalla ya se puede medir el ancho: revisar las flechas
     if(typeof refrescarFlechas === 'function') setTimeout(refrescarFlechas, 0);
@@ -3419,7 +3420,10 @@
 
     if(msg) el.textContent = msg;
     el.classList.add('show');
-    setTimeout(function(){ el.classList.remove('show'); }, 1600);
+    // El reloj del aviso anterior no apaga este: dos seguidos dejaban el
+    // segundo, que suele ser el error, una fracción de segundo.
+    clearTimeout(el.relojAviso);
+    el.relojAviso = setTimeout(function(){ el.classList.remove('show'); }, 1600);
   }
   // Aquí había dos manejadores de relleno, uno para "Guardar sesión" y otro
   // para "Guardar peso", que solo mostraban un aviso. Los de verdad están
@@ -4049,9 +4053,10 @@
       el.textContent = s.dia + '/7 días';
     });
     document.getElementById('weekRange').textContent = s.rango;
-    document.getElementById('profWeekRange').textContent = s.rango;
+    document.getElementById('profWeekRange').textContent =
+      s.rango.replace(/([a-z]{3})[a-z]{2,}/g, '$1');     // «21 dic»: entero ocupaba dos renglones
     document.getElementById('profWeekDay').textContent =
-      'Hoy es el día ' + s.dia + ' de 7. Se reinicia el próximo ' + DIAS[inicioSemana] + '.';
+      'Día ' + s.dia + ' de 7 · vuelve a empezar el ' + DIAS[inicioSemana] + '.';
 
     // Con SU día, no con uno fijo. Antes aquí ponía "de lunes a domingo"
     // escrito a mano y a quien empieza en martes le mentía en su propia
@@ -4059,11 +4064,6 @@
     var finSem = DIAS[(inicioSemana + 6) % 7];
     var hint = document.getElementById('profSemanaHint');
     if(hint) hint.textContent = 'de ' + DIAS[inicioSemana] + ' a ' + finSem;
-    var txt = document.getElementById('profSemanaTexto');
-    if(txt) txt.textContent =
-      'Tu semana va de ' + DIAS[inicioSemana] + ' a ' + finSem + '. El ' +
-      DIAS[inicioSemana] + ' es tu día 1 y el conteo vuelve a cero solo, cada ' +
-      DIAS[inicioSemana] + '.';
 
     refrescarFlechas();
     if(typeof pintarEjercicio === 'function') pintarEjercicio();  // el progreso sigue la misma semana
@@ -4237,11 +4237,35 @@
 
   // Se llama al salir de cualquiera de los tres campos, y solo pregunta si
   // el número cambió de verdad.
+  // Su metabolismo en reposo, y nunca menos de 1.200, que es el mismo piso
+  // que usa la fórmula. Sin sus datos solo queda ese: calcularlo con los de
+  // relleno sería avisarle con el cuerpo de otro.
+  function minimoDeMetas(){
+    var s = faltanParaCalcular().length ? null : sueloDeAhora();
+    return { cal: Math.max(1200, s || 0), suyo: s > 1200 };
+  }
+
   function pedirConfirmacionMetas(){
     var nuevas = leerMetas();
     if(mismasMetas(nuevas, metasVigentes)) return;
 
+    if(!(calDe(nuevas) > 0)){
+      toast('toastPeso', 'Pon los gramos antes de aceptar.');
+      return;
+    }
+
     metasPendientes = nuevas;
+    // Por debajo de lo que gasta sin moverse se avisa y se deja: los gramos
+    // los pone cada quien, pero sabiéndolo.
+    var piso = minimoDeMetas(), bajo = calDe(nuevas) < piso.cal;
+    var aviso = document.getElementById('wcAviso');
+    aviso.className = bajo ? 'wc-warn' : 'wc-safe';
+    aviso.textContent = bajo
+      ? 'Es menos de lo mínimo recomendable para ti: ' + mil(piso.cal) + ' cal' +
+        (piso.suyo ? ', lo que tu cuerpo gasta en reposo' : '') +
+        '. Comer menos que eso muchos días no es sano.'
+      : '✓ No pierdes nada: ni el avance de la semana ni lo que ya apuntaste.';
+    document.getElementById('wcAccept').textContent = bajo ? 'Guardar de todos modos' : 'Sí, guardar';
     // Se comparan las calorías DIARIAS de antes y de ahora, que es lo que de
     // verdad cambia. Antes aquí salía el acumulado de la semana contra un
     // cero, porque la semana se cortaba; ahora no se corta y ese cero sería
@@ -4292,34 +4316,128 @@
     }catch(e){ return []; }
   }
 
+  // PRIMERO SE GUARDA Y DESPUÉS SE CAMBIA LA PANTALLA.
+  //
+  //  El objetivo, la salud y los macros se pintaban ya cambiados y se
+  //  mandaban a la base después. Si fallaba, salía un aviso de segundo y
+  //  medio y se quedaban puestas unas calorías que no existían en ningún
+  //  otro sitio: al volver a abrir regresaban las viejas sin explicación.
+  function guardarPerfilY(campos, boton, listo){
+    if(boton.disabled) return Promise.resolve();
+    var de = sesion && sesion.user && sesion.user.id;
+    ocupado(boton, true, 'Guardando…');
+    return sbActualizarPerfil(campos).then(function(){
+      // Salió de su cuenta mientras se guardaba: esto ya no es de quien está.
+      if(de !== (sesion && sesion.user && sesion.user.id)) return;
+      if(MI_PERFIL) Object.keys(campos).forEach(function(k){ MI_PERFIL[k] = campos[k]; });
+      listo();
+    }, function(e){
+      apuntarFallo('guardar_perfil', e);
+      toast('toastPeso', 'No se pudo guardar: ' + traducirError(e && e.message));
+    }).then(function(){ ocupado(boton, false); });
+  }
+
   document.getElementById('wcAccept').addEventListener('click', function(){
     if(!metasPendientes) return;
-    apuntarCambioDeMeta(calDe(metasVigentes), calDe(metasPendientes));
-    metasVigentes = metasPendientes;
-    pintarMetasPendientes();      // guardado: el botón se va
+    var nuevas = metasPendientes;
+    guardarPerfilY({
+      goal_protein_g: nuevas.P, goal_carbs_g: nuevas.C, goal_fat_g: nuevas.G
+    }, this, function(){
+      apuntarCambioDeMeta(calDe(metasVigentes), calDe(nuevas));
+      metasVigentes = nuevas;
+      escribirMetas(nuevas);
+      pintarMetasPendientes();      // guardado: el botón se va
 
-    // La semana NO se corta. Sigue de lunes a domingo y los macros nuevos
-    // valen desde hoy. Cortarla aquí dejaba el inicio en el día en que se
-    // tocaran los macros y la semana ya no era de lunes a domingo.
-
-    cerrarConfirm();
-    actualizarSemana();
-    // El aviso va DESPUÉS de que la base conteste, no antes.
-    //
-    // Decía "Macros guardados" y se tragaba el fallo: quien lo leyera se
-    // pasaría la semana comiendo para unos números que solo existían en la
-    // pantalla de su teléfono, y al abrir la app en otro sitio -o al
-    // recargar- volverían los viejos sin explicación.
-    sbActualizarPerfil({
-      goal_protein_g: metasVigentes.P,
-      goal_carbs_g:   metasVigentes.C,
-      goal_fat_g:     metasVigentes.G
-    })
-      .then(function(){ toast('toastPeso', 'Macros guardados'); })
-      ['catch'](function(e){
-        toast('toastPeso', 'No se pudieron guardar: ' + traducirError(e.message));
-      });
+      // La semana NO se corta. Sigue de lunes a domingo y los macros nuevos
+      // valen desde hoy. Cortarla aquí dejaba el inicio en el día en que se
+      // tocaran los macros y la semana ya no era de lunes a domingo.
+      cerrarConfirm();
+      actualizarSemana();
+      traerMetasHist();
+      toast('toastPeso', 'Macros guardados');
+    });
   });
+
+  // ---- DESDE CUÁNDO TIENES ESTAS CALORÍAS ----
+  //
+  //  La base guarda cada cambio de metas con su fecha desde la 0008 y nadie
+  //  lo enseñaba. Es lo primero que se pregunta quien ve un número que no
+  //  recuerda haber puesto: «¿y esto desde cuándo?».
+  var METAS_HIST = [], METAS_HIST_DE = null;
+
+  // Un día en el que se probó tres veces es UN cambio: el último. Y volver a
+  // guardar lo mismo no es ninguno. Entra y sale de lo más nuevo a lo viejo.
+  function cambiosDeMetas(filas){
+    var dias = {}, unoPorDia = (filas || []).filter(function(f){
+      if(!f || !f.desde || f.proteina_g == null) return false;
+      var d = isoDe(new Date(f.desde));
+      if(dias[d]) return false;
+      return (dias[d] = true);
+    });
+    return unoPorDia.filter(function(f, i){
+      var v = unoPorDia[i + 1];
+      return !v || v.proteina_g !== f.proteina_g || v.carbos_g !== f.carbos_g ||
+             v.grasas_g !== f.grasas_g;
+    }).map(function(f){
+      return { dia: new Date(f.desde), P: f.proteina_g, C: f.carbos_g, G: f.grasas_g,
+               cal: calDe({ P: f.proteina_g, C: f.carbos_g, G: f.grasas_g }),
+               otro: !!(f.cambiado_por && f.cambiado_por !== f.user_id) };
+    });
+  }
+
+  function fechaDeMeta(d){
+    return d.getDate() + ' ' + MESES_LARGO[d.getMonth()].slice(0, 3) +
+           (d.getFullYear() !== HOY.getFullYear() ? ' ' + d.getFullYear() : '');
+  }
+
+  function traerMetasHist(){
+    if(!sesion || !sesion.user) return Promise.resolve();
+    var de = sesion.user.id;
+    if(METAS_HIST_DE !== de) METAS_HIST = [];
+    return sbFetch('/rest/v1/metas_macros_versiones?select=user_id,desde,proteina_g,' +
+                   'carbos_g,grasas_g,cambiado_por&user_id=eq.' + de +
+                   '&order=desde.desc&limit=60').then(function(filas){
+      if(!sesion || !sesion.user || sesion.user.id !== de) return;
+      METAS_HIST = cambiosDeMetas(filas);
+      METAS_HIST_DE = de;
+      pintarMetasDesde();
+    })['catch'](function(e){ apuntarFallo('historial_metas', e); pintarMetasDesde(); });
+  }
+
+  function pintarMetasDesde(){
+    var b = document.getElementById('metasDesdeBtn');
+    if(!b) return;
+    var h = METAS_HIST[0], v = metasVigentes;
+    // Si lo último del historial no es lo que hay puesto, se calla: una fecha
+    // que no corresponde a esas calorías es peor que ninguna.
+    b.hidden = !(h && v && h.P === v.P && h.C === v.C && h.G === v.G);
+    if(b.hidden) return;
+    document.getElementById('metasDesde').textContent = 'Desde el ' + fechaDeMeta(h.dia);
+    document.getElementById('metasAntes').innerHTML =
+      (METAS_HIST[1] ? 'antes ' + mil(METAS_HIST[1].cal) + ' cal' : '') + '<i>›</i>';
+  }
+
+  var metasHistSheet = document.getElementById('metasHistSheet');
+  document.getElementById('metasDesdeBtn').addEventListener('click', function(){
+    document.getElementById('metasHistLista').innerHTML =
+      METAS_HIST.slice(0, 8).map(function(x, i){
+        var v = METAS_HIST[i + 1], dif = v ? x.cal - v.cal : 0;
+        return '<div class="info-row"><span>' + fechaDeMeta(x.dia) +
+          (i ? '' : ' · ahora') + (x.otro ? ' · tu entrenador' : '') +
+          '<small>P ' + x.P + ' · C ' + x.C + ' · G ' + x.G + '</small></span>' +
+          '<span class="v">' + mil(x.cal) + ' cal' +
+          (dif ? '<small>' + (dif > 0 ? '+' : '−') + mil(Math.abs(dif)) + '</small>' : '') +
+          '</span></div>';
+      }).join('');
+    metasHistSheet.classList.add('open');
+  });
+  document.getElementById('metasHistCerrar').addEventListener('click', function(){
+    metasHistSheet.classList.remove('open');
+  });
+  metasHistSheet.addEventListener('click', function(e){
+    if(e.target === metasHistSheet) metasHistSheet.classList.remove('open');
+  });
+
   // ---- Cambiar el objetivo desde el Perfil ----
   // Cambiar de "mantener" a "bajar" recalcula las calorías, así que es el
   // mismo caso que editar los macros a mano: arranca semana nueva.
@@ -4694,6 +4812,32 @@
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
   }
 
+  // EN EL TELÉFONO, EL MENÚ DE COMPARTIR. Ahí se elige: Archivos, correo,
+  // otra app. Una descarga a secas acaba en una carpeta que casi nadie abre.
+  //
+  // Se pregunta antes porque el navegador solo deja abrir ese menú justo
+  // después de un toque, y preparar el archivo tarda más que eso.
+  // Devuelve cómo salió, o '' si no se guardó.
+  function entregarArchivo(nombre, texto){
+    var f = null, movil = false, sePuede = false;
+    try{
+      movil = window.matchMedia('(pointer: coarse)').matches;
+      f = new File([texto], nombre, { type: 'application/json' });
+      sePuede = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [f] }));
+    }catch(e){ apuntarFallo('compartir', e); }
+    if(!movil || !sePuede){ guardarArchivo(nombre, texto); return Promise.resolve('Descargado'); }
+    return preguntar('Tu archivo está listo',
+      'Lleva tus datos y tus fotos: guárdalo en un sitio que solo veas tú.',
+      'Guardar o enviar').then(function(si){
+        if(!si) return '';
+        return navigator.share({ files: [f] }).then(function(){ return 'Listo'; }, function(e){
+          if(e && e.name === 'AbortError') return '';      // cerró el menú
+          guardarArchivo(nombre, texto);
+          return 'Descargado';
+        });
+      });
+  }
+
   (function(){
     var btn = document.getElementById('profExportarBtn');
     if(!btn) return;
@@ -4713,11 +4857,13 @@
         // no es legibilidad, es peso. Sin fotos se deja como estaba, que es
         // un archivo que una persona puede abrir y leer.
         var conFotos = datos.fotos && datos.fotos.incluidas > 0;
-        guardarArchivo('mis-datos-' + isoDe(HOY) + '.json',
-                       conFotos ? JSON.stringify(datos) : JSON.stringify(datos, null, 1));
         if(eti) eti.innerHTML = 'Un archivo<i>›</i>';
-        toast('toastPeso', 'Descargado · ' + mil(n) + ' registros' +
-              (conFotos ? ' y ' + datos.fotos.incluidas + ' fotos' : ''));
+        return entregarArchivo('mis-datos-' + isoDe(HOY) + '.json',
+          conFotos ? JSON.stringify(datos) : JSON.stringify(datos, null, 1)).then(function(como){
+            toast('toastPeso', !como ? 'No se guardó el archivo.'
+              : como + ' · ' + mil(n) + ' registros' +
+                (conFotos ? ' y ' + datos.fotos.incluidas + ' fotos' : ''));
+          });
       })['catch'](function(e){
         apuntarFallo('exportar', e);
         if(eti) eti.innerHTML = 'Un archivo<i>›</i>';
@@ -4725,6 +4871,30 @@
       }).then(function(){ bajando = false; });
     });
   })();
+
+  // ---- Cambiar la contraseña ----
+  // El mismo enlace de «Olvidé mi contraseña». Solo estaba en la pantalla de
+  // entrar, así que quien tenía la sesión abierta debía cerrarla para verlo.
+  document.getElementById('profClaveBtn').addEventListener('click', function(){
+    var correo = sesion && sesion.user && sesion.user.email;
+    var v = document.getElementById('profClave'), b = this;
+    if(!correo || b.disabled) return;
+    preguntar('¿Cambiar tu contraseña?',
+      'Te mandamos un enlace a ' + correo + '. Ábrelo y escribe la nueva.',
+      'Mandar enlace').then(function(si){
+        if(!si) return;
+        b.disabled = true;
+        v.innerHTML = 'Enviando…<i>›</i>';
+        return sbRecuperar(correo).then(function(){
+          v.innerHTML = 'Revisa tu correo<i>›</i>';
+          toast('toastPeso', 'Enlace enviado. Revisa tu correo.');
+        }, function(e){
+          v.innerHTML = 'Cambiar<i>›</i>';
+          apuntarFallo('cambiar_clave', e);
+          toast('toastPeso', 'No se pudo: ' + traducirError(e && e.message));
+        }).then(function(){ b.disabled = false; });
+      });
+  });
 
   // ---- Nombre, sexo, edad y altura ----
   //
@@ -5243,8 +5413,19 @@
   cumpleSheet.addEventListener('click', function(e){ if(e.target === cumpleSheet) cerrarCumple(); });
 
   function guardarCumple(valor){
-    sbActualizarPerfil({ nacimiento: valor }).then(function(){
-      if(MI_PERFIL) MI_PERFIL.nacimiento = valor;
+    // LA EDAD VA CON LA FECHA. Se guardaba solo la fecha, y las calorías se
+    // seguían calculando con la edad vieja hasta volver a abrir la app.
+    // Fuera de 14 a 99 no viaja: la base la rechazaría con la fecha dentro.
+    var campos = { nacimiento: valor };
+    var edad = valor ? edadDeNacimiento(valor, isoDe(HOY)) : null;
+    if(edad != null && edad >= 14 && edad <= 99) campos.age = edad;
+    sbActualizarPerfil(campos).then(function(){
+      if(MI_PERFIL) Object.keys(campos).forEach(function(k){ MI_PERFIL[k] = campos[k]; });
+      if(campos.age != null){
+        document.getElementById('regEdad').value = campos.age;
+        calcularMacros();
+        actualizarSemana();
+      }
       pintarCumplePerfil();
       cerrarCumple();
       toast('toastPeso', valor ? 'Guardado' : 'Quitado');
@@ -5318,26 +5499,29 @@
       return;
     }
 
-    reg.objetivo = objElegido;
-
+    var quiere = objElegido, tenia = reg.objetivo;
+    reg.objetivo = quiere;
     var m = calcularMacros();
-    apuntarCambioDeMeta(calDe(metasVigentes || leerMetas()), calDe(m));
-    goalP.value = m.P; goalC.value = m.C; goalG.value = m.G;
-    metasVigentes = leerMetas();            // ya confirmado: no debe volver a preguntar
-    document.getElementById('profObjetivo').innerHTML =
-      NOMBRE_OBJ[reg.objetivo] + '<i>›</i>';
+    reg.objetivo = tenia;                   // hasta que la base diga que sí
 
-    // Igual que al cambiar los macros: la semana no se corta, sigue de lunes
-    // a domingo, y las calorías nuevas valen desde hoy.
-    cerrarObjetivo();
-    actualizarSemana();
-    toast('toastPeso', NOMBRE_OBJ[reg.objetivo] + ' · ' + mil(m.cal) + ' cal al día');
-
-    sbActualizarPerfil({
-      goal: reg.objetivo,
+    guardarPerfilY({
+      goal: quiere,
       goal_protein_g: m.P, goal_carbs_g: m.C, goal_fat_g: m.G
-    })['catch'](function(e){
-      toast('toastPeso', 'No se pudo guardar: ' + traducirError(e.message));
+    }, this, function(){
+      reg.objetivo = quiere;
+      apuntarCambioDeMeta(calDe(metasVigentes || leerMetas()), calDe(m));
+      goalP.value = m.P; goalC.value = m.C; goalG.value = m.G;
+      metasVigentes = leerMetas();          // ya confirmado: no debe volver a preguntar
+      document.getElementById('profObjetivo').innerHTML =
+        NOMBRE_OBJ[reg.objetivo] + '<i>›</i>';
+
+      // Igual que al cambiar los macros: la semana no se corta, sigue de lunes
+      // a domingo, y las calorías nuevas valen desde hoy.
+      cerrarObjetivo();
+      actualizarSemana();
+      pintarMetasPendientes();
+      traerMetasHist();
+      toast('toastPeso', NOMBRE_OBJ[reg.objetivo] + ' · ' + mil(calDe(m)) + ' cal al día');
     });
   });
 
@@ -5791,6 +5975,7 @@
     caja.hidden = mismasMetas(leerMetas(), metasVigentes);
   }
   document.getElementById('metasAceptar').addEventListener('click', pedirConfirmacionMetas);
+  document.getElementById('metasCancelar').addEventListener('click', cancelarMetas);
 
   // Deshacer lo tecleado y no guardado. La llama `show()` al salir de
   // Perfil; sin esto, el Diario se quedaria con unas metas que no existen.
@@ -5932,17 +6117,25 @@
     g.drawImage(avaImg, izq * f, arr * f, anchoP * f, altoP * f);
 
     var url = c.toDataURL('image/jpeg', 0.85);
-    avatarBox.innerHTML = '<img alt="Foto de perfil" src="' + url + '">';
+    var de = sesion && sesion.user && sesion.user.id;
+    pintarAvatarGuardado(url);
     avaSheet.classList.remove('open');
 
-    if(!sesion || !sesion.user) return;
-    sbActualizarPerfil({ avatar_url: url })['catch'](function(e){
-      toast('toastPerfil', 'No se pudo guardar la foto: ' + traducirError(e.message));
+    if(!de) return;
+    sbActualizarPerfil({ avatar_url: url }).then(function(){
+      if(MI_PERFIL && MI_PERFIL.id === de) MI_PERFIL.avatar_url = url;
+    }, function(e){
+      apuntarFallo('avatar', e);
+      if(!sesion || !sesion.user || sesion.user.id !== de) return;
+      pintarAvatarGuardado(MI_PERFIL && MI_PERFIL.avatar_url);   // la que sí está guardada
+      toast('toastPerfil', 'No se pudo guardar la foto: ' + traducirError(e && e.message));
     });
   });
 
   function pintarAvatarGuardado(url){
-    if(!url) return;
+    // Sin foto vuelve el muñeco: con un `return` se quedaba puesta la cara de
+    // quien hubiera usado antes este teléfono.
+    if(!url){ avatarBox.innerHTML = '<svg><use href="#i-persona"/></svg>'; return; }
     avatarBox.innerHTML = '<img alt="Foto de perfil" src="' + url + '">';
   }
 
@@ -9156,7 +9349,7 @@
     if(Math.abs(antes - kg) < 0.05) return;    // ya estaba puesto
     campo.value = kg;
     var el = document.getElementById('profPeso');
-    if(el) el.textContent = kg.toFixed(1) + ' kg';
+    if(el) el.innerHTML = kg.toFixed(1) + ' kg<i>›</i>';
     // Y al perfil, que es de donde lo lee su entrenador y de donde sale
     // al volver a entrar. En silencio: la pantalla y la cuenta ya están
     // bien, y si no sube se vuelve a intentar en la próxima apertura.
@@ -10872,6 +11065,38 @@
     return (a >= 0 && a <= 120) ? a : null;
   }
 
+  // LO DE UNA CUENTA NO PASA A LA SIGUIENTE.
+  //
+  //  Salir no recarga la app, y estos campos solo se rellenaban con lo que
+  //  la cuenta nueva SÍ tenía. Lo que tuviera en blanco se quedaba con lo de
+  //  la anterior: su foto, su edad y su nota de salud, que al guardar se
+  //  escribía en la cuenta equivocada.
+  var PERFIL_DE = null;
+  function limpiarCuentaAnterior(){
+    ['regNombre', 'regCorreo', 'regEdad', 'regAltura', 'regPeso', 'regNotaSalud',
+     'goalP', 'goalC', 'goalG'].forEach(function(id){
+      var c = document.getElementById(id);
+      c.value = c.defaultValue;
+    });
+    reg.sexo = 'h'; reg.objetivo = 'mantener'; reg.dias = 3;
+    marcarUno('regSexo', 'h'); marcarUno('regObjetivo', 'mantener'); marcarUno('regDias', 3);
+    marcarEn(cajaCond, []);
+    CONSENTIMIENTO_SALUD = null;
+    MI_PERFIL = null; PERFIL_DE = null;
+    METAS_HIST = []; METAS_HIST_DE = null;
+    metasVigentes = leerMetas();
+    ['profNombre', 'profEmail', 'saludoNombre'].forEach(function(id){
+      document.getElementById(id).textContent = '';
+    });
+    document.getElementById('profClave').innerHTML = 'Cambiar<i>›</i>';
+    pintarAvatarGuardado(null);
+    // Con lo que el cierre del lunes le contaría a la IA de esta persona.
+    try{ localStorage.removeItem(CLAVE_CAMBIOS); }catch(e){}
+    calcularMacros();
+    revisarConsentimiento();
+    pintarMetasDesde();
+  }
+
   function volcarPerfilEnRegistro(p){
     if(!p) return;
     // LA DE LA FECHA MANDA. Va antes del `age` guardado a propósito: si
@@ -10930,7 +11155,7 @@
     Array.from(cajaCond.querySelectorAll('[data-cond]')).forEach(function(b){
       b.classList.toggle('on', suyas.indexOf(b.dataset.cond) >= 0);
     });
-    if(p.nota_salud) document.getElementById('regNotaSalud').value = p.nota_salud;
+    document.getElementById('regNotaSalud').value = p.nota_salud || '';
     CONSENTIMIENTO_SALUD = p.consentimiento_salud_en || null;
 
     calcularMacros();          // deja el aviso de salud acorde a lo restaurado
@@ -11085,20 +11310,43 @@
     if(c) c.addEventListener('change', revisarConsentimientoSalud);
   })();
 
+  // ¿CAMBIA LA CUENTA, O SOLO LO QUE SE SABE DE ESA PERSONA?
+  //
+  //  Guardar volvía a calcular siempre. Escribir una nota, o abrir y darle a
+  //  Guardar, ponía los macros de la fórmula encima de lo que el cierre de
+  //  los lunes llevaba semanas ajustando. Y hay condiciones que no mueven
+  //  ningún número —lo dice su propia nota—: esas tampoco recalculan.
+  function cambiaElCalculo(antes, ahora){
+    function lasQueMueven(l){
+      return l.filter(function(c){
+        var r = REGLAS_SALUD[c];
+        return r && Object.keys(r).some(function(k){ return k !== 'nota'; });
+      }).sort().join();
+    }
+    return lasQueMueven(antes) !== lasQueMueven(ahora);
+  }
+
   function pintarPreviaSalud(){
     revisarConsentimientoSalud();
     var elegidas = elegidasEn(cajaSalud);
-    var m = comoSiTuviera(elegidas, calcularMacros);
+    var cambia = cambiaElCalculo(condicionesElegidas(), elegidas);
+    var faltan = cambia ? faltanParaCalcular() : [];
+    var mias = metasVigentes || leerMetas();
+    var m = cambia && !faltan.length ? comoSiTuviera(elegidas, calcularMacros) : mias;
     var caja = document.getElementById('saludPrevia');
     caja.hidden = false;
     caja.innerHTML =
-      '<b>' + mil(m.cal) + ' cal · P ' + m.P + ' · C ' + m.C + ' · G ' + m.G + '</b>' +
+      '<b>' + mil(calDe(m)) + ' cal · P ' + m.P + ' · C ' + m.C + ' · G ' + m.G + '</b>' +
+      '<span>' + (!cambia ? 'Son las que ya tienes: esto no las cambia.'
+        : faltan.length ? 'No cambian todavía: falta ' + enPalabras(faltan) + ', en Perfil.'
+        : 'Ahora tienes ' + mil(calDe(mias)) + '. Al guardar se vuelven a calcular, y se ' +
+          'sustituye lo que el cierre de los lunes llevaba ajustado.') + '</span>' +
       (elegidas.length
         ? '<ul>' + elegidas.map(function(c){
             var r = REGLAS_SALUD[c];
             return '<li>' + (r && r.nota ? r.nota : nombreCond(c)) + '</li>';
           }).join('') + '</ul>'
-        : '<span>Sin ninguna marcada, el reparto es el de la fórmula.</span>');
+        : '');
   }
 
   document.getElementById('profSaludBtn').addEventListener('click', function(){
@@ -11132,45 +11380,53 @@
   saludSheet.addEventListener('click', function(e){ if(e.target === saludSheet) cerrarSalud(); });
 
   document.getElementById('saludGuardar').addEventListener('click', function(){
-    marcarEn(cajaCond, elegidasEn(cajaSalud));
-    document.getElementById('regNotaSalud').value =
-      document.getElementById('saludNota').value;
+    var elegidas = elegidasEn(cajaSalud);
+    var nota = document.getElementById('saludNota').value.trim();
 
-    // LO QUE ELIGIÓ SE GUARDA; LAS CALORÍAS NO SE TOCAN. Decir que eres
+    // LO QUE ELIGIÓ SE GUARDA; LAS CALORÍAS, SOLO SI TOCA. Decir que eres
     // diabético no puede costarte quedarte sin tus condiciones apuntadas,
     // y tampoco puede moverte las calorías a un número que la fórmula se
     // inventó con los valores por defecto. Se guarda lo uno y se deja lo
     // otro como estaba.
-    var faltanSalud = faltanParaCalcular();
-    var m = faltanSalud.length ? null : calcularMacros();
-    if(m){ goalP.value = m.P; goalC.value = m.C; goalG.value = m.G; }
-    // Igual que al cambiar de objetivo: esto ya lo confirmó la persona, no
-    // debe volver a preguntarle si quiere guardar sus macros.
-    metasVigentes = leerMetas();
-    actualizarMetas();
-    pintarSaludPerfil();
-    cerrarSalud();
-    toast('toastPeso', m
-      ? 'Salud guardada · ' + mil(m.cal) + ' cal al día'
-      : 'Salud guardada. Para ajustar tus calorías falta ' +
-        enPalabras(faltanSalud) + ', en Perfil.');
+    var cambia = cambiaElCalculo(condicionesElegidas(), elegidas);
+    var faltanSalud = cambia ? faltanParaCalcular() : [];
+    var m = cambia && !faltanSalud.length ? comoSiTuviera(elegidas, calcularMacros) : null;
 
-    var tiene = condicionesElegidas().length > 0;
-    if(tiene && !CONSENTIMIENTO_SALUD) CONSENTIMIENTO_SALUD = new Date().toISOString();
-    sbActualizarPerfil({
-      condiciones: condicionesElegidas(),
-      nota_salud: document.getElementById('regNotaSalud').value.trim() || null,
-      // Los de antes cuando no se ha recalculado: mandar `m.P` sin `m` es
-      // reventar, y mandar nulos es borrarle las metas por haber dicho que
-      // tiene tiroides.
-      goal_protein_g: m ? m.P : Number(goalP.value),
-      goal_carbs_g:   m ? m.C : Number(goalC.value),
-      goal_fat_g:     m ? m.G : Number(goalG.value),
+    var campos = {
+      condiciones: elegidas,
+      nota_salud: nota || null,
       // Se manda siempre: si quitó todas, se retira también el
       // consentimiento. Dejar de dar un dato no puede costar más que darlo.
-      consentimiento_salud_en: tiene ? CONSENTIMIENTO_SALUD : null
-    })['catch'](function(e){
-      toast('toastPeso', 'No se pudo guardar: ' + traducirError(e.message));
+      consentimiento_salud_en: elegidas.length
+        ? (CONSENTIMIENTO_SALUD || new Date().toISOString()) : null
+    };
+    if(m){
+      campos.goal_protein_g = m.P; campos.goal_carbs_g = m.C; campos.goal_fat_g = m.G;
+    }
+
+    guardarPerfilY(campos, this, function(){
+      marcarEn(cajaCond, elegidas);
+      document.getElementById('regNotaSalud').value = nota;
+      CONSENTIMIENTO_SALUD = campos.consentimiento_salud_en;
+      if(m){
+        apuntarCambioDeMeta(calDe(metasVigentes || leerMetas()), calDe(m));
+        goalP.value = m.P; goalC.value = m.C; goalG.value = m.G;
+        // Igual que al cambiar de objetivo: esto ya lo confirmó la persona, no
+        // debe volver a preguntarle si quiere guardar sus macros.
+        metasVigentes = leerMetas();
+        traerMetasHist();
+      }
+      calcularMacros();
+      actualizarSemana();
+      pintarMetasPendientes();
+      pintarSaludPerfil();
+      cerrarSalud();
+      toast('toastPeso', m
+        ? 'Salud guardada · ' + mil(calDe(m)) + ' cal al día'
+        : faltanSalud.length
+        ? 'Salud guardada. Para ajustar tus calorías falta ' +
+          enPalabras(faltanSalud) + ', en Perfil.'
+        : 'Salud guardada. Tus calorías siguen igual.');
     });
   });
 
@@ -11188,7 +11444,7 @@
 
   function aplicarRegistro(){
     var m = calcularMacros();
-    var nombre = document.getElementById('regNombre').value.trim() || 'Eduardo';
+    var nombre = document.getElementById('regNombre').value.trim();
     var correo = document.getElementById('regCorreo').value.trim();
 
     document.getElementById('saludoNombre').textContent = nombre;
@@ -12503,6 +12759,10 @@
 
   // ---- Cerrar sesión ----
   document.getElementById('cerrarSesion').addEventListener('click', function(){
+    // Puede tardar unos segundos, y callado parecía que no había hecho nada.
+    var boton = this;
+    if(boton.disabled) return;
+    ocupado(boton, true, 'Cerrando sesión…');
     // LOS AVISOS, ANTES DE SALIR: después ya no hay sesión con que quitarlos,
     // y los de esta persona seguirían sonando en un teléfono que ya no usa.
     quitarAvisos()['catch'](function(e){ apuntarFallo('avisos', e); }).then(sbSalir).then(function(){
@@ -12523,6 +12783,7 @@
       IA_MSGS.length = 0;
       IA_FOTOS = []; pintarFotoIA();
       iaTexto.value = ''; avisoEsperandoRespuesta = null; iaQuedanNum = null;
+      limpiarCuentaAnterior();
       vaciarFotos();
       ANALISIS = null; pintarAnalisis();
       try{ localStorage.removeItem(PLAN_KEY); }catch(e){}
@@ -12537,6 +12798,9 @@
         localStorage.removeItem(SESIONES_KEY + '.' + RUTINA_DE);
       }catch(e){}
       goto('registro', false);
+    }).then(function(){ ocupado(boton, false); }, function(e){
+      ocupado(boton, false);
+      apuntarFallo('cerrar_sesion', e);
     });
   });
 
@@ -20001,6 +20265,9 @@
     //
     // Si hay señal, lo del servidor llega después y lo sustituye.
     cargarDespensa();
+    // Entró otra persona sin que nadie cerrara la sesión: pasa cuando caduca.
+    if(PERFIL_DE && PERFIL_DE !== sesion.user.id) limpiarCuentaAnterior();
+    PERFIL_DE = sesion.user.id;
     // Las fotos de otra cuenta no se quedan en pantalla mientras llegan las suyas.
     if(FOTOS_DE && FOTOS_DE !== sesion.user.id) vaciarFotos();
     // Y la rutina, que en el gimnasio es cuando falta la señal.
@@ -22226,11 +22493,15 @@
   var borrarConfirmar = document.getElementById('borrarConfirmar');
 
   // Se piden TODAS, archivadas incluidas: una foto archivada sigue siendo
-  // una foto suya en un servidor. Y si esto falla, el borrado sigue igual:
-  // dejar la cuenta viva porque no se pudo limpiar el bucket sería atrapar
-  // a alguien que ya dijo que se iba.
+  // una foto suya en un servidor. Contesta si quedaron borradas.
+  //
+  // Si falla, SE PARA UNA VEZ Y SE DICE: la pantalla promete que se van, y
+  // sin la cuenta ya no hay quien las borre desde aquí. Al segundo toque
+  // sigue igual, porque dejarla viva por esto sería atrapar a alguien que
+  // ya dijo que se iba.
+  var borrarSinFotos = false;
   function borrarMisFotosDelBucket(){
-    if(!sesion || !sesion.user) return Promise.resolve();
+    if(!sesion || !sesion.user) return Promise.resolve(true);
     return sbFetch('/rest/v1/progress_photos?select=storage_path' +
                    '&user_id=eq.' + sesion.user.id)
       .then(function(filas){
@@ -22245,7 +22516,10 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ prefixes: rutas })
         });
-      })['catch'](function(){ /* que no detenga el borrado */ });
+      }).then(function(){ return true; }, function(e){
+        apuntarFallo('borrar_mis_fotos', e);
+        return false;
+      });
   }
 
   function cerrarBorrado(){
@@ -22253,6 +22527,8 @@
     borrarConfirma.value = '';
     borrarConfirmar.disabled = true;
     borrarConfirmar.textContent = 'Eliminar mi cuenta';
+    borrarSinFotos = false;
+    document.getElementById('borrarFotosAviso').hidden = true;
   }
   document.getElementById('borrarCuentaBtn').addEventListener('click', function(){
     if(!sesion || !sesion.user){ toast('toastPerfil', 'Necesitas sesión.'); return; }
@@ -22278,8 +22554,18 @@
     // de Storage, y esa necesita la sesión de su dueño —que es justo lo
     // que hay en este momento y no habrá dentro de un segundo.
     borrarMisFotosDelBucket()
-      .then(function(){ return sbRpc('borrar_mi_cuenta', {}); })
-      .then(function(){
+      .then(function(fotosFuera){
+        if(!fotosFuera && !borrarSinFotos){
+          borrarSinFotos = true;
+          document.getElementById('borrarFotosAviso').hidden = false;
+          borrarConfirmar.disabled = false;
+          borrarConfirmar.textContent = 'Eliminar de todos modos';
+          return false;
+        }
+        return sbRpc('borrar_mi_cuenta', {}).then(function(){ return true; });
+      })
+      .then(function(hecho){
+        if(!hecho) return;
         // La sesión ya no vale nada: el usuario no existe. Se limpia todo
         // lo local antes de recargar o la app arrancaría con los datos de
         // alguien que ya no está.
@@ -23796,6 +24082,9 @@
   //  con la misma regla de siempre, repartidos por lo que cada uno aporta.
   //  Subir la proteína no es comer más: es comer lo mismo, mejor repartido.
   function cuidarLaProteina(){
+    // Sin peso en su perfil el campo trae 84 kg de relleno: subirle la
+    // proteína con eso es guardarle la cuenta de otro cuerpo.
+    if(MI_PERFIL && MI_PERFIL.weight_kg == null) return false;
     var m = leerMetas(), cal = calDe(m);
     if(!(cal > 0)) return false;
     var b = gastoEstimado();

@@ -154,6 +154,8 @@ function pantalla(cual, perfil, metas) {
     'actualizarSemana', 'actualizarMetas', 'mil', 'sbActualizarPerfil',
     'traducirError', 'marcarEn', 'elegidasEn', 'cajaCond', 'cajaSalud',
     'condicionesElegidas', 'CONSENTIMIENTO_SALUD', 'pintarSaludPerfil',
+    'guardarPerfilY', 'comoSiTuviera', 'traerMetasHist', 'pintarMetasPendientes',
+    'cambiaElCalculo',
     sinC(fn('function datosQueFaltan(){')) + '\n' +
     sinC(fn('function faltanParaCalcular(){')) + '\n' +
     sinC(fn('function enPalabras(lista){')) + '\n' +
@@ -169,7 +171,10 @@ function pantalla(cual, perfil, metas) {
     { bajar: 'Bajar de peso', mantener: 'Mantener' },
     () => {}, () => {}, (n) => String(n),
     (c) => { guardado.push(c); return Promise.resolve(); },
-    (e) => String(e), () => {}, () => [], {}, {}, () => [], null, () => {}
+    (e) => String(e), () => {}, () => ['diabetes_2'], {}, {}, () => [], null, () => {},
+    // Guarda y aplica al momento: aquí se mira QUÉ se manda y qué queda.
+    (c, _boton, listo) => { guardado.push(c); listo(); },
+    (_lista, f) => f(), () => {}, () => {}, () => true
   );
   return { guardado, avisos, campos, reg };
 }
@@ -210,10 +215,10 @@ console.log('\nY la de Salud guarda lo elegido SIN tocar las calorías');
      'decir que eres diabético no puede costarte quedarte sin condiciones ' +
      'apuntadas');
   const g = r.guardado[0] || {};
-  ok(g.goal_protein_g === 170 && g.goal_carbs_g === 179 && g.goal_fat_g === 56,
-     'con sus gramos de antes, intactos',
+  ok(!('goal_protein_g' in g) && !('goal_carbs_g' in g) && !('goal_fat_g' in g),
+     'y los gramos ni viajan: se quedan los suyos',
      JSON.stringify([g.goal_protein_g, g.goal_carbs_g, g.goal_fat_g]));
-  ok(g.goal_protein_g != null, 'y no a nulos, que se los borrarían');
+  ok(r.campos.goalP.value === '170', 'ni cambian en pantalla');
   ok(r.avisos.some((a) => /Perfil/.test(a)),
      'y se dice por qué no se ajustaron', JSON.stringify(r.avisos));
 }

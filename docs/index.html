@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'afe45da2b0';
+    var SELLO = '7ae71a2d38';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -374,7 +374,7 @@
           <div class="header">
             <div class="header-row">
               <div>
-                <p class="greeting">Hola, <span id="saludoNombre">Eduardo</span> <span class="streak" id="racha"><svg><use href="#i-llama"/></svg><span id="rachaDias">1 día</span></span></p>
+                <p class="greeting">Hola, <span id="saludoNombre"></span> <span class="streak" id="racha"><svg><use href="#i-llama"/></svg><span id="rachaDias">1 día</span></span></p>
                 <div class="subdate" id="subDate">—</div>
               </div>
             </div>
@@ -2255,8 +2255,8 @@
             <div class="avatar" id="avatarBox"><svg><use href="#i-persona"/></svg></div>
             <input type="file" id="avatarInput" accept="image/*" hidden>
             <div>
-              <div class="prof-name" id="profNombre">Eduardo</div>
-              <div class="prof-email" id="profEmail">eduardoentralaqrz@gmail.com</div>
+              <div class="prof-name" id="profNombre"></div>
+              <div class="prof-email" id="profEmail"></div>
               <span class="rol-badge cliente" id="rolBadge">Cliente</span>
               <button class="prof-edit" id="editPhotoBtn">Editar foto</button>
             </div>
@@ -2339,6 +2339,10 @@
               <span>Avisos</span>
               <span class="v" id="profAvisos">—<i>›</i></span>
             </button>
+            <button class="info-row info-btn" id="profClaveBtn">
+              <span>Contraseña</span>
+              <span class="v" id="profClave">Cambiar<i>›</i></span>
+            </button>
             <!-- El aviso de privacidad promete que cualquiera puede ACCEDER
                  a sus datos, y debajo dice «para lo más común no hace falta
                  escribir a nadie». Sacarlos no estaba en esa lista ni en
@@ -2403,7 +2407,15 @@
             <div class="goal-guardar" id="metasPendientesCaja" hidden>
               <p class="goal-sin-guardar">Sin guardar</p>
               <button class="btn-primary" id="metasAceptar">Aceptar</button>
+              <button class="btn-ghost-text" id="metasCancelar">Cancelar</button>
             </div>
+
+            <!-- Desde cuándo rigen y qué había antes. Sale cuando la base
+                 contesta y coincide con lo que hay puesto. -->
+            <button class="info-row info-btn metas-desde" id="metasDesdeBtn" hidden>
+              <span id="metasDesde"></span>
+              <span class="v" id="metasAntes"></span>
+            </button>
 
             <!-- Su gasto real. Sale solo cuando hay semanas suficientes para
                  medirlo: hasta entonces no se enseña ni se menciona, porque
@@ -2435,9 +2447,8 @@
               <div style="font:800 14.5px/1 sans-serif;">Tu semana</div>
               <span class="goal-hint" id="profSemanaHint">7 dias</span>
             </div>
-            <p class="calc-note" style="margin:0 0 12px;" id="profSemanaTexto">—</p>
             <div class="calc-box" style="margin-top:12px;">
-              <div class="calc-line"><span>Semana en curso</span><b id="profWeekRange" style="font-size:15px;">—</b></div>
+              <div class="calc-line"><span>Esta semana</span><b id="profWeekRange" style="font-size:15px;">—</b></div>
               <div class="calc-note" id="profWeekDay">—</div>
             </div>
           </div>
@@ -2485,7 +2496,7 @@
         <div class="sheet-backdrop" id="saludSheet">
           <div class="sheet">
             <h4>¿Alguna condición de salud?</h4>
-            <p class="hint">Cambia cómo se reparten tus calorías. Recalcula al guardar.</p>
+            <p class="hint">Algunas cambian tus calorías y otras no. Abajo ves cómo quedarían.</p>
             <div class="cond-opts" id="saludOpts"></div>
             <textarea class="notas-input" id="saludNota" rows="2" maxlength="300"
               placeholder="Otra cosa que debamos saber (opcional)"></textarea>
@@ -2645,7 +2656,12 @@
           <div class="sheet">
             <h4>¿Eliminar tu cuenta?</h4>
             <p class="hint">Esto no se puede deshacer. Se borra todo: tu diario,
-              tus pesos, tus fotos, tus rutinas y tus recetas. No queda copia.</p>
+              tus pesos, tus fotos, tus rutinas y tus recetas. Solo puede quedar en
+              las copias de seguridad privadas; para que se borre también de
+              ahí, escríbenos.</p>
+            <p class="cond-aviso" id="borrarFotosAviso" role="alert" hidden>No pude
+              borrar tus fotos y tu cuenta sigue aquí. Prueba otra vez en un rato.
+              Si la eliminas ahora, las fotos pueden quedarse guardadas.</p>
             <div class="cond-aviso" style="background:var(--red-soft);color:var(--red);">
               Si solo quieres descansar, cierra sesión y vuelve cuando quieras.
               Tus datos te esperan.
@@ -2708,7 +2724,7 @@
               </div>
             </div>
 
-            <p class="wc-safe">✓ No pierdes nada: ni el avance de la semana ni lo que ya apuntaste.</p>
+            <p class="wc-safe" id="wcAviso">✓ No pierdes nada: ni el avance de la semana ni lo que ya apuntaste.</p>
 
             <button class="btn-primary" id="wcAccept">Sí, guardar</button>
             <button class="btn-ghost-text" id="wcCancel">Cancelar</button>
@@ -2881,6 +2897,15 @@
            `accion-pila` envuelve los dos bloques solo para la animacion:
            animandolos por separado cada uno sube su propia altura y se
            desincronizan. -->
+      <div class="sheet-backdrop" id="metasHistSheet">
+        <div class="sheet">
+          <h4>Tus calorías hasta ahora</h4>
+          <p class="hint">Los últimos cambios, del más nuevo al más viejo.</p>
+          <div class="metas-hist" id="metasHistLista"></div>
+          <button class="btn-ghost-text" id="metasHistCerrar">Cerrar</button>
+        </div>
+      </div>
+
       <div class="sheet-backdrop hoja-accion" id="preguntaSheet">
         <div class="accion-pila">
           <div class="accion-grupo">
@@ -3135,7 +3160,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'afe45da2b0';
+    var SELLO = '7ae71a2d38';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

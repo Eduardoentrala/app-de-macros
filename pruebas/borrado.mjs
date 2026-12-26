@@ -80,7 +80,7 @@ console.log('\n— La app usa la funcion, no el RPC pelado —');
   // El borrado propio SI va por el navegador: ahi si existe la sesion del
   // dueño, que es lo unico que la API de Storage acepta sin clave.
   check('el borrado propio sigue limpiando sus fotos antes',
-    /borrarMisFotosDelBucket\(\)[\s\S]{0,200}borrar_mi_cuenta/.test(APP));
+    /borrarMisFotosDelBucket\(\)\s*\.then\(function\(fotosFuera\)[\s\S]{0,500}borrar_mi_cuenta/.test(APP));
 }
 
 console.log(`\n${ok} pasan · ${mal} fallan`);

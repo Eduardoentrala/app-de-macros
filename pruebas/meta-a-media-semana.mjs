@@ -31,7 +31,7 @@ console.log('\n— Se apunta el cambio de meta, con su fecha —');
   // Se saca la función DE VERDAD y se corre con un almacén de mentira, para
   // no comprobar que el texto está escrito sino que la cuenta sale.
   const i = APP.indexOf('  var CLAVE_CAMBIOS =');
-  const j = APP.indexOf('document.getElementById(\'wcAccept\')');
+  const j = APP.indexOf('  // PRIMERO SE GUARDA Y DESPUÉS');
   check('el trozo existe', i > 0 && j > i);
   const trozo = APP.slice(i, j);
 
@@ -95,7 +95,7 @@ console.log('\n— Y viaja al cierre de semana —');
   check('solo se apuntan los cambios a mano',
     !/apuntarCambioDeMeta/.test(APP.slice(APP.indexOf('function aplicarCaloriasNuevas('), APP.indexOf('function aplicarCaloriasNuevas(') + 700)),
     'el ajuste de la IA no es un cambio a mano y ya lo conoce');
-  check('se apunta al guardar macros', /apuntarCambioDeMeta\(calDe\(metasVigentes\), calDe\(metasPendientes\)\)/.test(APP));
+  check('se apunta al guardar macros', /apuntarCambioDeMeta\(calDe\(metasVigentes\), calDe\(nuevas\)\)/.test(APP));
   check('y al cambiar el objetivo', /apuntarCambioDeMeta\(calDe\(metasVigentes \|\| leerMetas\(\)\), calDe\(m\)\)/.test(APP));
 }
 
