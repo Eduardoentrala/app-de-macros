@@ -153,7 +153,7 @@ console.log('\nY el guardado dice si subió o si se quedó esperando');
   // esto devuelva `true` solo cuando de verdad llegó al servidor.
   const correr = (sbFetch, sinConexion) => new Function(
     'sesion', 'sbFetch', 'sinConexion', 'encolar', 'toast',
-    sinC(fn('function sbGuardarPeso(fecha, kg, cintura){')) +
+    'function quitarDeLaCola(){}\n' + sinC(fn('function sbGuardarPeso(fecha, kg, cintura){')) +
     '; return sbGuardarPeso("2026-11-15", 85.2, null);'
   )({ user: { id: 'yo' } }, sbFetch, sinConexion, () => {}, () => {});
 

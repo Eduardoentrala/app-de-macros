@@ -216,7 +216,8 @@
     var x0 = 0, y0 = 0, desdeBorde = false;
 
     pantalla.addEventListener('touchstart', function(e){
-      if(e.touches.length !== 1){ desdeBorde = false; return; }
+      // Con una foto abierta en grande, arrastrar es moverla.
+      if(e.touches.length !== 1 || !document.getElementById('visor').hidden){ desdeBorde = false; return; }
       var t = e.touches[0];
       x0 = t.clientX; y0 = t.clientY;
       // Solo cuenta si arranca pegado al borde. Sin esta condición,
@@ -9212,6 +9213,7 @@
         });
       }).then(function(){
       guardandoSesion = false;
+      quitarDeLaCola('sesion:' + fecha + ':' + (diaId || ''));   // la de antes, sin señal
       pararCrono();
       volverAHoyLaSesion();
       recordarSesion(fila);
@@ -16240,7 +16242,10 @@
       // SI NO ENTRÓ NADA, SE PUEDE VOLVER A INTENTAR. Dejar la marca
       // puesta después de un fallo de red cerraría la puerta hasta mañana
       // por un tropiezo.
-      if(!COMIDAS[momento].length) olvidarApuntado(momento);
+      // Se mira la marca y no la lista: con un café ya apuntado, la lista
+      // no está vacía y el botón se quedaba cerrado sin haber entrado nada.
+      var marca = marcasDeApuntado()[claveApuntado(momento)];
+      if(!marca || !marca.ids) olvidarApuntado(momento);
       pintarMiPlan();
       toast('toastPlan', 'No se pudo apuntar: ' + traducirError(e.message));
     });
@@ -17594,6 +17599,12 @@
       return;
     }
 
+    if(planEditando.armando){
+      toast('toastPlan', 'Espera a que termine de armarse.');
+      return;
+    }
+
+    var boton = this;
     var comidas = leerEditorPlan();
     if(!comidas.length){ toast('toastPlan', 'Escribe al menos una comida'); return; }
 
@@ -17622,13 +17633,14 @@
           method:'POST', headers:{ 'Prefer':'return=minimal' },
           body: JSON.stringify(Object.assign({ creado_por: sesion.user.id }, cuerpo)) });
 
+    boton.disabled = true;           // dos toques serían dos planes activos
     p.then(function(){
       toast('toastPlan', 'Plan guardado');
       back();
       return cargarPlan();
     })['catch'](function(e){
       toast('toastPlan', 'No se pudo guardar: ' + traducirError(e.message));
-    });
+    }).then(function(){ boton.disabled = false; });
   });
 
   // ---- Que el asistente arme el plan ----
@@ -20155,7 +20167,8 @@
     // quien llama: con el peso en la cola no hay red para nada más —por
     // ejemplo, para poner al día el peso del perfil—.
     return sbFetch(ruta, op)
-      .then(function(){ return true; })
+      // Lo que esperaba de ese día es más viejo: al subir pisaría esto.
+      .then(function(){ quitarDeLaCola('peso:' + fecha); return true; })
       ['catch'](function(e){
         if(!sinConexion(e)) throw e;   // error de verdad: que lo deshaga quien llamó
         // Aquí no hace falta mandar un id propio como en la comida: la tabla
@@ -22010,7 +22023,7 @@
         ? sbFetch('/rest/v1/eventos?id=eq.' + id + '&user_id=eq.' + sesion.user.id,
                   { method: 'PATCH', headers: pendiente.op.headers, body: pendiente.op.body })
         : sbFetch(pendiente.ruta, pendiente.op);
-    })['catch'](function(e){
+    }).then(function(){ quitarDeLaCola(pendiente.clave); })['catch'](function(e){
       // No se reintentaba nada: el evento se veía y al volver a abrir la app
       // ya no estaba. Sin señal espera con lo demás; si es un no de verdad,
       // se quita y se dice.
@@ -25678,9 +25691,6 @@
   function apuntarPropuesta(idx, comida){
     var m = IA_MSGS[idx];
     if(!m || !m.alimentos || m.apuntados || !sesion) return;
-    // Repetido a medias y en otra comida, cada una lleva lo suyo: solo se
-    // deshace lo de la última.
-    if(m.comida !== comida) m.ids = [];
     m.apuntados = 'poniendo'; m.comida = comida;
     pintarChat();
 
@@ -25743,16 +25753,20 @@
   function deshacerPropuesta(idx){
     var m = IA_MSGS[idx];
     if(!m || !sesion || !sePuedeDeshacer(m)) return Promise.resolve();
-    var comida = m.comida, ids = m.ids || [], fallaron = 0;
+    var ids = m.ids || [], fallaron = 0;
     m.apuntados = 'quitando';
     pintarChat();
     return ids.reduce(function(antes, id){
       return antes.then(function(){
-        var a = (COMIDAS[comida] || []).filter(function(x){ return x.id === id; })[0];
+        // Se busca en todas: si falló a medias, la otra mitad pudo ir a otra.
+        var de, a;
+        Object.keys(COMIDAS).forEach(function(k){
+          COMIDAS[k].forEach(function(x){ if(x.id === id){ de = k; a = x; } });
+        });
         if(!a) return;
         return sbQuitarAlimento(id).then(function(){
-          var donde = COMIDAS[comida].indexOf(a);
-          if(donde >= 0) COMIDAS[comida].splice(donde, 1);
+          var donde = COMIDAS[de].indexOf(a);
+          if(donde >= 0) COMIDAS[de].splice(donde, 1);
           sumarAlRegistro(a, -1);
           soltarDelPlan(id);
           m.ids = m.ids.filter(function(x){ return x !== id; });
