@@ -103,6 +103,7 @@ function preparar(ctx, { tardaLaIA = 0 } = {}) {
     // `textoDeBoton` va de verdad: es quien le cambia el rótulo al botón
     // sin llevarse el <svg> por delante. Con un doble no se probaría nada.
     sacar('function textoDeBoton(') + '\n' +
+    'function pintarBotonArmar(){}\n' +
     sacar('function generarPlan(semana){') + '\n' +
     'return {\n' +
     '  generar: function(s){ return generarPlan(s); },\n' +

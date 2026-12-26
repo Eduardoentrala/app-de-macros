@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'aba394840a';
+    var SELLO = 'd6fa71e5fc';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -2812,6 +2812,16 @@
         </div>
       </div>
 
+      <!-- CAMBIAR LA COMIDA DE HOY por otra del propio plan. -->
+      <div class="sheet-backdrop" id="cambiarSheet">
+        <div class="sheet">
+          <h4 id="cambiarTitulo">Cambiar</h4>
+          <p class="hint">Solo por hoy. Tu plan se queda igual.</p>
+          <div id="cambiarLista"></div>
+          <button class="btn-ghost-text" id="cambiarNo">Cancelar</button>
+        </div>
+      </div>
+
       <!-- A QUIÉN SE LE COPIA EL PLAN.
            Con una sola persona basta la hoja de «¿seguro?» de aquí abajo;
            esta aparece cuando hay varias y hay algo que elegir. Usa las
@@ -2822,7 +2832,7 @@
           <h4 id="copiarTitulo">¿A quién se lo copias?</h4>
           <p class="hint">Las mismas comidas, con las porciones de esa persona.</p>
           <div id="copiarLista"></div>
-          <button class="btn-ghost" id="copiarNo">Cancelar</button>
+          <button class="btn-ghost-text" id="copiarNo">Cancelar</button>
         </div>
       </div>
 
@@ -3106,7 +3116,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'aba394840a';
+    var SELLO = 'd6fa71e5fc';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

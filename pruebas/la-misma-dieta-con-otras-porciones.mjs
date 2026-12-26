@@ -373,8 +373,8 @@ console.log('\nY si no vuelve nada, no se pisa a nadie');
 // ------------------------------------------------------------------
 console.log('\nY se sabe a QUIÉN se le copia');
 {
-  const manejador = LIMPIO.slice(LIMPIO.indexOf("getElementById('peCopiar').addEventListener"));
-  const hasta = manejador.slice(0, manejador.indexOf('\n  });'));
+  const manejador = LIMPIO.slice(LIMPIO.indexOf('function elegirYCopiar('));
+  const hasta = manejador.slice(0, manejador.indexOf('\n  }\n'));
   ok(/otros\[0\]\.correo/.test(hasta),
      'con una sola persona, la pregunta lleva su correo',
      'en esta casa hay dos Eduardo: el nombre solo no dice a quién');

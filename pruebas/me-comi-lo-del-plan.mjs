@@ -63,9 +63,14 @@ function montar({ responde, falla = null, momentoPlan = 'Comida',
       sinC(fn('function marcasDeApuntado(){')) + '\n' +
       sinC(fn('function claveApuntado(momento){')) + '\n' +
       sinC(fn('function yaApuntado(momento){')) + '\n' +
-      sinC(fn('function marcarApuntado(momento){')) + '\n' +
+      sinC(fn('function marcarApuntado(')) + '\n' +
       sinC(fn('function olvidarApuntado(momento){')) + '\n' +
       sinC(fn('function botonDeApuntar(momento){')) + '\n' +
+      // Lo de leer una sola vez y cambiar la comida se ejecuta en
+      // `el-plan-no-pierde-nada`; aquí siempre se pregunta.
+      'function lecturaDe(){ return null; } function guardarLectura(){} function conCambio(c){ return c; }' +
+      sinC(fn('function huellaTexto(')) + '\n' +
+      sinC(fn('function anotarDelPlan(')) + '\n' +
       sinC(fn('function zonaDelTelefono(){')) + '\n' +
       sinC(fn('function apuntarComidaDelPlan(momento, btn){')) + '\n' +
       'return { apuntar: apuntarComidaDelPlan, boton: botonDeApuntar,' +
@@ -295,6 +300,7 @@ console.log('\nY solo el día de hoy lleva botón');
       sinC(fn('function huellaTexto(')) + ';' +
       sinC(fn('function kcalDe(')) + ';' +
       sinC(fn('function avisoDeHoyContraElPlan(')) + ';' +
+      'function conCambio(c){ return c; } function botonDeCambiar(){ return ""; }' +
       sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false);'
     )(
       { nombre: 'Plan', nota: null, comidas: comidas, diaVisto: diaVisto },

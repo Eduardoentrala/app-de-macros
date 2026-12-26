@@ -284,6 +284,7 @@ console.log('\nY un día sin comidas no la deja mirando una pantalla en blanco')
       sinC(fn('function huellaTexto(')) + ';' +
       sinC(fn('function kcalDe(')) + ';' +
       sinC(fn('function avisoDeHoyContraElPlan(')) + ';' +
+      'function conCambio(c){ return c; } function botonDeCambiar(){ return ""; }' +
       sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false); return MI_PLAN;'
     )(
       MI_PLAN, { getElementById: (id) => campos[id] || null },
@@ -353,6 +354,7 @@ console.log('\nY a ella se le enseñan en orden aunque estén guardadas al revé
     sinC(fn('function huellaTexto(')) + ';' +
     sinC(fn('function kcalDe(')) + ';' +
     sinC(fn('function avisoDeHoyContraElPlan(')) + ';' +
+      'function conCambio(c){ return c; } function botonDeCambiar(){ return ""; }' +
       sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false);'
   )(
     MI_PLAN, { getElementById: (id) => campos[id] || null },

@@ -200,6 +200,7 @@ function armar(contesta) {
     sinC(fn('function comidaConCuenta(')) + ';' +
     sinC(fn('function volcarPlan(r, quien, semana, dias){')) + ';' +
     sinC(fn('function textoDeBoton(')) + ';' +
+    'function pintarBotonArmar(){}' +
     sinC(fn('function generarPlan(semana){')) + ';' +
     'return function(){ return generarPlan(true); };'
   )(

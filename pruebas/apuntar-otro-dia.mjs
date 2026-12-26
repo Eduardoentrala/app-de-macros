@@ -120,7 +120,7 @@ console.log('\n— Y al salir se vuelve a hoy —');
   // faltaba una tercera salida, la barra de abajo—. Lo que hace la función se
   // ejecuta en salir-de-apuntar; aquí solo importa que estas dos salidas la
   // llamen, y esa prueba comprueba además que no queda ninguna suelta.
-  check('salir devuelve a hoy', /volverAHoyElApunte\(\);\s*\n\s*back\(\); return;/.test(APP));
+  check('salir devuelve a hoy', /volverAHoyElApunte\(\);\s*\n\s*regresar\(\); return;/.test(APP));
   // Entrar a apuntar siempre empieza en hoy: un selector que recuerda el día
   // anterior acaba metiendo la cena de hoy en el lunes pasado.
   check('entrar a apuntar empieza en hoy',

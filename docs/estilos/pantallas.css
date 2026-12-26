@@ -118,6 +118,22 @@
 }
 .plan-apunta:active{opacity:.55;}
 .plan-apunta:disabled{opacity:.5;cursor:default;}
+/* Con «Cambiar» al lado. El margen lo lleva la fila. */
+.plan-acciones{display:flex;gap:8px;margin-top:14px;}
+.plan-acciones > .plan-apunta,.plan-acciones > .plan-apunta-ya,.plan-acciones > .plan-apunta-no{margin-top:0;flex:1;width:auto;}
+.plan-acciones .plan-cambiar{
+  flex:none;padding:13px 16px;border:none;border-radius:12px;cursor:pointer;
+  background:var(--pill-bg);color:var(--ink-soft);font:700 14.5px/1 sans-serif;
+}
+.plan-cambiar:active{opacity:.55;}
+.plan-momento i{margin-left:auto;font:600 11.5px/1 sans-serif;letter-spacing:0;text-transform:none;}
+#cambiarLista{max-height:52vh;overflow-y:auto;margin-bottom:12px;}
+.cambiar-op{
+  display:block;width:100%;padding:14px 2px;border:none;border-bottom:1px solid var(--line);
+  background:none;color:var(--ink);text-align:left;font:500 15px/1.45 sans-serif;white-space:pre-wrap;cursor:pointer;
+}
+.cambiar-op small{display:block;margin-bottom:4px;font:700 12px/1.2 sans-serif;color:var(--ink-faint);}
+.cambiar-op:active{opacity:.55;}
 /* Ya hecho y lo que no se puede: en el sitio del botón, para que se lea
    como su respuesta y no como una tarjeta más. */
 .plan-apunta-ya,.plan-apunta-no{

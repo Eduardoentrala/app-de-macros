@@ -96,7 +96,7 @@ console.log('\n— La cintura fantasma tenía tres efectos, y los tres se cortan
 console.log('\n— Un alimento borrado vuelve a SU sitio —');
 {
   const i = APP.indexOf("var b = e.target.closest('[data-quitar]')");
-  const fn = APP.slice(i, i + 1200);
+  const fn = APP.slice(i, APP.indexOf('ofrecerDeshacer(quitado', i));
   check('se recuerda dónde estaba', /var dondeEstaba = Number\(b\.dataset\.quitar\);/.test(fn));
   // Con `push`, borrar el primero de tres y que fallara lo devolvia el
   // tercero: la lista queda distinta y parece que paso algo mas.

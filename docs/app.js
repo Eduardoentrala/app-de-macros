@@ -173,6 +173,24 @@
     show(stack[stack.length-1]);
     animarVista('izq');
   }
+  // Regresar cuando lo pide la persona. El editor del plan vive solo en la
+  // pantalla: salir sin guardar perdía una semana recién armada, con sus
+  // consultas ya gastadas, y sin decir nada.
+  var preguntandoSalir = false;
+  function regresar(){
+    if(stack[stack.length-1] !== 'planedit' || !planSinGuardar()){ back(); return; }
+    if(preguntandoSalir) return;
+    preguntandoSalir = true;
+    preguntar('¿Salir sin guardar?', planEditando.armando
+      ? 'El plan todavía se está armando y esa consulta ya se gastó. Si sales, se pierde.'
+      : 'Los cambios de este plan no están guardados. Si sales, se pierden.',
+      'Salir sin guardar', true).then(function(si){
+        preguntandoSalir = false;
+        if(!si || stack[stack.length-1] !== 'planedit') return;
+        planEditando = null;       // y los viajes que falten ya no salen
+        back();
+      });
+  }
   // Vuelve a una pantalla que ya está en la pila, conservando el camino de regreso.
   // (Antes se usaba goto(id,false), que borraba la pila y dejaba "Regresar" sin destino.)
   function volverA(id, base){
@@ -210,7 +228,7 @@
       var dx = t.clientX - x0, dy = t.clientY - y0;
       if(dx < 70) return;                               // recorrido suficiente
       if(Math.abs(dy) > Math.abs(dx) * 0.7) return;     // y claramente horizontal
-      back();
+      regresar();
     }, {passive:true});
   })();
 
@@ -228,7 +246,7 @@
     var backBtn = e.target.closest('[data-back]');
     if(backBtn){
       volverAHoyElApunte();
-      back(); return;
+      regresar(); return;
     }
     var tabbar = e.target.closest('[data-tabbar]');
     if(tabbar){
@@ -3356,7 +3374,10 @@
   // escrito que perder.
   function alVolverALaApp(){
     if(document.hidden) return;
-    if(elDiaCambio()) ponerseAlDia();
+    if(!elDiaCambio()) return;
+    // Con un plan a medio escribir no se recarga por debajo: sale el aviso.
+    if(typeof planSinGuardar === 'function' && planSinGuardar()){ vigilarElDia(); return; }
+    ponerseAlDia();
   }
   document.addEventListener('visibilitychange', alVolverALaApp);
   window.addEventListener('focus', alVolverALaApp);
@@ -5736,8 +5757,12 @@
     return d.borrado.then(function(entro){
       if(!entro || comidaActual !== d.comida || isoDe(diaDeApunte()) !== dia) return;
       var a = Object.assign({}, d.a);
-      delete a.id; delete a.subiendo; delete a.quitado;
+      delete a.id; delete a.subiendo; delete a.quitado; delete a.delPlan;
       agregarAlimento(a, { calla: true });
+      // Era del plan: vuelve a estar apuntado allí.
+      if(d.a.delPlan && a.subiendo) a.subiendo.then(function(){
+        if(a.id) anotarDelPlan(d.a.delPlan, a.id, '');
+      });
       var l = COMIDAS[d.comida];
       l.splice(d.donde, 0, l.pop());       // a su sitio, no al final
       pintarComida();
@@ -6395,7 +6420,7 @@
     quitado.quitado = true;
     var borrado = Promise.resolve(quitado.subiendo).then(function(){
       return quitado.id && sesion ? sbQuitarAlimento(quitado.id) : null;
-    }).then(function(){ return true; }, function(e){
+    }).then(function(){ quitado.delPlan = soltarDelPlan(quitado.id); return true; }, function(e){
         quitado.quitado = false;
         // A su sitio, no al final. Con `push`, borrar el primero de tres y
         // que fallara lo devolvía el tercero: la lista queda distinta de
@@ -11876,6 +11901,8 @@
       try{ localStorage.removeItem(PLAN_KEY); }catch(e){}
       try{ localStorage.removeItem(CODIGOS_KEY); }catch(e){}
       try{ localStorage.removeItem(SUPER_KEY); }catch(e){}
+      try{ localStorage.removeItem(LECTURAS_KEY); }catch(e){}
+      try{ localStorage.removeItem(CAMBIO_KEY); }catch(e){}
       goto('registro', false);
     });
   });
@@ -14224,13 +14251,16 @@
     var hayParaHoy = comidas.some(function(c){ return c.dia === hoyN; });
     var esHoy = MI_PLAN.diaVisto === hoyN || !hayParaHoy;
 
+    if(esHoy) delDia = delDia.map(conCambio);
+
     var platos = delDia.length
       ? delDia.map(function(c){
           var m = MOMENTOS.filter(function(x){ return x.k === c.momento; })[0];
           return '<div class="plan-comida">' +
-            '<div class="plan-momento">' + iconoMomento(m) + c.momento + '</div>' +
+            '<div class="plan-momento">' + iconoMomento(m) + c.momento +
+              (c.cambiada ? '<i>cambiada solo por hoy</i>' : '') + '</div>' +
             '<div class="plan-texto">' + escapar(c.texto) + '</div>' +
-            (esHoy ? botonDeApuntar(c.momento) : '') + '</div>';
+            (esHoy ? '<div class="plan-acciones">' + botonDeApuntar(c.momento) + botonDeCambiar(c) + '</div>' : '') + '</div>';
         }).join('')
       : '<div class="plan-comida"><div class="plan-texto">' +
         'Para el ' + escapar(String(MI_PLAN.diaVisto || '').toLowerCase()) +
@@ -14826,11 +14856,11 @@
     return !!marcasDeApuntado()[claveApuntado(momento)];
   }
 
-  function marcarApuntado(momento){
+  function marcarApuntado(momento, ids){
     if(!sesion || !sesion.user) return;
     try{
       var hechas = marcasDeApuntado();
-      hechas[claveApuntado(momento)] = 1;
+      hechas[claveApuntado(momento)] = ids || 1;
       // Solo lo de hoy: si no, esto crece para siempre en un teléfono.
       var hoy = isoDe(HOY) + '|';
       Object.keys(hechas).forEach(function(k){
@@ -14840,6 +14870,141 @@
         JSON.stringify({ dueno: sesion.user.id, hechas: hechas }));
     }catch(e){}
   }
+
+  // LA MARCA SABE QUÉ ALIMENTOS PUSO. Sin eso, quitarlos en el Diario
+  // dejaba el plan diciendo «Apuntado hoy» sin forma de volver a apuntar.
+  function anotarDelPlan(momento, id, texto){
+    var m = marcasDeApuntado()[claveApuntado(momento)];
+    marcarApuntado(momento, { ids: ((m && m.ids) || []).concat(id), de: huellaTexto(texto) });
+  }
+  // Se quitó `id` del Diario. Devuelve la marca que tenía, o nada. Con el
+  // último se va la marca, y también lo que se leyó: si se quitó porque
+  // estaba mal leído, la siguiente vez se vuelve a preguntar.
+  function soltarDelPlan(id){
+    if(!id || !sesion || !sesion.user) return null;
+    var hechas = marcasDeApuntado(), era = null;
+    Object.keys(hechas).forEach(function(k){
+      var m = hechas[k];
+      if(!m.ids || m.ids.indexOf(id) < 0) return;
+      era = k.split('|')[1];
+      m.ids = m.ids.filter(function(x){ return x !== id; });
+      if(!m.ids.length){ delete hechas[k]; olvidarLectura(m.de); }
+    });
+    if(!era) return null;
+    try{ localStorage.setItem(PLANAP_KEY, JSON.stringify({ dueno: sesion.user.id, hechas: hechas })); }
+    catch(e){}
+    return era;
+  }
+
+  // ---- LO QUE LA IA YA LEYÓ ----
+  //
+  //  El mismo plato se repite cada semana y cada «Me comí esto» gastaba otra
+  //  consulta en leer el mismo texto. Se guarda por el texto EXACTO: si el
+  //  plan cambia una coma, se vuelve a preguntar.
+  // En modo privado `localStorage` falla siempre: entonces se pregunta otra
+  // vez y ya. Por eso estos `catch` callan.
+  var LECTURAS_KEY = 'macros.planlecturas';
+
+  function lecturas(){
+    try{
+      var g = JSON.parse(localStorage.getItem(LECTURAS_KEY) || 'null');
+      if(g && sesion && sesion.user && g.dueno === sesion.user.id) return g.lista || [];
+    }catch(e){}
+    return [];
+  }
+  function ponerLecturas(lista){
+    try{ localStorage.setItem(LECTURAS_KEY, JSON.stringify({ dueno: sesion.user.id, lista: lista.slice(-60) })); }
+    catch(e){}
+  }
+  function lecturaDe(texto){
+    var l = lecturas().filter(function(x){ return x.t === texto; })[0];
+    return l ? l.a.map(function(a){ return prepararAlimento(Object.assign({}, a)); }) : null;
+  }
+  function guardarLectura(texto, alimentos){
+    ponerLecturas(lecturas().filter(function(x){ return x.t !== texto; }).concat({
+      t: texto,
+      a: alimentos.map(function(a){
+        return { n: a.n, u: a.u, cant: a.cant, P: a.P, C: a.C, G: a.G, A: a.A || 0, seguridad: a.seguridad };
+      })
+    }));
+  }
+  function olvidarLectura(huella){
+    ponerLecturas(lecturas().filter(function(x){ return huellaTexto(x.t) !== huella; }));
+  }
+
+  // ---- CAMBIAR UNA COMIDA, SOLO POR HOY ----
+  //
+  //  Por otra del mismo momento que ya está en el plan: mismas metas, y sin
+  //  IA. El plan no se toca; se guarda en el teléfono y mañana no existe.
+  var CAMBIO_KEY = 'macros.plancambio';
+
+  function cambiosDeHoy(){
+    try{
+      var g = JSON.parse(localStorage.getItem(CAMBIO_KEY) || 'null');
+      if(g && sesion && sesion.user && g.dueno === sesion.user.id && g.fecha === isoDe(HOY)) return g.cambios || {};
+    }catch(e){}
+    return {};
+  }
+  function comidaOriginal(momento, dia){
+    return ((MI_PLAN && MI_PLAN.comidas) || []).filter(function(x){
+      return x.momento === momento && (!x.dia || x.dia === dia); })[0] || null;
+  }
+  // La que toca de verdad: la del plan, o la que eligió hoy en su lugar. Si
+  // el plan cambió y esa ya no está, vale la del plan.
+  function conCambio(c){
+    var t = c && cambiosDeHoy()[(c.dia || '') + '|' + c.momento];
+    if(!t || t === c.texto) return c;
+    var otra = MI_PLAN.comidas.filter(function(x){ return x.momento === c.momento && x.texto === t; })[0];
+    return otra ? Object.assign({}, otra, { dia: c.dia, cambiada: true }) : c;
+  }
+  function opcionesDeCambio(c){
+    var ahora = conCambio(c).texto, vistos = {}, out = [];
+    [c].concat(MI_PLAN.comidas).forEach(function(x){
+      if(x.momento !== c.momento || !x.texto || x.texto === ahora || vistos[x.texto]) return;
+      vistos[x.texto] = 1;
+      out.push({ texto: x.texto, de: x === c ? 'La que tocaba' : 'Del ' + String(x.dia || '').toLowerCase() });
+    });
+    return out;
+  }
+  function botonDeCambiar(c){
+    var o = c && comidaOriginal(c.momento, c.dia);
+    if(!o || yaApuntado(c.momento) || !opcionesDeCambio(o).length) return '';
+    return '<button class="plan-cambiar" data-cambiar="' + escapar(c.momento) + '">Cambiar</button>';
+  }
+
+  var cambiando = null;
+  function cerrarCambiar(){
+    cambiando = null;
+    document.getElementById('cambiarSheet').classList.remove('open');
+  }
+  function abrirCambiar(momento){
+    var c = comidaOriginal(momento, MI_PLAN.diaVisto || diaDeHoy());
+    if(!c || yaApuntado(momento)) return;
+    cambiando = { c: c, opciones: opcionesDeCambio(c) };
+    document.getElementById('cambiarTitulo').textContent = 'Cambiar ' + momento.toLowerCase();
+    document.getElementById('cambiarLista').innerHTML = cambiando.opciones.map(function(o, i){
+      return '<button class="cambiar-op" data-cambio="' + i + '"><small>' + escapar(o.de) + '</small>' +
+             escapar(o.texto) + '</button>';
+    }).join('');
+    document.getElementById('cambiarLista').scrollTop = 0;
+    document.getElementById('cambiarSheet').classList.add('open');
+  }
+  function elegirCambio(i){
+    var o = cambiando && cambiando.opciones[i], c = cambiando && cambiando.c;
+    cerrarCambiar();
+    if(!o || !sesion || !sesion.user) return;
+    var todos = cambiosDeHoy(), k = (c.dia || '') + '|' + c.momento;
+    if(o.texto === c.texto) delete todos[k]; else todos[k] = o.texto;
+    try{ localStorage.setItem(CAMBIO_KEY, JSON.stringify({ dueno: sesion.user.id, fecha: isoDe(HOY), cambios: todos })); }
+    catch(e){ toast('toastPlan', 'No se pudo cambiar: no hay sitio en el teléfono'); }
+    pintarMiPlan();
+  }
+  document.getElementById('cambiarNo').addEventListener('click', cerrarCambiar);
+  document.getElementById('cambiarSheet').addEventListener('click', function(e){
+    if(e.target === this){ cerrarCambiar(); return; }
+    var b = e.target.closest('[data-cambio]');
+    if(b) elegirCambio(Number(b.dataset.cambio));
+  });
 
   function botonDeApuntar(momento){
     // El snack YA tiene su fila desde el 15-dic-2026, así que este aviso
@@ -14863,6 +15028,7 @@
              (!x.dia || x.dia === (MI_PLAN.diaVisto || diaDeHoy()));
     })[0];
     if(!c || !c.texto){ toast('toastPlan', 'Esa comida no tiene nada escrito'); return; }
+    c = conCambio(c);
 
     // SE MARCA ANTES DE EMPEZAR, no al terminar. Entre la pulsación y la
     // respuesta hay treinta segundos de modelo, y en ese rato el botón
@@ -14872,7 +15038,9 @@
     marcarApuntado(momento);
     if(btn){ btn.disabled = true; btn.textContent = 'Apuntando…'; }
 
-    iaLlamar({
+    // Ya leído otra vez: al momento, sin consulta y también sin señal.
+    var leido = lecturaDe(c.texto);
+    (leido ? Promise.resolve(leido) : iaLlamar({
       accion: 'chat',
       mensajes: [{ rol: 'yo', texto: 'Apunta esto que me acabo de comer: ' + c.texto }],
       macros: macrosDeHoy(),
@@ -14884,7 +15052,9 @@
 
       var lista = alimentosDeRespuesta(r);
       if(!lista.length) throw new Error('No pude leer esa comida.');
-
+      guardarLectura(c.texto, lista);
+      return lista;
+    })).then(function(lista){
       // Uno detrás de otro y apuntando por dónde va, igual que el chat: si
       // el tercero falla, los dos primeros YA ESTÁN en el servidor y
       // volver a empezar los apuntaría otra vez.
@@ -14895,6 +15065,7 @@
             if(fila) a.id = fila.id;
             COMIDAS[momento].push(a);
             sumarAlRegistro(a, 1);
+            anotarDelPlan(momento, a.id, c.texto);
             hechos++;
           });
         });
@@ -15233,6 +15404,8 @@
 
     var ap = e.target.closest('[data-apunta]');
     if(ap){ apuntarComidaDelPlan(ap.dataset.apunta, ap); return; }
+    var cam = e.target.closest('[data-cambiar]');
+    if(cam){ abrirCambiar(cam.dataset.cambiar); return; }
 
     var b = e.target.closest('[data-verdia]');
     if(!b) return;
@@ -15800,6 +15973,21 @@
     pintarEditorComidas();
   });
 
+  // ¿HAY ALGO EN EL EDITOR QUE NO ESTÉ GUARDADO? Se compara con lo que se
+  // cargó. Sin nada cargado contra lo que comparar, cuenta lo que haya.
+  function firmaPlan(){
+    return JSON.stringify([
+      document.getElementById('peNombre').value.trim(),
+      document.getElementById('peNota').value.trim(),
+      leerEditorPlan().map(function(c){ return [c.dia, c.momento, c.texto.replace(/\r\n/g, '\n').trim()]; })
+    ]);
+  }
+  function planSinGuardar(){
+    if(!planEditando || stack.indexOf('planedit') < 0) return false;
+    if(planEditando.armando) return true;
+    return planEditando.base ? firmaPlan() !== planEditando.base : leerEditorPlan().length > 0;
+  }
+
   // ABRIR EL EDITOR Y PREPARARLO SON DOS COSAS.
   //
   //  Copiar un plan a otra persona hace todo esto —cambiar el título, sus
@@ -15874,6 +16062,7 @@
       // juntar dos que antes no coincidían.
       planComidas = juntarPorMomento(planComidas);
       pintarEditorComidas();
+      planEditando.base = firmaPlan();
 
       // Y SI SE ESCRIBIÓ PARA OTRAS CALORÍAS, SE DICE AQUÍ. Es donde se
       // arregla: abres el plan de alguien, lees que se hizo para 2.001 y que
@@ -15933,13 +16122,24 @@
   //  Solo cambia en el plan de uno mismo. Los de los demás se arman enteros
   //  —no hay diario suyo con el que saber por dónde van—, así que ahí el
   //  botón sigue diciendo lo de siempre.
+  //
+  // Y si el armado se cortó a la mitad, SOLO LOS QUE FALTARON: `faltan` lo
+  // deja escrito `generarPlan`. Antes se volvía a armar todo, y a cobrar.
+  function diasPorArmar(){
+    var mios = sesion && planEditando && planEditando.userId === sesion.user.id;
+    var dias = mios ? diasQueQuedan() : DIAS_SEMANA.slice();
+    var faltan = planEditando && planEditando.faltan;
+    var resto = faltan ? dias.filter(function(d){ return faltan.indexOf(d) >= 0; }) : [];
+    return resto.length ? { n: resto.length, faltan: true } : { n: dias.length, faltan: false };
+  }
+
   function pintarBotonArmar(){
     var b = document.getElementById('peGenerarSemana');
     if(!b) return;
-    var mios = sesion && planEditando && planEditando.userId === sesion.user.id;
-    var n = mios ? diasQueQuedan().length : 7;
+    var d = diasPorArmar(), n = d.n;
     textoDeBoton(b, n >= 7 ? 'Armar la semana'
-                           : 'Armar los ' + n + ' días que quedan');
+      : n === 1 ? 'Armar el día que ' + (d.faltan ? 'falta' : 'queda')
+                : 'Armar los ' + n + ' días que ' + (d.faltan ? 'faltan' : 'quedan'));
   }
 
   function pintarBotonCopiar(){
@@ -16125,6 +16325,19 @@
   document.getElementById('peCopiar').addEventListener('click', function(){
     var otros = otrosClientes();
     if(!otros.length){ toast('toastPlan', 'No tienes a nadie más inscrito'); return; }
+    // Copiar convierte este editor en el de la otra persona: lo que no
+    // esté guardado aquí se iría sin avisar.
+    if(planSinGuardar()){
+      preguntar('Este plan no está guardado',
+        'Al copiarlo, el editor pasa a ser el de la otra persona y los cambios de este se pierden. ' +
+        'Si los quieres, cancela y guarda primero.',
+        'Copiar sin guardar', true).then(function(si){ if(si) elegirYCopiar(otros); });
+      return;
+    }
+    elegirYCopiar(otros);
+  });
+
+  function elegirYCopiar(otros){
     // Una sola persona: no hay nada que elegir, se pregunta y ya.
     if(otros.length === 1){
       // CON EL CORREO DETRÁS, SIEMPRE. En esta casa hay dos Eduardo —el
@@ -16139,7 +16352,7 @@
       return;
     }
     elegirPersona(otros).then(function(quien){ if(quien) copiarPlanA(quien); });
-  });
+  }
 
   // La hoja de «¿a quién?». Mismas filas que la lista de la pestaña Plan.
   //
@@ -16568,11 +16781,15 @@
     if(!planEditando || !sesion) return;
     ARMAR.semana = !!semana;
     var sub = document.getElementById('armarSub');
+    // Lo tecleado en el día que se ve se guarda en la lista: al armar otros
+    // días se repinta el editor desde ella.
+    volcarDiaActual();
     if(sub){
-      var n = (sesion && planEditando.userId === sesion.user.id)
-                ? diasQueQuedan().length : 7;
+      var d = diasPorArmar(), n = d.n;
       sub.textContent = semana
-        ? (n >= 7 ? 'La semana entera' : 'Los ' + n + ' días que quedan')
+        ? (n >= 7 ? 'La semana entera'
+          : n === 1 ? 'El día que ' + (d.faltan ? 'falta' : 'queda')
+                    : 'Los ' + n + ' días que ' + (d.faltan ? 'faltan' : 'quedan'))
         : 'El día que estás viendo';
     }
     llenarHojaArmar();
@@ -16590,6 +16807,8 @@
     //  nombre y las llaves de IA de quien se acabara de abrir.
     var quien = planEditando.userId;
     var suNombre = planEditando.nombre;
+    var ficha = planEditando;
+    ficha.armando = true;
 
     var btn = document.getElementById(semana ? 'peGenerarSemana' : 'peGenerar');
     var textoOriginal = btn.textContent;
@@ -16629,7 +16848,10 @@
         // ramal de un solo día se va por el `return` de la línea siguiente.
         planCalArmada = base.calorias;
 
-        if(!semana) return iaLlamar(base).then(function(r){ volcarPlan(r, quien, semana, null); });
+        if(!semana) return iaLlamar(base).then(function(r){
+          volcarPlan(r, quien, semana, null);
+          if(ficha.faltan) ficha.faltan = ficha.faltan.filter(function(d){ return d !== planDia; });
+        });
 
         // ---- QUÉ DÍAS SE ARMAN, Y CON CUÁNTAS CALORÍAS ----
         //
@@ -16725,9 +16947,20 @@
         //
         //  Y partido, lo que sí sale SE QUEDA: si el tercero se cae, los
         //  cuatro días de antes están escritos y solo se pide el resto.
+        // LO QUE FALTÓ LA VEZ PASADA, y nada más. Los que ya están puestos
+        // viajan como «ya hechos» para que no repita platos.
+        var puestas = [];
+        if(ficha.faltan){
+          var resto = aArmar.filter(function(d){ return ficha.faltan.indexOf(d) >= 0; });
+          if(resto.length){
+            puestas = planComidas.filter(function(c){
+              return aArmar.indexOf(c.dia) >= 0 && resto.indexOf(c.dia) < 0; });
+            aArmar = resto;
+          }
+        }
         var trozos = [];
         for(var ti = 0; ti < aArmar.length; ti += 2) trozos.push(aArmar.slice(ti, ti + 2));
-        var hechas = [], paso = 0;
+        var hechas = puestas, paso = 0;
         var huecos = compensa ? huecosDeLaSemana() : [];
 
         // «FAILED TO FETCH» NO DICE NADA, Y ES LO ÚNICO QUE QUEDABA.
@@ -16746,7 +16979,9 @@
         //  Hubo que ir a los registros del panel a juntar relojes a mano,
         //  y aun así quedó sin saberse. Que lo diga el error.
         var siguiente = function(){
-          if(paso >= trozos.length) return Promise.resolve();
+          // Salió del editor: los viajes que quedan no se piden ni se pagan.
+          if(planEditando !== ficha) return Promise.resolve('cancelado');
+          if(paso >= trozos.length){ ficha.faltan = null; return Promise.resolve(); }
           var dias = trozos[paso++];
           var cual = paso, arranque = Date.now();
           textoDeBoton(btn, 'Armando… ' + paso + ' de ' + trozos.length);
@@ -16808,6 +17043,7 @@
 
         return arrancar()['catch'](function(e){
           if(hechas.length){
+            ficha.faltan = [].concat.apply([], trozos.slice(paso - 1));
             e.message = traducirError(e.message) + ' Lo que ya salió se ' +
                         'quedó puesto: vuelve a pulsar para el resto.';
             // Ya está dicho en español. Volver a traducirlo abajo no
@@ -16831,8 +17067,10 @@
         apuntarFallo(semana ? 'plan_semana' : 'plan_dia', e);
       })
       .then(function(){
+        ficha.armando = false;
         btn.disabled = false;
         textoDeBoton(btn, textoOriginal);
+        pintarBotonArmar();
       });
   }
 

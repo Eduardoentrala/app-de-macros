@@ -242,7 +242,7 @@ console.log('\n8. Y TU RENGLÓN ABRE TU FICHA, COMO EL DE TODOS');
   // de ayer ya descontado. El botón solo cuenta los días que faltan en el
   // plan de uno mismo, así que esto solo le sirve si su renglón llega a
   // la ficha — que es lo que se acaba de arreglar.
-  const armar = fn('function pintarBotonArmar(');
+  const armar = fn('function diasPorArmar(');
   ok(/planEditando\.userId === sesion\.user\.id/.test(armar),
      'y el botón de armar cuenta los días que quedan en el plan propio');
   ok(/diasQueQuedan\(\)/.test(armar),

@@ -23,7 +23,7 @@ const monta = ({ filas = [], falla = {} } = {}) => {
     function escapar(t){ return String(t); } function ajustarApuntado(){} function pintarFilasComidas(){} function pintarSelectorDia(){}
     function toast(_, t){ r.avisos.push(t); } function traducirError(m){ return m; } function sinConexion(){ return false; } function actualizarSemana(){} function volverA(){}
     function actualizarMetas(){} function pintarRacha(){} function desencolar(){ return false; } function idNuevo(){ return 'n' + (++n); }
-    function lineaComida(){ return ''; } function abrirCantidad(){}
+    function lineaComida(){ return ''; } function abrirCantidad(){} function soltarDelPlan(){ return null; }
     function sbFetch(ruta, op){
       op = op || {}; var id = (/id=eq\\.(\\w+)$/.exec(ruta) || [])[1];
       return new Promise(function(si, no){ setTimeout(function(){
