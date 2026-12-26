@@ -87,6 +87,23 @@
   background:rgba(0,0,0,.55);color:#fff;font-size:14px;cursor:pointer;display:flex;
   align-items:center;justify-content:center;
 }
+/* La de la última vez, para repetir postura. Tenue: el hueco sigue vacío. */
+.foto-lienzo .foto-guia{position:absolute;inset:0;opacity:.28;}
+.foto-guia + .foto-vacia{position:relative;}
+.foto-guia ~ .foto-rotulo{color:var(--ink-soft);}
+.foto-fallo{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  background:rgba(0,0,0,.45);color:#fff;font:700 13px/1.2 sans-serif;
+}
+.foto-fallo button{border:none;border-radius:12px;min-height:44px;padding:0 16px;background:#fff;color:#111;font:800 13.5px/1 sans-serif;cursor:pointer;}
+.foto-espera{
+  grid-column:1/-1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  text-align:center;color:var(--ink-faint);font:500 14px/1.45 sans-serif;
+}
+.foto-espera p{margin:0;}
+.foto-espera button{border:none;border-radius:12px;min-height:44px;padding:0 18px;background:var(--pill-bg);color:var(--ink);font:700 14px/1 sans-serif;cursor:pointer;}
+.foto-deshacer{bottom:96px;}
+.cal-arrow:disabled{opacity:.3;cursor:default;}
 .foto-info{margin-top:6px;}
 
 /* ---- Plan de comida ----
@@ -572,11 +589,15 @@
   width:100%;margin-top:6px;border:1.5px solid var(--line);background:var(--app-bg);border-radius:11px;
   padding:10px;font:700 16px/1 sans-serif;color:var(--ink);
 }
+/* Cuál se está viendo: la marca se ponía y no se pintaba. */
+#cmpPose button.active{background:var(--ink);color:var(--card-bg);border-color:var(--ink);}
 .cmp-modo{margin:10px 0 0;}
 .cmp-lado{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px 16px;}
 .cmp-foto{background:var(--card-bg);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);cursor:zoom-in;}
-.cmp-foto .foto-lienzo{aspect-ratio:.72;}
-.cmp-foto b{display:block;padding:9px 10px;font:700 11.5px/1 sans-serif;color:var(--ink-faint);text-align:center;}
+.cmp-foto .foto-lienzo{aspect-ratio:.72;height:auto;}   /* con el 100% heredado, el pie quedaba recortado */
+.cmp-foto b,.cmp-pies b{display:block;padding:9px 10px;font:700 11.5px/1 sans-serif;color:var(--ink-faint);text-align:center;}
+.cmp-foto b span,.cmp-pies b span{display:block;margin-top:6px;font:800 15px/1 sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;}
+.cmp-pies{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:-6px 16px 0;}
 .cmp-slider{
   position:relative;margin:14px 16px;border-radius:16px;overflow:hidden;background:var(--app-bg);
   box-shadow:var(--shadow);aspect-ratio:.72;cursor:ew-resize;user-select:none;touch-action:none;
@@ -602,6 +623,10 @@
   display:flex;align-items:center;justify-content:space-between;padding:14px 16px;color:#fff;
   font:700 13px/1 sans-serif;
 }
+.visor-top span{flex:1;}
+.visor-top{gap:10px;}
+.visor-top button.visor-cambiar{width:auto;border-radius:16px;padding:0 14px;font:700 13px/1 sans-serif;}
+.visor-cambiar[hidden]{display:none;}
 .visor-top button{background:rgba(255,255,255,.15);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:15px;cursor:pointer;}
 .visor-lienzo{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none;}
 .visor-lienzo img{max-width:100%;max-height:100%;transform-origin:center center;cursor:grab;}

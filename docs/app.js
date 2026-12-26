@@ -110,6 +110,8 @@
     views.forEach(function(v){ v.classList.toggle('active', v.dataset.view === id); });
     if(id === 'ejercicio' || id === 'misejercicios') pintarAvance();
     if(DESHACER) cerrarDeshacer();
+    if(FOTO_QUITADA) confirmarQuitar();
+    if(id === 'fotos' || id === 'comparar') refrescarFotos();
     if(typeof verDiaActivo === 'function') verDiaActivo();
     // Al mostrarse la pantalla ya se puede medir el ancho: revisar las flechas
     if(typeof refrescarFlechas === 'function') setTimeout(refrescarFlechas, 0);
@@ -12519,6 +12521,8 @@
       // La siguiente cuenta que entrara en este teléfono abría el chat y
       // leía la conversación de la anterior.
       IA_MSGS.length = 0;
+      vaciarFotos();
+      ANALISIS = null; pintarAnalisis();
       try{ localStorage.removeItem(PLAN_KEY); }catch(e){}
       try{ localStorage.removeItem(CODIGOS_KEY); }catch(e){}
       try{ localStorage.removeItem(SUPER_KEY); }catch(e){}
@@ -12623,7 +12627,17 @@
   // Se vuelve a anclar al cargar el perfil, porque aquí `inicioSemana`
   // todavía es el lunes por defecto.
   var semanaFoto = inicioDeMiSemana();
-  var poseEnCurso = null;
+  // El hueco que se tocó, con su semana. Se apunta al tocarlo y no al guardar:
+  // mientras se elige y se comprime la foto se puede pasar a otra semana, y
+  // caía en la que hubiera en pantalla.
+  var huecoEnCurso = null;
+
+  var FOTOS_DE = null;         // de quién son las que hay en memoria
+  var FOTOS_FALLO = false;     // no se pudieron traer: no es lo mismo que no tener
+  var FOTOS_CUANDO = 0;        // cuándo se firmaron los enlaces, que caducan
+  var FOTOS_VUELTA = 0;        // sube con cada cambio hecho aquí
+  var trayendoFotos = null;
+  var FOTO_QUITADA = null;     // la que aún se puede deshacer
 
   function soportaWebp(){
     try{ return document.createElement('canvas').toDataURL('image/webp').indexOf('image/webp') === 0; }
@@ -12832,14 +12846,18 @@
       method:'POST',
       headers:{ 'Content-Type':'application/json' },
       body: JSON.stringify({ expiresIn: 3600, paths: rutas })
-    }).then(function(r){ return r.ok ? r.json() : []; })
-      .then(function(arr){
+    }).then(function(r){
+      // SI NO SE PUEDE FIRMAR, SE DICE. Devolver una lista vacía enseñaba
+      // «0 / 4», como si no hubiera fotos, e invitaba a subirlas otra vez.
+      if(!r.ok) throw new Error('no pude abrir tus fotos (' + r.status + ')');
+      return r.json();
+    }).then(function(arr){
         var m = {};
         (arr || []).forEach(function(x){
           if(x.signedURL) m[x.path] = SB_URL + '/storage/v1' + x.signedURL;
         });
         return m;
-      })['catch'](function(){ return {}; });
+      });
   }
 
   // Carga las fichas y las convierte en lo que la pantalla ya sabe pintar.
@@ -12859,9 +12877,9 @@
         return sbFirmar(fs.map(function(f){ return f.storage_path; })).then(function(urls){
           var out = {};
           fs.forEach(function(f){
-            if(!urls[f.storage_path]) return;
+            // Sin enlace también cuenta: la foto existe aunque no se vea.
             (out[f.week_key] = out[f.week_key] || {})[f.pose] = {
-              src: urls[f.storage_path], bytes: Number(f.bytes) || 0,
+              src: urls[f.storage_path] || '', bytes: Number(f.bytes) || 0,
               w: f.width || 0, h: f.height || 0, tipo: 'image/webp'
             };
           });
@@ -12895,7 +12913,123 @@
     return claveSemana(d);
   }
 
+  // --- Traerlas ---
+  function vaciarFotos(){
+    Object.keys(FOTOS).forEach(function(k){ delete FOTOS[k]; });
+    FOTOS_LISTAS = FOTOS_FALLO = false;
+    FOTOS_DE = trayendoFotos = huecoEnCurso = null;
+    if(FOTO_QUITADA){ clearTimeout(FOTO_QUITADA.reloj); FOTO_QUITADA = null; }
+    document.getElementById('fotoDeshacer').classList.remove('show');
+    visor.hidden = true; visorImg.removeAttribute('src');
+    repintarFotos();
+  }
+
+  // Todo lo que enseña fotos, con lo que haya ahora.
+  function repintarFotos(){
+    pintarFotos(); llenarSelectores();
+    if(document.querySelector('[data-view="comparar"].active')) pintarComparacion();
+    if(!visor.hidden) ponerEnVisor();
+  }
+
+  // Resuelve a true si llegaron.
+  function traerFotos(){
+    if(!sesion || !sesion.user) return Promise.resolve(false);
+    if(trayendoFotos) return trayendoFotos;
+    var yo = sesion.user.id;
+    FOTOS_DE = yo; FOTOS_FALLO = false;
+    if(!FOTOS_LISTAS) pintarFotos();
+
+    // Si aquí se cambió algo mientras venían, lo que llega ya es viejo.
+    var pedir = function(vez){
+      var vuelta = FOTOS_VUELTA;
+      return sbCargarFotos().then(function(mapa){
+        return vuelta !== FOTOS_VUELTA && vez < 3 ? pedir(vez + 1) : mapa;
+      });
+    };
+    var esta = trayendoFotos = pedir(1).then(function(mapa){
+      if(trayendoFotos !== esta) return false;            // se cambió de cuenta
+      trayendoFotos = null;
+      // Las que están subiendo o no subieron solo existen aquí.
+      Object.keys(FOTOS).forEach(function(k){
+        Object.keys(FOTOS[k]).forEach(function(p){
+          var f = FOTOS[k][p];
+          if(!f.subiendo && !f.fallo) return;
+          mapa[k] = mapa[k] || {};
+          f.antes = mapa[k][p];
+          mapa[k][p] = f;
+        });
+        delete FOTOS[k];
+      });
+      // Y la que se acaba de quitar sigue en la base unos segundos.
+      var q = FOTO_QUITADA;
+      if(q && !q.foto.fallo && mapa[q.clave]) delete mapa[q.clave][q.pose];
+      Object.keys(mapa).forEach(function(k){ FOTOS[k] = mapa[k]; });
+      FOTOS_LISTAS = true;
+      FOTOS_CUANDO = Date.now();
+      repintarFotos();
+      return true;
+    })['catch'](function(e){
+      if(trayendoFotos !== esta) return false;
+      trayendoFotos = null;
+      if(!sinConexion(e)) apuntarFallo('cargar_fotos', e);
+      // Con fotos ya en pantalla se queda lo que hay.
+      if(!FOTOS_LISTAS){ FOTOS_FALLO = true; pintarFotos(); }
+      return false;
+    });
+    return esta;
+  }
+
+  // Los enlaces valen una hora. Con la app abierta desde la mañana, por la
+  // tarde las fotos salían rotas.
+  function refrescarFotos(cadaCuanto){
+    if(FOTOS_LISTAS && Date.now() - FOTOS_CUANDO > (cadaCuanto || 50 * 60000)) traerFotos();
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden) confirmarQuitar(); else refrescarFotos();
+  });
+  // `error` no sube por el árbol: hay que oírlo en la bajada.
+  ['fotoGrid', 'cmpArea', 'visor'].forEach(function(id){
+    document.getElementById(id).addEventListener('error', function(){ refrescarFotos(60000); }, true);
+  });
+
   // --- Pantalla de fotos ---
+  // Guardadas de verdad. Una que no subió no cuenta.
+  function cuantasFotos(clave){
+    var set = FOTOS[clave] || {};
+    return Object.keys(set).filter(function(p){ return !set[p].fallo; }).length;
+  }
+
+  // La última de esa pose antes de esta semana: se ve tenue en el hueco para
+  // repetir postura y distancia, que es lo que hace comparables dos fotos.
+  function fotoGuia(clave, pose){
+    var ks = Object.keys(FOTOS).filter(function(k){
+      return k < clave && FOTOS[k][pose] && FOTOS[k][pose].src;
+    }).sort();
+    return ks.length ? FOTOS[ks[ks.length - 1]][pose].src : '';
+  }
+
+  function htmlHueco(p, f, guia){
+    var dentro, encima = '';
+    if(!f){
+      dentro = (guia ? '<img class="foto-guia" src="' + escapar(guia) + '" alt="">' : '') +
+               '<div class="foto-vacia"><b>＋</b></div>';
+    }else{
+      dentro = f.src ? '<img src="' + escapar(f.src) + '" alt="' + escapar(p.t) + '">'
+                     : '<div class="foto-vacia">No se pudo ver</div>';
+      if(f.fallo) encima = '<div class="foto-fallo"><span>No se subió</span>' +
+        '<button data-reintentar-foto="' + p.k + '">Reintentar</button></div>';
+      else if(f.subiendo) encima = '<div class="foto-fallo"><span>Subiendo…</span></div>';
+    }
+    return '<div class="foto-slot' + (f ? ' llena' : '') + '" data-pose="' + p.k + '">' +
+      '<div class="foto-lienzo">' + dentro +
+        // Dentro del recuadro, no debajo: es lo que dice qué foto va en
+        // ese hueco, y ahí es donde se mira antes de subirla.
+        '<span class="foto-rotulo">' + p.t + '</span>' + encima +
+      '</div>' +
+      (f && !f.subiendo ? '<button class="foto-quitar" data-quitar-foto="' + p.k + '" aria-label="Quitar">✕</button>' : '') +
+    '</div>';
+  }
+
   function pintarFotos(){
     var clave = claveSemana(semanaFoto);
     var set = FOTOS[clave] || {};
@@ -12905,108 +13039,146 @@
     document.getElementById('fotoSemLabel').textContent =
       'Semana ' + (semanaDelPrograma(semanaFoto) || numSemana(lunesDe(semanaFoto)));
     document.getElementById('fotoSemRango').textContent = rangoSemana(semanaFoto);
-    document.getElementById('fotoCuenta').textContent = POSES.filter(function(p){ return set[p.k]; }).length + ' / 4';
+    document.getElementById('fotoCuenta').textContent = FOTOS_LISTAS ? cuantasFotos(clave) + ' / 4' : '—';
+    // Más allá de tu semana no hay nada que fotografiar todavía.
+    document.getElementById('fotoNext').disabled = clave >= claveDeMisFotos();
 
-    document.getElementById('fotoGrid').innerHTML = POSES.map(function(p){
-      var f = set[p.k];
-      return '<div class="foto-slot'+(f?' llena':'')+'" data-pose="'+p.k+'">'+
-        '<div class="foto-lienzo">'+
-          (f ? '<img src="'+escapar(f.src)+'" alt="'+escapar(p.t)+'">'
-             : '<div class="foto-vacia"><b>＋</b></div>')+
-          // Dentro del recuadro, no debajo: es lo que dice qué foto va en
-          // ese hueco, y ahí es donde se mira antes de subirla.
-          '<span class="foto-rotulo">'+p.t+'</span>'+
-        '</div>'+
-        // Aquí había un pie con el nombre de la pose y el tamaño del
-        // archivo. Nunca se vio: la rejilla reparte el alto disponible, el
-        // lienzo se lo lleva entero y el pie caía 25 px por debajo del
-        // recuadro, recortado. Por eso no había etiquetas en ningún hueco.
-        //
-        // No se le hace sitio: Fotos cabe en una pantalla y eso costó
-        // trabajo. El nombre ya va dentro, y el peso del archivo es un
-        // detalle que la tarjeta de abajo ya explica.
-        (f ? '<button class="foto-quitar" data-quitar-foto="'+p.k+'" aria-label="Quitar">✕</button>' : '')+
-      '</div>';
-    }).join('');
+    // SIN SABER QUÉ HAY NO SE ENSEÑAN HUECOS: un hueco vacío dice «aquí no
+    // tienes foto», y subir otra apartaría la que sí está guardada.
+    document.getElementById('fotoGrid').innerHTML = FOTOS_LISTAS
+      ? POSES.map(function(p){ return htmlHueco(p, set[p.k], set[p.k] ? '' : fotoGuia(clave, p.k)); }).join('')
+      : '<div class="foto-espera">' + (FOTOS_FALLO
+          ? '<p>No pude traer tus fotos. Siguen guardadas.</p><button data-traer-fotos>Reintentar</button>'
+          : '<p>Trayendo tus fotos…</p>') + '</div>';
+  }
+
+  // --- Quitar, con marcha atrás ---
+  //
+  //  El borrado espera a que se vaya la barra. Así deshacer no depende de la
+  //  red, y si la app se cierra en medio la foto se queda, que es el lado
+  //  bueno en el que equivocarse.
+  function quitarFoto(clave, pose){
+    var foto = (FOTOS[clave] || {})[pose];
+    if(!foto || foto.subiendo) return;
+    confirmarQuitar();
+    // Descartar una que no subió devuelve la que está guardada.
+    if(foto.fallo && foto.antes) FOTOS[clave][pose] = foto.antes;
+    else delete FOTOS[clave][pose];
+    FOTOS_VUELTA++;
+    FOTO_QUITADA = { clave: clave, pose: pose, foto: foto, reloj: setTimeout(confirmarQuitar, 6000) };
+    document.getElementById('fotoDeshacer').classList.add('show');
+    repintarFotos();
+  }
+  function soltarQuitada(){
+    var q = FOTO_QUITADA;
+    FOTO_QUITADA = null;
+    if(q) clearTimeout(q.reloj);
+    document.getElementById('fotoDeshacer').classList.remove('show');
+    return q;
+  }
+  function deshacerFoto(){
+    var q = soltarQuitada();
+    if(!q) return;
+    (FOTOS[q.clave] = FOTOS[q.clave] || {})[q.pose] = q.foto;
+    FOTOS_VUELTA++;
+    repintarFotos();
+  }
+  function confirmarQuitar(){
+    var q = soltarQuitada();
+    if(!q || q.foto.fallo) return;                 // nunca llegó al servidor
+    FOTOS_VUELTA++;
+    sbBorrarFoto(q.clave, q.pose).then(function(){ FOTOS_VUELTA++; })['catch'](function(err){
+      FOTOS[q.clave] = FOTOS[q.clave] || {};
+      if(!FOTOS[q.clave][q.pose]) FOTOS[q.clave][q.pose] = q.foto;
+      repintarFotos();
+      toast('toastFotos', 'No se pudo borrar: ' + traducirError(err.message));
+    });
+  }
+  document.getElementById('fotoDeshacerBtn').addEventListener('click', deshacerFoto);
+
+  function elegirFoto(clave, pose){
+    huecoEnCurso = { clave: clave, pose: pose };
+    document.getElementById('fotoInput').click();
   }
 
   document.getElementById('fotoGrid').addEventListener('click', function(e){
+    if(e.target.closest('[data-traer-fotos]')){ traerFotos(); return; }
+    var clave = claveSemana(semanaFoto);
     var quitar = e.target.closest('[data-quitar-foto]');
-    if(quitar){
-      var c = claveSemana(semanaFoto);
-      var pose = quitar.dataset.quitarFoto;
-      var borrada = (FOTOS[c] || {})[pose];
-      if(!borrada) return;
-
-      // Se quita ya de la pantalla y el borrado va detrás, como en el resto
-      // de la app. Si falla, la foto vuelve: decir "eliminada" sobre algo
-      // que sigue guardado es justo el fallo que había aquí.
-      delete FOTOS[c][pose];
-      pintarFotos(); llenarSelectores();
-      toast('toastFotos', 'Foto eliminada');
-
-      sbBorrarFoto(c, pose)['catch'](function(err){
-        FOTOS[c] = FOTOS[c] || {};
-        FOTOS[c][pose] = borrada;
-        pintarFotos(); llenarSelectores();
-        toast('toastFotos', 'No se pudo borrar: ' + traducirError(err.message));
-      });
-      return;
-    }
+    if(quitar){ quitarFoto(clave, quitar.dataset.quitarFoto); return; }
+    var otra = e.target.closest('[data-reintentar-foto]');
+    if(otra){ enviarFoto(clave, otra.dataset.reintentarFoto); return; }
     var slot = e.target.closest('.foto-slot');
     if(!slot) return;
-    poseEnCurso = slot.dataset.pose;
-    document.getElementById('fotoInput').click();
+    var f = (FOTOS[clave] || {})[slot.dataset.pose];
+    if(!f) elegirFoto(clave, slot.dataset.pose);
+    else if(f.src) abrirVisor(clave, slot.dataset.pose, true);
+    else refrescarFotos(1);
   });
 
   document.getElementById('fotoInput').addEventListener('change', function(){
-    var file = this.files && this.files[0];
+    var file = this.files && this.files[0], hueco = huecoEnCurso;
     this.value = '';
-    if(!file || !poseEnCurso) return;
-    var pesoOriginal = file.size;
-    toast('toastFotos', 'Comprimiendo…');
-    var pose = poseEnCurso;
+    huecoEnCurso = null;
+    if(!file || !hueco) return;
+    toast('toastFotos', 'Preparando la foto…');
     comprimir(file, function(res){
       if(!res){ toast('toastFotos', 'No se pudo leer la imagen'); return; }
-      var c = claveSemana(semanaFoto);
-      var antes = (FOTOS[c] || {})[pose];
-
-      // Se pinta ya, con el base64, para no tener a nadie esperando a que
-      // suba. La subida va detrás.
-      if(!FOTOS[c]) FOTOS[c] = {};
-      FOTOS[c][pose] = res;
-      pintarFotos(); llenarSelectores();
-      toast('toastFotos', kb(pesoOriginal) + ' → ' + kb(res.bytes) + ' · guardando…');
-
-      sbSubirFoto(c, pose, res).then(function(){
-        toast('toastFotos', kb(pesoOriginal) + ' → ' + kb(res.bytes) + ' · ' + res.w + '×' + res.h);
-      })['catch'](function(e){
-        // Si no subió, se quita: una foto que solo existe en este teléfono
-        // y desaparece al recargar es peor que no haberla puesto.
-        //
-        // Y LA DE ANTES SE REPONE SIEMPRE, que ahora es verdad.
-        //
-        // Aquí había que distinguir: si fallaba el último de los dos
-        // pasos, la anterior ya estaba apartada en el servidor y
-        // reponerla en pantalla era decirle a la persona que no había
-        // perdido nada cuando sí. Ese caso ya no existe —los dos pasos
-        // son uno y se deshacen juntos—, así que si falla, lo que hay
-        // guardado es exactamente lo que había antes de empezar.
-        if(antes) FOTOS[c][pose] = antes;
-        else delete FOTOS[c][pose];
-        pintarFotos(); llenarSelectores();
-        toast('toastFotos', 'No se pudo subir: ' + traducirError(e.message));
-      });
+      ponerFoto(hueco.clave, hueco.pose, res);
     });
+  });
+
+  // Se pinta ya, con el base64, para no tener a nadie esperando a que suba.
+  function ponerFoto(clave, pose, res){
+    var q = FOTO_QUITADA, antes = (FOTOS[clave] || {})[pose];
+    // La que se acaba de quitar ya la aparta `reemplazar_foto`. Dejar su
+    // borrado en marcha se llevaría la nueva.
+    if(q && q.clave === clave && q.pose === pose){
+      soltarQuitada();
+      if(!q.foto.fallo) antes = q.foto;
+    }
+    // `antes` es siempre la que está guardada, no otra que tampoco subió.
+    res.antes = antes && antes.fallo ? antes.antes : antes;
+    (FOTOS[clave] = FOTOS[clave] || {})[pose] = res;
+    return enviarFoto(clave, pose);
+  }
+
+  // SI NO SUBE, SE QUEDA CON SU «REINTENTAR». Antes se quitaba de la pantalla,
+  // y una tomada con la cámara desde aquí puede no estar en ningún otro sitio.
+  function enviarFoto(clave, pose){
+    var f = (FOTOS[clave] || {})[pose];
+    if(!f || f.subiendo) return Promise.resolve();
+    f.subiendo = true; f.fallo = false;
+    FOTOS_VUELTA++;
+    repintarFotos();
+    return sbSubirFoto(clave, pose, f).then(function(){
+      f.subiendo = false; f.antes = null;
+      toast('toastFotos', 'Foto guardada');
+    }, function(e){
+      f.subiendo = false; f.fallo = true;
+      toast('toastFotos', 'No se pudo subir: ' + traducirError(e.message));
+    }).then(function(){
+      FOTOS_VUELTA++;
+      repintarFotos();
+    });
+  }
+  window.addEventListener('online', function(){
+    Object.keys(FOTOS).forEach(function(k){
+      Object.keys(FOTOS[k]).forEach(function(p){ if(FOTOS[k][p].fallo) enviarFoto(k, p); });
+    });
+    if(FOTOS_FALLO) traerFotos();
   });
 
   document.getElementById('fotoPrev').addEventListener('click', function(){
     semanaFoto.setDate(semanaFoto.getDate() - 7); pintarFotos();
   });
   document.getElementById('fotoNext').addEventListener('click', function(){
+    if(claveSemana(semanaFoto) >= claveDeMisFotos()) return;
     semanaFoto.setDate(semanaFoto.getDate() + 7); pintarFotos();
   });
   document.getElementById('irComparar').addEventListener('click', function(){
+    // Desde el principio cada vez: la primera contra la última.
+    ['cmpA', 'cmpB'].forEach(function(id){ document.getElementById(id).innerHTML = ''; });
     llenarSelectores(); goto('comparar', true); pintarComparacion();
   });
 
@@ -13342,7 +13514,7 @@
     // le pregunta —pero solo cuando ya tiene dos series completas, que es
     // cuando la pregunta significa algo.
     var series = semanasConFotos().filter(function(k){
-      return Object.keys(FOTOS[k] || {}).length >= 4;
+      return cuantasFotos(k) >= 4;
     });
     if(series.length < 2) return;
     if(PERMISO_FOTOS === null){ pedirPermisoFotos(); return; }
@@ -13358,9 +13530,14 @@
     //
     // Para no repetirlo en bucle basta con una marca de sesión, que muere al
     // cerrar la app: se intenta una vez por apertura y ya.
-    var mes = mesDeHoy();
+    //
+    // Y SI CONTESTÓ «TODAVÍA NO», se apunta con qué serie se preguntó. Antes
+    // eso también daba el mes por hecho, y subir después una serie que sí
+    // servía no valía de nada hasta el mes siguiente.
+    var mes = mesDeHoy(), conEstas = mes + '|' + series[series.length - 1] + '|' + series.length;
     try{
-      if(localStorage.getItem(CLAVE_ANALISIS) === mes) return;
+      var visto = localStorage.getItem(CLAVE_ANALISIS);
+      if(visto === mes || visto === conEstas) return;
     }catch(e){}
     if(ANALISIS_INTENTADO) return;
     ANALISIS_INTENTADO = true;
@@ -13379,9 +13556,7 @@
         return { log_date: m.fecha, cintura_cm: m.cm };
       })
     }).then(function(r){
-      // Contestó. Sea lo que sea -hecho, faltan series, demasiado pronto-,
-      // el mes ya está mirado y no hay que volver a preguntarlo.
-      try{ localStorage.setItem(CLAVE_ANALISIS, mes); }catch(e){}
+      try{ localStorage.setItem(CLAVE_ANALISIS, r && r.estado === 'ok' ? mes : conEstas); }catch(e){}
       if(r && r.estado === 'ok'){
         ANALISIS = r;
         pintarAnalisis();
@@ -13399,7 +13574,25 @@
   var cmpPose = 'frente', cmpModo = 'lado';
 
   function semanasConFotos(){
-    return Object.keys(FOTOS).filter(function(k){ return Object.keys(FOTOS[k]).length; }).sort();
+    return Object.keys(FOTOS).filter(function(k){ return cuantasFotos(k); }).sort();
+  }
+  // Las que tienen ESTA pose: ofrecer las demás solo llevaba a «falta la foto».
+  function semanasDePose(pose){
+    return semanasConFotos().filter(function(k){
+      var f = FOTOS[k][pose];
+      return f && f.src && !f.fallo;
+    });
+  }
+  // El promedio de SU semana, que puede no empezar en lunes.
+  function pesoDeEsaSemana(clave){
+    var d = lunesDeClave(clave), suma = 0, n = 0;
+    d.setDate(d.getDate() + (inicioSemana + 6) % 7);
+    for(var i = 0; i < 7; i++){
+      var kg = Number(PESOS[isoDe(d)]);
+      if(kg > 0){ suma += kg; n++; }
+      d.setDate(d.getDate() + 1);
+    }
+    return n ? Math.round(suma / n * 10) / 10 + ' kg' : '';
   }
   function etiquetaClave(k){
     var lunes = lunesDeClave(k);
@@ -13410,7 +13603,7 @@
              : ('Semana ' + Number(k.split('-W')[1]) + ' · ' + k.split('-W')[0]);
   }
   function llenarSelectores(){
-    var ks = semanasConFotos();
+    var ks = semanasDePose(cmpPose);
     ['cmpA','cmpB'].forEach(function(id, i){
       var sel = document.getElementById(id), previo = sel.value;
       sel.innerHTML = ks.map(function(k){ return '<option value="'+k+'">'+etiquetaClave(k)+'</option>'; }).join('');
@@ -13421,7 +13614,10 @@
 
   function pintarComparacion(){
     var area = document.getElementById('cmpArea');
-    var a = document.getElementById('cmpA').value, b = document.getElementById('cmpB').value;
+    var selA = document.getElementById('cmpA'), selB = document.getElementById('cmpB');
+    // Elegidas al revés, el «antes» sería el después.
+    if(selA.value > selB.value){ var c = selA.value; selA.value = selB.value; selB.value = c; }
+    var a = selA.value, b = selB.value;
     var fa = (FOTOS[a]||{})[cmpPose], fb = (FOTOS[b]||{})[cmpPose];
 
     // Hacen falta DOS semanas distintas.
@@ -13431,8 +13627,10 @@
     // `ks[ks.length-1]` son la misma- y salía la MISMA foto rotulada
     // "Antes" y "Después". Y el aviso pedía "al menos una semana", que es
     // justo el caso en el que no se puede comparar nada.
-    if(!a || !b){
-      area.innerHTML = '<p class="cmp-aviso">Sube fotos de al menos <b>dos</b> semanas para poder comparar.</p>';
+    if(semanasDePose(cmpPose).length < 2){
+      area.innerHTML = '<p class="cmp-aviso">Sube la foto de <b>' +
+        POSES.filter(function(p){ return p.k === cmpPose; })[0].t.toLowerCase() +
+        '</b> de al menos <b>dos</b> semanas para poder comparar.</p>';
       return;
     }
     if(a === b){
@@ -13440,31 +13638,32 @@
         'para ver el cambio.</p>';
       return;
     }
-    if(!fa || !fb){
-      area.innerHTML = '<p class="cmp-aviso">Falta la foto de <b>'+
-        POSES.filter(function(p){return p.k===cmpPose;})[0].t.toLowerCase()+
-        '</b> en alguna de las dos semanas.</p>';
-      return;
-    }
+    var pie = function(k){
+      var kg = pesoDeEsaSemana(k);
+      return '<b>' + etiquetaClave(k) + (kg ? '<span>' + kg + '</span>' : '') + '</b>';
+    };
 
     if(cmpModo === 'lado'){
       area.innerHTML = '<div class="cmp-lado">'+
-        '<div class="cmp-foto" data-ver="'+a+'"><div class="foto-lienzo"><img src="'+fa.src+'" alt="Antes"></div><b>'+etiquetaClave(a)+'</b></div>'+
-        '<div class="cmp-foto" data-ver="'+b+'"><div class="foto-lienzo"><img src="'+fb.src+'" alt="Después"></div><b>'+etiquetaClave(b)+'</b></div>'+
+        '<div class="cmp-foto" data-ver="'+a+'"><div class="foto-lienzo"><img src="'+escapar(fa.src)+'" alt="Antes"></div>'+pie(a)+'</div>'+
+        '<div class="cmp-foto" data-ver="'+b+'"><div class="foto-lienzo"><img src="'+escapar(fb.src)+'" alt="Después"></div>'+pie(b)+'</div>'+
       '</div><p class="cmp-aviso">Toca una foto para verla en grande con zoom.</p>';
       return;
     }
 
     area.innerHTML =
       '<div class="cmp-slider" id="cmpSlider">'+
-        '<img src="'+fb.src+'" alt="Después">'+
-        '<div class="capa" id="cmpCapa" style="width:50%"><img src="'+fa.src+'" alt="Antes" style="width:'+
+        '<img src="'+escapar(fb.src)+'" alt="Después">'+
+        '<div class="capa" id="cmpCapa" style="width:50%"><img src="'+escapar(fa.src)+'" alt="Antes" style="width:'+
           (document.getElementById('cmpArea').clientWidth - 32)+'px"></div>'+
         '<div class="cmp-etq" style="left:10px;">'+etiquetaClave(a)+'</div>'+
         '<div class="cmp-etq" style="right:10px;">'+etiquetaClave(b)+'</div>'+
         '<div class="cmp-linea" id="cmpLinea" style="left:50%"></div>'+
         '<div class="cmp-tirador" id="cmpTirador" style="left:50%">⇔</div>'+
-      '</div><p class="cmp-aviso">Arrastra para revelar el antes y el después.</p>';
+      '</div>' + (pesoDeEsaSemana(a) || pesoDeEsaSemana(b)       // la semana ya va encima
+        ? '<div class="cmp-pies"><b><span>' + (pesoDeEsaSemana(a) || '—') + '</span></b>' +
+          '<b><span>' + (pesoDeEsaSemana(b) || '—') + '</span></b></div>' : '') +
+      '<p class="cmp-aviso">Arrastra para revelar el antes y el después.</p>';
     activarSlider();
   }
 
@@ -13499,7 +13698,7 @@
   document.getElementById('cmpPose').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
     Array.from(this.querySelectorAll('button')).forEach(function(x){ x.classList.remove('active'); });
-    b.classList.add('active'); cmpPose = b.dataset.pose; pintarComparacion();
+    b.classList.add('active'); cmpPose = b.dataset.pose; llenarSelectores(); pintarComparacion();
   });
   document.getElementById('cmpModo').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
@@ -13514,38 +13713,92 @@
   // --- Visor con zoom ---
   var visor = document.getElementById('visor'), visorImg = document.getElementById('visorImg');
   var zoom = 1, panX = 0, panY = 0;
+  var enVisor = null;          // qué foto es
 
   function aplicarZoom(){
+    // La foto no se puede perder de vista arrastrándola.
+    var topeX = visorImg.clientWidth * (zoom - 1) / 2, topeY = visorImg.clientHeight * (zoom - 1) / 2;
+    panX = Math.max(-topeX, Math.min(topeX, panX));
+    panY = Math.max(-topeY, Math.min(topeY, panY));
     visorImg.style.transform = 'translate('+panX+'px,'+panY+'px) scale('+zoom+')';
     document.getElementById('zoomNivel').textContent = Math.round(zoom*100) + '%';
   }
-  function abrirVisor(clave, pose){
-    var f = (FOTOS[clave]||{})[pose];
-    if(!f) return;
-    visorImg.src = f.src;
+  // Acercar SOBRE un punto: lo que hay bajo los dedos no se mueve de ahí.
+  function zoomHasta(z, x, y){
+    z = Math.max(1, Math.min(5, z));
+    x = x || 0; y = y || 0;
+    panX = x - (x - panX) * z / zoom;
+    panY = y - (y - panY) * z / zoom;
+    zoom = z;
+    aplicarZoom();
+  }
+  function ponerEnVisor(){
+    var f = enVisor && (FOTOS[enVisor.clave]||{})[enVisor.pose];
+    if(!f || !f.src){ visor.hidden = true; return; }
+    // Solo si cambió: volver a ponerla la haría parpadear.
+    if(visorImg.getAttribute('src') !== f.src) visorImg.src = f.src;
+    document.getElementById('visorCambiar').hidden = !enVisor.cambiar || !!f.subiendo;
+  }
+  function abrirVisor(clave, pose, cambiar){
+    enVisor = { clave: clave, pose: pose, cambiar: !!cambiar };
     document.getElementById('visorTitulo').textContent =
       etiquetaClave(clave) + ' · ' + POSES.filter(function(p){return p.k===pose;})[0].t;
-    zoom = 1; panX = 0; panY = 0; aplicarZoom();
     visor.hidden = false;
+    ponerEnVisor();
+    zoom = 1; panX = 0; panY = 0; aplicarZoom();
   }
   document.getElementById('visorCerrar').addEventListener('click', function(){ visor.hidden = true; });
-  document.getElementById('zoomMas').addEventListener('click', function(){ zoom = Math.min(5, zoom*1.35); aplicarZoom(); });
-  document.getElementById('zoomMenos').addEventListener('click', function(){ zoom = Math.max(1, zoom/1.35); if(zoom===1){panX=0;panY=0;} aplicarZoom(); });
-  document.getElementById('zoomReset').addEventListener('click', function(){ zoom=1; panX=0; panY=0; aplicarZoom(); });
-  visorImg.addEventListener('dblclick', function(){ zoom = zoom > 1 ? 1 : 2.5; panX=0; panY=0; aplicarZoom(); });
+  document.getElementById('visorCambiar').addEventListener('click', function(){
+    visor.hidden = true;
+    elegirFoto(enVisor.clave, enVisor.pose);
+  });
+  document.getElementById('zoomMas').addEventListener('click', function(){ zoomHasta(zoom*1.35); });
+  document.getElementById('zoomMenos').addEventListener('click', function(){ zoomHasta(zoom/1.35); });
+  document.getElementById('zoomReset').addEventListener('click', function(){ zoomHasta(1); });
 
-  (function panEnVisor(){
-    var activo = false, x0 = 0, y0 = 0;
-    visorImg.addEventListener('pointerdown', function(e){
-      if(zoom <= 1) return;
-      activo = true; x0 = e.clientX - panX; y0 = e.clientY - panY;
-      visorImg.setPointerCapture(e.pointerId);
+  // UN DEDO MUEVE, DOS ACERCAN, Y DOS TOQUES VAN Y VUELVEN.
+  (function gestosDelVisor(){
+    var lienzo = document.getElementById('visorLienzo');
+    var dedos = {}, antes = null, toque = null, tocado = 0;
+
+    // El centro de los dedos, medido desde el centro del lienzo, y su distancia.
+    function medir(){
+      var ids = Object.keys(dedos), r = lienzo.getBoundingClientRect();
+      if(!ids.length) return null;
+      var p = dedos[ids[0]], q = dedos[ids[1]] || p;
+      return { n: ids.length, d: Math.hypot(p.x - q.x, p.y - q.y),
+               x: (p.x + q.x) / 2 - r.left - r.width / 2,
+               y: (p.y + q.y) / 2 - r.top - r.height / 2 };
+    }
+    lienzo.addEventListener('pointerdown', function(e){
+      if(Object.keys(dedos).length > 1) return;
+      dedos[e.pointerId] = { x: e.clientX, y: e.clientY };
+      lienzo.setPointerCapture(e.pointerId);
+      antes = medir();
+      toque = antes.n === 1 ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
     });
-    visorImg.addEventListener('pointermove', function(e){
-      if(!activo) return;
-      panX = e.clientX - x0; panY = e.clientY - y0; aplicarZoom();
+    lienzo.addEventListener('pointermove', function(e){
+      if(!dedos[e.pointerId]) return;
+      dedos[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if(toque && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) > 10) toque = null;
+      var m = medir();
+      panX += m.x - antes.x; panY += m.y - antes.y;
+      if(m.n === 2 && antes.d > 0) zoomHasta(zoom * m.d / antes.d, m.x, m.y);
+      else aplicarZoom();
+      antes = m;
     });
-    visorImg.addEventListener('pointerup', function(){ activo = false; });
+    function soltar(e){
+      if(!dedos[e.pointerId]) return;
+      var m = medir();
+      delete dedos[e.pointerId];
+      antes = medir();
+      if(e.type !== 'pointerup' || !toque || Date.now() - toque.t > 300) { toque = null; return; }
+      toque = null;
+      if(Date.now() - tocado < 350){ tocado = 0; zoomHasta(zoom > 1 ? 1 : 2.5, m.x, m.y); }
+      else tocado = Date.now();
+    }
+    lienzo.addEventListener('pointerup', soltar);
+    lienzo.addEventListener('pointercancel', soltar);
   })();
 
   // Aquí se sembraban dos semanas de fotos falsas (siluetas dibujadas) para
@@ -19746,6 +19999,8 @@
     //
     // Si hay señal, lo del servidor llega después y lo sustituye.
     cargarDespensa();
+    // Las fotos de otra cuenta no se quedan en pantalla mientras llegan las suyas.
+    if(FOTOS_DE && FOTOS_DE !== sesion.user.id) vaciarFotos();
     // Y la rutina, que en el gimnasio es cuando falta la señal.
     try{ abrirRutinaGuardada(); }catch(e){ apuntarFallo('rutina_guardada', e); }
 
@@ -20111,34 +20366,18 @@
         // Y traer las fotos del bucket. Va aparte del Promise.all de arriba
         // porque son dos saltos (fichas y luego enlaces firmados) y no debe
         // retrasar al Diario, que es lo que se ve primero.
-        if(typeof sbCargarFotos === 'function'){
-          sbCargarFotos().then(function(mapa){
-            Object.keys(FOTOS).forEach(function(k){ delete FOTOS[k]; });
-            Object.keys(mapa).forEach(function(k){ FOTOS[k] = mapa[k]; });
-            // Igual que con peso y cintura arriba: hasta que no llega el
-            // mapa real del bucket, FOTOS es el {} de arranque y no "esta
-            // semana no tiene ninguna".
-            FOTOS_LISTAS = true;
-            pintarFotos();
-            if(typeof llenarSelectores === 'function') llenarSelectores();
-            // AQUÍ y no antes: mirar si toca comparar necesita saber cuántas
-            // series completas hay, y eso no se sabe hasta tener las fotos.
-            if(typeof cargarAnalisis === 'function'){
-              cargarAnalisis().then(function(){
-                if(typeof revisarAnalisisDeFotos === 'function') revisarAnalisisDeFotos();
-              });
-            }
-          })['catch'](function(e){
-            // Callado, la pestaña Fotos se ve vacía y parece que se
-            // perdieron. Y quien lo crea vuelve a subirlas, duplicando la
-            // semana.
-            toast('toastComida', 'No pude cargar tus fotos: ' + traducirError(e.message));
-          });
-        }
+        //
+        // AQUÍ y no antes lo de la comparación: mirar si toca necesita saber
+        // cuántas series completas hay, y eso no se sabe hasta tenerlas.
+        traerFotos().then(function(llegaron){
+          if(!llegaron) return;
+          return cargarAnalisis().then(revisarAnalisisDeFotos);
+        });
       })
       ['catch'](function(e){
         // SIN SEÑAL NO SE PIERDE LO APUNTADO.
         //
+        if(!FOTOS_LISTAS){ FOTOS_FALLO = true; pintarFotos(); }
         // Aquí no llegó nada del servidor, así que REGISTRO y COMIDAS se
         // quedan como nacieron: vacíos. Si esto no estuviera, quien apuntó
         // su comida sin conexión y cerró la app la encontraría en blanco al
@@ -21155,7 +21394,7 @@
     // vuelve a preguntar con los datos ya puestos.
     if(!FOTOS || !POSES) return false;
     var set = FOTOS[claveDeMisFotos()] || {};
-    return POSES.some(function(p){ return !set[p.k]; });
+    return POSES.some(function(p){ return !set[p.k] || set[p.k].fallo; });
   }
 
   // ---- La semana de fotos es LA DE CADA QUIEN ----
@@ -22386,7 +22625,7 @@
       // de cada quien puede empezar otro día. Se usa la semana ISO que
       // CONTIENE su inicio: no es exacto, y por eso solo se manda el conteo
       // y no se saca ninguna conclusión fina de él.
-      var cuantasFotos = Object.keys(FOTOS[claveSemana(ini)] || {}).length;
+      var fotosDeEsa = cuantasFotos(claveSemana(ini));
 
       out.push({
         semana: isoDe(ini),
@@ -22394,7 +22633,7 @@
         media_cal: dias ? Math.round(suma / dias) : null,
         peso_medio: medio,
         dias_con_peso: pesos.length,
-        fotos: cuantasFotos
+        fotos: fotosDeEsa
       });
     }
     return out;

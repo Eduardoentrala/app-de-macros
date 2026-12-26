@@ -95,7 +95,7 @@ console.log('\nY la app sigue confiando en que contestar = guardado');
   // nadie se enteraría.
   const i = APP.indexOf("accion: 'fotos',");
   const bloque = sinComentarios(APP.slice(i, APP.indexOf('--- Comparador ---', i)));
-  ok(/\.then\(function\(r\)\{[\s\S]{0,200}localStorage\.setItem\(CLAVE_ANALISIS, mes\)/.test(bloque),
+  ok(/\.then\(function\(r\)\{[\s\S]{0,200}localStorage\.setItem\(CLAVE_ANALISIS, r && r\.estado === 'ok' \? mes : conEstas\)/.test(bloque),
      'el mes se marca dentro del `then`, no antes',
      'si se marcara pase lo que pase, contestar con error no evitaría nada');
   ok(/\['catch'\]\(function\(\)\{/.test(bloque) &&

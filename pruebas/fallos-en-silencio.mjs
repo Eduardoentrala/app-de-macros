@@ -132,7 +132,7 @@ console.log('\n— Lo que se carga avisa si no llega —');
   check('la rutina', /No pude cargar tu rutina/.test(APP));
   check('los entrenamientos', /No pude cargar tus entrenamientos/.test(APP),
     'sin ellos el cierre del domingo decide sin saber lo que entrenaste');
-  check('las fotos', /No pude cargar tus fotos/.test(APP));
+  check('las fotos', /No pude traer tus fotos/.test(APP));
 }
 
 console.log('\n— Lo que ya se dio por hecho en pantalla —');

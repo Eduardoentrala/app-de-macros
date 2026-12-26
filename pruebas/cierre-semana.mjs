@@ -349,7 +349,7 @@ console.log('\n— Y con cuatro semanas de contexto —');
   // De las fotos va el NÚMERO, nunca las imágenes: quedó acordado que eso
   // sería mensual, a petición y con consentimiento aparte, porque el aviso
   // de privacidad de hoy no cubre que las fotos del cuerpo salgan de la app.
-  check('cuenta las fotos de cada semana', /fotos: cuantasFotos/.test(APP));
+  check('cuenta las fotos de cada semana', /fotos: fotosDeEsa/.test(APP));
   check('y llegan al contexto', /\$\{s\.fotos\} fotos/.test(FN));
   check('pero NO se manda ninguna imagen',
     !/foto.*base64|image\/jpeg/i.test(APP.slice(APP.indexOf('function resumenDeSemanas('),

@@ -320,7 +320,7 @@ console.log('\n— Y se ve —');
     /'Una vez al mes · '/.test(APP),
     'decía «2026-10»: ni se entiende, ni dice que esto no se reescribe hasta ' +
     'el mes que viene');
-  check('una vez al mes', /localStorage\.getItem\(CLAVE_ANALISIS\) === mes/.test(APP));
+  check('una vez al mes', /visto = localStorage\.getItem\(CLAVE_ANALISIS\);\s*if\(visto === mes \|\| visto === conEstas\) return;/.test(APP));
 
   // LA MARCA DEL MES SE PONE CUANDO EL SERVIDOR CONTESTA, NO ANTES.
   //
@@ -329,7 +329,7 @@ console.log('\n— Y se ve —');
   // queda marcado como hecho y esa persona se queda sin su comparacion
   // hasta el mes siguiente sin enterarse de nada.
   check('la marca del mes va DESPUES de contestar',
-    APP.indexOf("accion: 'fotos'") < APP.indexOf('localStorage.setItem(CLAVE_ANALISIS, mes)'),
+    APP.indexOf("accion: 'fotos'") < APP.indexOf('localStorage.setItem(CLAVE_ANALISIS, '),
     'marcarla antes deja sin comparacion todo el mes si la llamada no llega');
   // Y para no repetirlo en bucle basta una marca de sesion, que muere al
   // cerrar la app: un intento por apertura.

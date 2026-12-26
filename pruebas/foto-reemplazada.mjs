@@ -122,10 +122,12 @@ console.log('\nY si falla, falla entero');
 // ------------------------------------------------------------------
 console.log('\nY quien lo recoge repone lo de antes, que ahora es verdad');
 {
-  const c = hasta("      sbSubirFoto(c, pose, res).then(function(){", "      });");
-  ok(/if\(antes\) FOTOS\[c\]\[pose\] = antes;/.test(c),
-     'se repone la foto anterior sin condiciones',
-     'ya no puede estar apartada en el servidor, así que reponerla no miente');
+  // La que no sube se queda con su «Reintentar» y recuerda cuál está guardada:
+  // descartarla la repone. Cómo se comporta lo prueba `las-fotos-no-se-pierden`.
+  const c = hasta('  function quitarFoto(clave, pose){', '\n  }');
+  ok(/if\(foto\.fallo && foto\.antes\) FOTOS\[clave\]\[pose\] = foto\.antes;/.test(c),
+     'descartar la que no subió repone la guardada',
+     'no está apartada en el servidor, así que reponerla no miente');
   ok(!/laAnteriorSeAparto/.test(APP),
      'y la marca del fallo a medias no queda por ningún lado',
      'una marca de un caso que ya no existe es una trampa para el que la lea ' +

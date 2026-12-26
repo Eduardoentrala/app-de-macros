@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'd9b718321b';
+    var SELLO = '4b346742b0';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1677,7 +1677,6 @@
 
           <div class="card foto-info">
             <div class="calc-line"><span>Fotos de esta semana</span><b id="fotoCuenta">0 / 4</b></div>
-            <div class="calc-note">Se comprimen en tu teléfono antes de subirse: máximo 1080 px, calidad 80–85%. La foto original nunca se guarda.</div>
           </div>
 
           <!-- La comparación del mes. Sale cuando hay una; si no, ni se
@@ -1714,6 +1713,7 @@
           <button class="btn-primary" id="irComparar" style="width:calc(100% - 32px);margin:0 16px 24px;">Comparar dos semanas</button>
         </div>
         <input type="file" id="fotoInput" accept="image/*" hidden>
+        <div class="deshacer foto-deshacer" id="fotoDeshacer"><span>Quitaste la foto</span><button id="fotoDeshacerBtn">Deshacer</button></div>
         <div class="toast" id="toastFotos">Listo</div>
 
         <!-- EL PERMISO PARA ANALIZAR LAS FOTOS.
@@ -1780,6 +1780,7 @@
       <div class="visor" id="visor" hidden>
         <div class="visor-top">
           <span id="visorTitulo">—</span>
+          <button class="visor-cambiar" id="visorCambiar" hidden>Cambiar</button>
           <button id="visorCerrar" aria-label="Cerrar">✕</button>
         </div>
         <div class="visor-lienzo" id="visorLienzo">
@@ -3134,7 +3135,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'd9b718321b';
+    var SELLO = '4b346742b0';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
