@@ -155,7 +155,7 @@ function montar({ fila = null, motivo = null, texto = 'Dos frases.' } = {}) {
 
   const revisar = new Function('sbFetch', 'sbRpc', 'iaLlamar', 'sesion', 'MI_NIVEL_IA',
     'pintarAvisoCoach', 'isoDe', 'HOY',
-    fuente + '\nreturn revisarAvisoDelCoach;')(
+    'function iaEnPausa(){ return false; } ' + fuente + '\nreturn revisarAvisoDelCoach;')(
     sbFetch, sbRpc, iaLlamar, sesion, 'plus', pintarAvisoCoach, isoDe, new Date());
 
   revisar();

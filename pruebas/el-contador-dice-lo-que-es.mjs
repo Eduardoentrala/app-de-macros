@@ -65,7 +65,7 @@ console.log('\nY la pantalla lo dice así, ejecutándola');
     let puesto = '';
     const el = { set textContent(v) { puesto = v; }, get textContent() { return puesto; } };
     new Function('document', 'planPorId', 'MI_NIVEL_IA', 'iaQuedanNum',
-      sacar('function pintarQuedanIA(') + '; return pintarQuedanIA;')(
+      'function iaEnPausa(){ return false; } ' + sacar('function pintarQuedanIA(') + '; return pintarQuedanIA;')(
       { getElementById: () => el }, () => ({ nombre: plan }), 'plus', quedan)();
     return puesto;
   };

@@ -176,7 +176,7 @@ console.log('\nY si la felicitación se cae, se puede volver a pedir');
     const pedidas = [];
     const api = new Function(
       'sesion', 'MI_PERFIL', 'iaLlamar', 'mostrarCumple', 'apuntarFallo',
-      'var CUMPLE_PEDIDO = false;\n' + cuerpo +
+      'function iaEnPausa(){ return false; } var CUMPLE_PEDIDO = false;\n' + cuerpo +
       '\nreturn { revisar: revisarCumple, marca: function(){ return CUMPLE_PEDIDO; } };'
     )(
       { user: { id: 'u1' } },

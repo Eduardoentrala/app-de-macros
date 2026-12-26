@@ -14,7 +14,13 @@ create table auth.users (
   -- query does not match function result type". Paso exactamente eso.
   email              varchar(255) unique,
   raw_user_meta_data jsonb default '{}'::jsonb,
-  created_at         timestamptz not null default now()
+  created_at         timestamptz not null default now(),
+  last_sign_in_at    timestamptz
+);
+create table auth.sessions (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users(id) on delete cascade,
+  updated_at timestamptz
 );
 
 -- Igual que la de Supabase: lee el "sub" del JWT.

@@ -349,6 +349,11 @@
 .usr-acc button svg{width:13px;height:13px;flex:none;}
 .usr-acc .b-on{background:var(--green-soft);color:var(--green);}
 .usr-susp{color:var(--red);font-weight:800;}
+/* En pausa, los botones bajan: al lado no cabía ni «Pidió volver». */
+.usr-row.en-pausa{flex-wrap:wrap;}
+.usr-row.en-pausa .txt{flex:1 1 60%;}
+.usr-row.en-pausa .txt > span{white-space:normal;}
+.usr-row.en-pausa .usr-acc{flex:1 0 100%;justify-content:flex-end;}
 
 /* La estrella de guardar. Sin fondo ni borde: es un gesto, no un botón
    que compita con Editar y Quitar. */
