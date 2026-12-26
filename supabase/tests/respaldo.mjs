@@ -50,12 +50,12 @@ const srv = createServer(async (q, s) => {
   let cuerpo = ''; for await (const c of q) cuerpo += c;
   if (q.headers.apikey !== 'sb_secret_de_mentira') { s.writeHead(401); return s.end(); }
   if (u.pathname === '/auth/v1/admin/users') return da({ users: (await A.query('select id,email from auth.users')).rows });
+  // A la vista también le pone clave, como hace el de verdad.
   if (u.pathname === '/rest/v1/') return da({ definitions: Object.fromEntries(TAB.map((t) => [t.t,
-    { properties: Object.fromEntries((t.pk || []).map((c) => [c, { description: 'Note: <pk/>' }])) }])) });
+    { properties: Object.fromEntries((t.pk || ['id']).map((c) => [c, { description: 'Note: <pk/>' }])) }])) });
   if (u.pathname.startsWith('/rest/v1/')) {
     const t = u.pathname.split('/').pop(), g = (k) => u.searchParams.get(k);
-    if (!TAB.some((x) => x.t === t && x.k === 'r')) { s.writeHead(404); return s.end(); }
-    const n = (await A.query(`select count(*)::int n from public.${t}`)).rows[0].n;
+        const n = (await A.query(`select count(*)::int n from public.${t}`)).rows[0].n;
     // El texto lo arma Postgres, como PostgREST: así las fechas no pasan por JS.
     const f = (await A.query(`select coalesce(json_agg(x), '[]')::text j from (select * from public.${t}
       order by ${g('order').replace(/\.asc/g, '')} limit ${Math.min(1000, +g('limit'))} offset ${+g('offset')}) x`)).rows[0].j;
@@ -95,6 +95,8 @@ try {
   const reales = TAB.filter((t) => t.k === 'r').map((t) => t.t);
   check('están todas las tablas que crean las migraciones', reales.every((t) => t in man.tablas),
     reales.filter((t) => !(t in man.tablas)).join());
+  check('y ninguna vista', TAB.every((t) => t.k === 'r' || !(t.t in man.tablas)),
+    TAB.filter((t) => t.k !== 'r').map((t) => t.t).join());
   check('pasa de las mil filas en que corta el servidor', man.tablas.diary_entries === 2300);
   check('lleva también lo borrado, que el exportador de la app no lleva', man.tablas.saved_foods === 2);
   check('las fotos son idénticas', Object.entries(FOTOS).every(([r, b]) =>
