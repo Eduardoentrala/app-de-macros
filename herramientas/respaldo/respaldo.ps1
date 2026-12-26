@@ -1,6 +1,6 @@
 ﻿# Copia semanal de la app de macros en esta computadora.
 #
-#   -Instalar  pide la clave, hace la primera copia y la programa cada domingo
+#   -Instalar  toma la clave del portapapeles, hace la primera copia y la programa cada domingo
 #   (nada)     hace una copia ahora; es lo que corre la tarea programada
 #
 # La clave se guarda cifrada por Windows: solo la abre este usuario en esta
@@ -35,8 +35,24 @@ function Invoke-Copia {
 }
 
 if ($Instalar) {
-  $s = Read-Host 'Pega la clave secreta de Supabase y pulsa Enter (no se vera)' -AsSecureString
-  if ($s.Length -lt 20) { Write-Host 'Eso no parece una clave. No se ha cambiado nada.'; exit 1 }
+  # Del portapapeles y no pegada: al pegar a ciegas en una terminal llegaban
+  # doce caracteres y no habia forma de ver por que.
+  Write-Host ''
+  Write-Host 'Copia la clave secreta en Supabase (con su boton de copiar).'
+  $s = $null
+  while (-not $s) {
+    Read-Host 'Cuando la hayas copiado, vuelve aqui y pulsa Enter' | Out-Null
+    $c = "$(Get-Clipboard -Raw)".Trim()
+    if ($c -match '^(sb_secret_[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$') {
+      $s = ConvertTo-SecureString $c -AsPlainText -Force
+      Set-Clipboard -Value ' '
+      Write-Host 'Clave recibida.'
+    }
+    elseif ($c -like 'sb_publishable_*') { Write-Host 'Esa es la publica. Hace falta la que empieza por sb_secret_' }
+    elseif ($c -like 'sb_secret_*') { Write-Host 'Esa esta tapada o cortada. Usa el boton de copiar, no la selecciones a mano.' }
+    else { Write-Host 'Lo copiado no es una clave secreta. Tiene que empezar por sb_secret_' }
+    $c = $null
+  }
   $anterior = $null; if (Test-Path $clave) { $anterior = Get-Content $clave -Raw }
   $s | ConvertFrom-SecureString | Set-Content $clave -Encoding ASCII
   Write-Host 'Haciendo la primera copia...'
