@@ -93,7 +93,7 @@ const conFuente = (ctx, cabeceras, llamada, extras = {}) => {
   delete todo.COLA;
   const nombres = Object.keys(todo);
   const fuente =
-    'var COLA = __cola;\n' +
+    'var COLA = __cola; function seguirCodigo(){}\n' +
     auxiliares.join('\n') + '\n' + cabeceras.map(sacar).join('\n') + '\n' +
     llamada + '\nreturn function(){ return COLA; };';
   const mirar = new Function('__cola', ...nombres, fuente)(

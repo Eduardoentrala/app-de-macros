@@ -1,6 +1,6 @@
 # Aviso de privacidad y términos
 
-**Versión 5 · 26 de diciembre de 2026**
+**Versión 6 · 26 de diciembre de 2026**
 
 ## Quién es responsable de tus datos
 
@@ -72,7 +72,9 @@ cuando quieras desde Perfil → Avisos.
 
 **Al escanear un producto** solo sale de tu teléfono el número del código de
 barras, sin tu nombre ni tu cuenta. Lo que ve la cámara no se guarda ni se
-envía.
+envía. El producto que guardas queda en tu cuenta, y si otra persona de tu
+grupo escanea el mismo, le sale lo que copiaste de la etiqueta, sin decirle
+que fuiste tú.
 
 **Tus fotos de progreso también, si lo autorizas.** Una vez al mes, y solo
 si activaste «Analizar mis fotos», la app manda a Anthropic dos series de

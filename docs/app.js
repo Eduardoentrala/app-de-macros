@@ -164,6 +164,7 @@
     if(id === 'panel' && typeof cargarPanelCoach === 'function') cargarPanelCoach();
     if(id === 'plan'  && typeof cargarPlan       === 'function') cargarPlan();
     if(id === 'missemanas' && typeof cargarMisSemanas === 'function') cargarMisSemanas();
+    if(id === 'mes' && typeof abrirMes === 'function') abrirMes();
   }
   function back(){
     if(stack.length > 1){ stack.pop(); }
@@ -3975,6 +3976,7 @@
     { t:'cardio_logs',            por:'user_id' },
     { t:'recipes',                por:'user_id' },
     { t:'saved_foods',            por:'user_id' },
+    { t:'codigos_barras',         por:'user_id' },
     { t:'progress_photos',        por:'user_id' },
     { t:'chequeos_semanales',     por:'user_id' },
     { t:'analisis_fotos',         por:'user_id' },
@@ -7462,8 +7464,10 @@
   var escVideo = document.getElementById('escVideo');
   var escNota = document.getElementById('escNota');
   var escFlujo = null, escReloj = null, escVez = 0;
-  // Qué alimento tuyo es cada código, en este teléfono: la segunda vez no se
-  // busca nada, y vale también para lo que tuviste que copiar a mano.
+  // Qué alimento tuyo es cada código: la segunda vez no se busca nada, y vale
+  // también para lo que tuviste que copiar a mano. Va en el teléfono, para
+  // que sirva sin señal, y en la cuenta (0092), para no perderlo con él.
+  // `s` dice que ya está arriba.
   var CODIGOS_KEY = 'macros.codigos';
   var codigoPendiente = '';
 
@@ -7475,7 +7479,49 @@
     var c = codigosGuardados();
     c[codigoPendiente] = { n: a.n, u: a.u };
     codigoPendiente = '';
+    guardarCodigos(c);
+    subirCodigos();
+  }
+  function guardarCodigos(c){
     try{ localStorage.setItem(CODIGOS_KEY, JSON.stringify(c)); }catch(e){}
+  }
+
+  // Sube los que falten. Sin señal no pasa nada: se quedan sin la `s` y se
+  // vuelve a intentar al abrir la app.
+  function subirCodigos(){
+    if(!sesion || !sesion.user) return Promise.resolve();
+    var c = codigosGuardados();
+    return Promise.all(Object.keys(c).map(function(k){
+      var x = c[k], a = !x.s && guardadoIgual(x.n, x.u);
+      if(!a) return null;
+      return sbRpc('codigo_guardar', { p_codigo: k, p_nombre: a.n, p_unidad: a.u || 'Gramos',
+          p_p: a.P, p_c: a.C, p_g: a.G, p_a: Number(a.A) || 0 }).then(function(){
+        // Se relee: mientras subía pudo cambiar otro, o este mismo.
+        var d = codigosGuardados();
+        if(d[k] && d[k].n === x.n && d[k].u === x.u){ d[k].s = 1; guardarCodigos(d); }
+      })['catch'](function(e){ if(!sinConexion(e)) apuntarFallo('subir_codigo', e); });
+    }));
+  }
+
+  // Al editar una ficha, su código va detrás. Sin esto, cambiarle el nombre
+  // la desligaba: el siguiente escaneo no la encontraba.
+  function seguirCodigo(antes, a){
+    var c = codigosGuardados(), toca = false;
+    Object.keys(c).forEach(function(k){
+      if(c[k].n !== antes.n || (c[k].u || 'Gramos') !== (antes.u || 'Gramos')) return;
+      c[k] = { n: a.n, u: a.u }; toca = true;
+    });
+    if(toca){ guardarCodigos(c); subirCodigos(); }
+  }
+
+  // Lo que la cuenta sabe de un código: tuyo o de tu grupo. Cuatro segundos
+  // y se sigue con el catálogo; esto no puede hacer esperar a nadie.
+  function codigoEnLaCuenta(codigo){
+    if(!sesion || !sesion.user) return Promise.resolve(null);
+    return Promise.race([
+      sbRpc('codigo_buscar', { p_codigo: codigo }).then(function(f){ return (f && f[0]) || null; }),
+      new Promise(function(si){ setTimeout(function(){ si(null); }, 4000); })
+    ])['catch'](function(e){ if(!sinConexion(e)) apuntarFallo('buscar_codigo', e); return null; });
   }
 
   function apagarCamara(){
@@ -7546,6 +7592,7 @@
     codigoPendiente = codigo;
     if(p){
       document.getElementById('nfTitulo').textContent = 'Revisa el producto';
+      if(p.u) ponerUnidad(p.u);
       document.getElementById('nfName').value = p.n;
       if(p.completo){ nfP.value = p.P; nfC.value = p.C; nfG.value = p.G; }
       document.getElementById('nfQty').value = p.cant;
@@ -7569,6 +7616,29 @@
     if(mio){ cerrarEscaner(); elegirAlimento(Object.assign({}, mio), mio); return; }
 
     escNota.textContent = 'Buscando el producto…';
+    codigoEnLaCuenta(codigo).then(function(f){
+      if(vez !== escVez) return;
+      if(!f){ buscarEnCatalogo(codigo, vez); return; }
+      var a = { n: f.nombre, u: f.unidad, P: Number(f.protein_g), C: Number(f.carbs_g),
+                G: Number(f.fat_g), A: Number(f.alcohol_g) || 0 };
+      if(f.mio){
+        // El tuyo ya lo revisaste: directo, y con su alcohol aunque la ficha
+        // ya no esté en tus guardados. El formulario no sabría conservarlo.
+        var suyo = guardadoIgual(a.n, a.u);
+        if(suyo){
+          var c = codigosGuardados();
+          c[codigo] = { n: suyo.n, u: suyo.u, s: 1 };
+          guardarCodigos(c);
+        }
+        cerrarEscaner(); elegirAlimento(Object.assign({}, suyo || a), suyo || undefined); return;
+      }
+      a.completo = true; a.cant = baseDeUnidad(a.u);
+      a.avisos = ['Alguien de tu grupo ya lo copió de la etiqueta. Compáralo con la tuya.'];
+      abrirConProducto(codigo, a);
+    });
+  }
+
+  function buscarEnCatalogo(codigo, vez){
     var corta = window.AbortController ? new AbortController() : null;
     var reloj = setTimeout(function(){ if(corta) corta.abort(); }, 10000);
     fetch('https://world.openfoodfacts.org/api/v2/product/' + codigo +
@@ -7714,6 +7784,7 @@
       ed.n = nombre;
       ed.P = Number(nfP.value)||0; ed.C = Number(nfC.value)||0; ed.G = Number(nfG.value)||0;
       ed.u = unidadActual;
+      seguirCodigo(antes, ed);
       pintarListas();
       limpiarFormularioAlimento();
       back();
@@ -7727,7 +7798,9 @@
           body: JSON.stringify({ name:ed.n, unit:ed.u,
                                  protein_g:ed.P, carbs_g:ed.C, fat_g:ed.G })
         })['catch'](function(e){
+          var fue = { n: ed.n, u: ed.u };
           ed.n = antes.n; ed.P = antes.P; ed.C = antes.C; ed.G = antes.G; ed.u = antes.u;
+          seguirCodigo(fue, ed);
           pintarListas();
           toast('toastGuardados', 'No se pudo guardar: ' + traducirError(e.message));
         });
@@ -7780,16 +7853,20 @@
 
     var a = alimentoDelFormulario(nombre, P, C, G, unidadActual,
                                   document.getElementById('nfQty').value);
-    MIS_ALIMENTOS.unshift(a);
-    recordarCodigo(a);
+    // LA FICHA Y LO APUNTADO SON DOS COSAS. Eran el mismo objeto: con 150 g
+    // la ficha enseñaba los macros de 150 como si fueran de 100, editarla
+    // cambiaba lo ya comido, y las dos altas se pisaban el `id`.
+    var ficha = { n: nombre, u: unidadActual, P: P, C: C, G: G, A: 0 };
+    MIS_ALIMENTOS.unshift(ficha);
+    recordarCodigo(ficha);
     pintarListas();
     apuntarYLimpiar(a);
 
     // Queda en tu despensa para volver a usarlo, no solo apuntado hoy.
-    sbGuardarAlimento(a).then(function(f){
-      if(f) a.id = f.id;
+    sbGuardarAlimento(ficha).then(function(f){
+      if(f) ficha.id = f.id;
     })['catch'](function(e){
-      var i = MIS_ALIMENTOS.indexOf(a);
+      var i = MIS_ALIMENTOS.indexOf(ficha);
       if(i >= 0){ MIS_ALIMENTOS.splice(i, 1); pintarListas(); }
       toast('toastComida', 'No se pudo guardar el alimento: ' + traducirError(e.message));
     });
@@ -7810,6 +7887,7 @@
   function actualizarGuardado(g, P, C, G){
     var antes = { P:g.P, C:g.C, G:g.G };
     g.P = P; g.C = C; g.G = G;
+    seguirCodigo(g, g);
     pintarListas();
     toast('toastComida', '«' + g.n + '» actualizado');
 
@@ -7825,6 +7903,7 @@
       body: JSON.stringify({ protein_g:P, carbs_g:C, fat_g:G })
     })['catch'](function(e){
       g.P = antes.P; g.C = antes.C; g.G = antes.G;
+      seguirCodigo(g, g);
       pintarListas();
       toast('toastComida', 'No se pudo actualizar: ' + traducirError(e.message));
     });
@@ -18949,6 +19028,7 @@
         // "Frecuentes" no es otra lista: son los mismos, los que ya repetiste
         // lo bastante. El corte lo pone recalcularFrecuentes().
         recalcularFrecuentes();
+        subirCodigos();        // los que se quedaron sin subir
 
         RECETAS.length = 0;
         recetas.forEach(function(r){
@@ -20382,10 +20462,11 @@
   // La versión viaja con el consentimiento: sin ella, "acepto" no significa
   // nada dentro de un año, porque el texto habrá cambiado y no habrá forma
   // de saber qué leyó esa persona. Al tocar legal.md hay que subirla aquí.
-  var VERSION_LEGAL = '5';
+  var VERSION_LEGAL = '6';
   // Qué cambió, en una frase. Se reescribe cada vez que sube la versión.
   var NOVEDADES_LEGAL = 'Ahora explica los avisos en el teléfono, el escáner de ' +
-    'códigos de barras, y que guardamos la última vez que abriste la app.';
+    'códigos de barras —los productos que copias les sirven a los de tu grupo, sin ' +
+    'tu nombre— y que guardamos la última vez que abriste la app.';
   var legalCargado = false;
 
   // ---- Pedirlo otra vez cuando cambia ----
@@ -23222,6 +23303,223 @@
     // Tocar el fondo también cierra, como las demás hojas.
     if(hoja) hoja.addEventListener('click', function(e){ if(e.target === hoja) cerrar(); });
   })();
+
+  // ---- EL RESUMEN DEL MES ----
+  //
+  //  Con lo que ya se apunta y SIN IA: son cuentas, y salen igual cada vez.
+  // -- mes (lo ejecuta pruebas/el-resumen-del-mes.mjs) --
+
+  // La mejor serie de cada ejercicio entre dos fechas. La misma vara que
+  // `progresionDeFuerza`: más peso, y a igual peso más repeticiones; el
+  // volumen no, que sube solo con ir más días.
+  function mejoresSeries(sesiones, desde, hasta){
+    var de = {};
+    (sesiones || []).forEach(function(s){
+      var f = String(s.session_date || '').slice(0, 10);
+      if(f < desde || f > hasta) return;
+      var lista = s.exercises;
+      if(typeof lista === 'string'){ try{ lista = JSON.parse(lista); }catch(e){ lista = null; } }
+      if(!Array.isArray(lista)) return;
+      lista.forEach(function(ej){
+        var n = String((ej && (ej.nombre || ej.name)) || '').trim();
+        if(!n || !Array.isArray(ej.series)) return;
+        ej.series.forEach(function(se){
+          var reps = Number(se && se.reps) || 0, peso = Number(se && se.peso) || 0;
+          if(!reps || se.hecho === false) return;
+          var a = de[n];
+          if(!a || peso > a.peso || (peso === a.peso && reps > a.reps)) de[n] = { peso: peso, reps: reps };
+        });
+      });
+    });
+    return de;
+  }
+
+  // `x`: comidas, sesiones, pesos {fecha: kg}, desde/hasta (hasta hoy si el
+  // mes va a medias), antesDesde (el mes anterior), suelo, metaDe(fecha),
+  // metaDias por semana y objetivo.
+  function cuentasDelMes(x){
+    var DIA = 86400000;
+    var num = function(iso){ return Date.parse(iso + 'T12:00:00Z') / DIA; };
+    var media = function(v){ return v.length ? v.reduce(function(a, b){ return a + b; }, 0) / v.length : null; };
+    var m = { total: Math.round(num(x.hasta) - num(x.desde)) + 1 };
+
+    // ---- Comida: solo los días apuntados de verdad ----
+    var por = {};
+    (x.comidas || []).forEach(function(e){
+      var f = String(e.entry_date || '').slice(0, 10);
+      if(f < x.desde || f > x.hasta) return;
+      var d = por[f] || (por[f] = { P: 0, cal: 0 });
+      d.P += Number(e.protein_g) || 0; d.cal += Number(e.calories) || 0;
+    });
+    // El día de hoy todavía no acaba: contarlo le resta a la media.
+    var dias = Object.keys(por).filter(function(f){ return f !== x.hoy && por[f].cal > 0 && por[f].cal >= x.suelo; });
+    if(x.hoy >= x.desde && x.hoy <= x.hasta) m.total--;
+    m.dias = dias.length;
+    m.cal = media(dias.map(function(f){ return por[f].cal; }));
+    m.P = media(dias.map(function(f){ return por[f].P; }));
+    m.metaCal = media(dias.map(function(f){ return x.metaDe(f).cal; }));
+    m.metaP = media(dias.map(function(f){ return x.metaDe(f).P; }));
+    m.diasP = dias.filter(function(f){ return por[f].P >= x.metaDe(f).P * 0.9; }).length;
+
+    // ---- Peso: el principio contra el final ----
+    // La media de los primeros diez días y la de los últimos diez. Un peso
+    // suelto se mueve un kilo por agua; con menos de dos pesajes en cada
+    // punta no se dice nada.
+    var fechas = Object.keys(x.pesos || {}).filter(function(f){
+      return f >= x.desde && f <= x.hasta && x.pesos[f] != null; });
+    m.pesajes = fechas.length;
+    var kg = function(f){ return Number(x.pesos[f]); };
+    var ini = fechas.filter(function(f){ return num(f) - num(x.desde) < 10; });
+    var fin = fechas.filter(function(f){ return num(x.hasta) - num(f) < 10; });
+    m.cambio = null;
+    if(num(x.hasta) - num(x.desde) >= 19 && ini.length >= 2 && fin.length >= 2){
+      m.pesoIni = Math.round(media(ini.map(kg)) * 10) / 10;
+      m.pesoFin = Math.round(media(fin.map(kg)) * 10) / 10;
+      m.cambio = Math.round((m.pesoFin - m.pesoIni) * 10) / 10;
+    }
+
+    // ---- Gimnasio ----
+    var idas = {};
+    (x.sesiones || []).forEach(function(s){
+      var f = String(s.session_date || '').slice(0, 10);
+      if(f >= x.desde && f <= x.hasta) idas[f] = 1;
+    });
+    m.gym = Object.keys(idas).length;
+    m.metaGym = x.metaDias ? Math.round(x.metaDias * Math.max(1, m.total) / 7) : null;
+    var antes = mejoresSeries((x.sesiones || []).filter(function(s){
+      return String(s.session_date || '').slice(0, 10) < x.desde; }), x.antesDesde, x.desde);
+    var ahora = mejoresSeries(x.sesiones, x.desde, x.hasta);
+    m.subieron = []; m.comparables = 0;
+    Object.keys(ahora).forEach(function(n){
+      var a = antes[n], b = ahora[n];
+      if(!a) return;
+      m.comparables++;
+      if(b.peso > a.peso || (b.peso === a.peso && b.reps > a.reps)) m.subieron.push({ n: n, a: a, b: b });
+    });
+    // Primero lo que subió de peso, que es lo que más cuesta.
+    m.subieron.sort(function(p, q){
+      return (q.b.peso - q.a.peso) - (p.b.peso - p.a.peso) || (q.b.reps - q.a.reps) - (p.b.reps - p.a.reps); });
+
+    m.vacio = !m.dias && !m.pesajes && !m.gym;
+    m.consejos = m.vacio ? [] : consejosDelMes(m, x.objetivo);
+    return m;
+  }
+
+  // Lo que conviene ajustar: dos cosas como mucho, y en este orden. Sin
+  // apuntar no se puede juzgar lo demás, así que eso va primero y solo.
+  //
+  // NO TOCA LAS CALORÍAS ni dice cuántas: eso lo decide el cierre del lunes
+  // con más datos, y dos consejos distintos serían peor que ninguno.
+  function consejosDelMes(m, objetivo){
+    var c = [];
+    if(m.total < 7) return ['El mes acaba de empezar: en unos días habrá algo que decir.'];
+    if(m.dias < m.total * 0.6)
+      return ['Apunta más días. Con ' + m.dias + ' de ' + m.total +
+              ' no se puede saber si lo que comes te está funcionando.'];
+    if(m.metaP && m.P < m.metaP * 0.9)
+      c.push('Sube la proteína: te faltaron unos ' + Math.round(m.metaP - m.P) + ' g al día.');
+    if(m.metaGym && m.gym < m.metaGym * 0.75)
+      c.push('Fuiste ' + m.gym + (m.gym === 1 ? ' día' : ' días') + ' al gimnasio y te tocaban unos ' + m.metaGym +
+             '. Si ese número ya no te queda, cámbialo en tu perfil.');
+    if(m.cambio === null)
+      c.push('Pésate al menos dos veces por semana para ver hacia dónde vas.');
+    else if((objetivo === 'bajar' && m.cambio > -0.3) || (objetivo === 'subir' && m.cambio < 0.3) ||
+            (objetivo === 'mantener' && Math.abs(m.cambio) > 1))
+      c.push(m.metaCal && Math.abs(m.cal / m.metaCal - 1) > 0.1
+        ? 'Tu peso no fue hacia donde quieres, y comiste ' + (m.cal > m.metaCal ? 'más' : 'menos') +
+          ' de tu meta. Acércate a ella antes de cambiarla.'
+        : 'Tu peso no fue hacia donde quieres aunque cumpliste tu meta: puede que haya que ajustarla.');
+    return c.length ? c.slice(0, 2) : ['Vas bien. Sigue igual.'];
+  }
+  // -- fin mes --
+
+  var mesVisto = null, mesVez = 0;      // primer día del mes que se mira
+
+  function abrirMes(){
+    mesVisto = new Date(HOY.getFullYear(), HOY.getMonth(), 1);
+    // Los primeros días no hay mes que resumir: se abre el que acabó.
+    if(HOY.getDate() <= 5) mesVisto.setMonth(mesVisto.getMonth() - 1);
+    cargarMes();
+  }
+
+  // La meta que regía ese día: la de su semana si quedó guardada, y si no
+  // la de hoy.
+  function metaDelDia(iso){
+    var hoy = leerMetas();
+    var r = { P: hoy.P, cal: calDe(hoy) };
+    SEMANAS.forEach(function(f){
+      var ini = semanaQueJuzga(f), g = ini && rangoDeSemana(ini);
+      if(!g || iso < g.desde || iso > g.hasta) return;
+      if(f.meta_p != null) r.P = Number(f.meta_p);
+      if(f.cal_antes != null) r.cal = Number(f.cal_antes);
+    });
+    return r;
+  }
+
+  function cargarMes(){
+    var caja = document.getElementById('mesCuerpo'), vez = ++mesVez;
+    var ini = mesVisto, fin = new Date(ini.getFullYear(), ini.getMonth() + 1, 0);
+    var antes = new Date(ini.getFullYear(), ini.getMonth() - 1, 1);
+    var enCurso = isoDe(fin) >= isoDe(HOY);
+    var desde = isoDe(ini), hasta = enCurso ? isoDe(HOY) : isoDe(fin);
+    document.getElementById('mesNombre').textContent = MESES_LARGO[ini.getMonth()] + ' ' + ini.getFullYear();
+    document.getElementById('mesSig').disabled = enCurso;
+    // Los pesos del teléfono llegan a un año: más atrás saldría sin peso.
+    document.getElementById('mesAnt').disabled =
+      (HOY.getFullYear() - ini.getFullYear()) * 12 + HOY.getMonth() - ini.getMonth() >= 11;
+    caja.innerHTML = '<p class="cmp-aviso">Cargando…</p>';
+    if(!sesion || !sesion.user) return;
+    var q = function(tabla, campos, fecha, de){
+      return sbPaginado('/rest/v1/' + tabla + '?select=' + campos + '&user_id=eq.' + sesion.user.id +
+        '&' + fecha + '=gte.' + de + '&' + fecha + '=lte.' + hasta + '&order=' + fecha + '.asc,id.asc');
+    };
+    Promise.all([
+      q('diary_entries', 'entry_date,protein_g,calories', 'entry_date', desde),
+      q('workout_sessions', 'session_date,exercises', 'session_date', isoDe(antes))
+    ]).then(function(r){
+      if(vez !== mesVez) return;         // ya se pasó a otro mes
+      caja.innerHTML = htmlDelMes(cuentasDelMes({
+        comidas: r[0], sesiones: r[1], pesos: PESOS, desde: desde, hasta: hasta, hoy: isoDe(HOY),
+        antesDesde: isoDe(antes), suelo: sueloDeDiaCreible(), metaDe: metaDelDia,
+        metaDias: MI_PERFIL && Number(MI_PERFIL.dias_entreno) || null,
+        objetivo: MI_PERFIL && MI_PERFIL.goal
+      }), enCurso);
+    })['catch'](function(e){
+      if(vez !== mesVez) return;
+      caja.innerHTML = '<p class="cmp-aviso">No pude cargar tu mes. Revisa tu conexión y vuelve a entrar.</p>';
+      if(!sinConexion(e)) apuntarFallo('resumen_del_mes', e);
+    });
+  }
+
+  function htmlDelMes(m, enCurso){
+    if(m.vacio) return '<div class="plan-vacio"><div class="ico"><svg><use href="#i-grafica"/></svg></div>' +
+      '<b>No hay nada apuntado este mes</b><span>Aquí sale tu peso, tu comida y tu gimnasio.</span></div>';
+    var kg = function(n){ return String(Math.round(n * 10) / 10).replace('.', ','); };
+    var serie = function(s){ return s.peso ? kg(s.peso) + ' kg × ' + s.reps : s.reps + ' reps'; };
+    var caja = function(num, rotulo, sub){
+      return '<div class="kpi"><b>' + num + '</b><span>' + rotulo + '</span><div class="sub">' + sub + '</div></div>'; };
+    return '<div class="prof-grupo">Qué conviene ajustar</div><div class="card mes-consejos">' +
+        m.consejos.map(function(t){ return '<p>' + escapar(t) + '</p>'; }).join('') + '</div>' +
+      '<div class="kpi-grid mes-kpi">' +
+        caja(m.cambio === null ? '—' : (m.cambio > 0 ? '+' : m.cambio < 0 ? '−' : '') + kg(Math.abs(m.cambio)) + ' kg',
+             'Cambio de peso', m.cambio === null ? 'faltan pesajes' : 'de ' + kg(m.pesoIni) + ' a ' + kg(m.pesoFin)) +
+        caja(m.gym + (m.metaGym ? '<i> / ' + m.metaGym + '</i>' : ''), 'Días de gimnasio',
+             enCurso ? 'hasta hoy' : 'en el mes') +
+        caja(m.dias + '<i> / ' + m.total + '</i>', 'Días apuntados', 'completos') +
+        caja(m.diasP + '<i> / ' + m.dias + '</i>', 'Llegaste a tu proteína', 'de los apuntados') +
+      '</div>' +
+      (m.dias ? '<div class="prof-grupo">Tu día promedio</div><div class="card">' +
+        '<div class="dato-row"><span>Calorías</span><b>' + mil(Math.round(m.cal)) + ' de ' + mil(Math.round(m.metaCal)) + '</b></div>' +
+        '<div class="dato-row"><span>Proteína</span><b>' + Math.round(m.P) + ' g de ' + Math.round(m.metaP) + ' g</b></div></div>' : '') +
+      (m.comparables ? '<div class="prof-grupo">Subiste en ' + m.subieron.length + ' de ' + m.comparables + ' ejercicios</div>' +
+        (m.subieron.length ? '<div class="card mes-ej">' + m.subieron.slice(0, 6).map(function(e){
+          return '<div class="dato-row"><span>' + escapar(e.n) + '</span><b>' + serie(e.a) + ' → ' + serie(e.b) + '</b></div>';
+        }).join('') + '</div>' : '') +
+        '<p class="hint super-nota">Tu mejor serie contra la del mes anterior.</p>' : '');
+  }
+
+  document.getElementById('mesAnt').addEventListener('click', function(){ mesVisto.setMonth(mesVisto.getMonth() - 1); cargarMes(); });
+  document.getElementById('mesSig').addEventListener('click', function(){ mesVisto.setMonth(mesVisto.getMonth() + 1); cargarMes(); });
 
   // LA FOTO DE LA SEMANA QUE SE CIERRA.
   //

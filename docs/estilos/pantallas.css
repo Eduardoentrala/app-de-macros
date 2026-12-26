@@ -1177,6 +1177,21 @@
 .fila-ir .fi-chev{grid-column:2;grid-row:1 / span 2;color:var(--ink-faint);font-size:19px;}
 .fila-ir:active{background:var(--pill-bg);}
 
+/* El resumen del mes. */
+.mes-nav{display:flex;align-items:center;justify-content:space-between;}
+.mes-nav h2{margin:0;font:800 21px/1.2 sans-serif;text-transform:capitalize;}
+.mes-nav button{
+  width:44px;height:44px;border:none;border-radius:50%;background:var(--pill-bg);
+  color:var(--ink);font:400 24px/1 sans-serif;cursor:pointer;
+}
+.mes-nav button:disabled{opacity:.3;}
+.mes-kpi i{font:700 15px/1 sans-serif;color:var(--ink-faint);}
+/* El nombre arriba y la cifra debajo: lado a lado, un nombre largo la partía. */
+.mes-ej .dato-row{display:block;}
+.mes-ej .dato-row b{display:block;margin-top:3px;text-align:left;}
+.mes-consejos p{margin:0;font:600 15px/1.4 sans-serif;color:var(--ink);}
+.mes-consejos p + p{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);}
+
 .sem-card{
   background:var(--card-bg);border:1px solid var(--borde-tarjeta);
   border-radius:18px;margin:0 16px 12px;overflow:hidden;box-shadow:var(--shadow);

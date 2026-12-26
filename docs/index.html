@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '39ecc5123d';
+    var SELLO = 'd529ba5896';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -2209,8 +2209,28 @@
           </div>
         </div>
         <div class="scroll">
+          <button class="fila-ir" data-push="mes">
+            <span class="fi-txt">Resumen del mes</span>
+            <span class="fi-sub">peso, comida, gimnasio y qué ajustar</span>
+            <span class="fi-chev">›</span>
+          </button>
           <div id="semanasLista"></div>
         </div>
+      </div>
+
+      <!-- EL RESUMEN DEL MES. Cuentas con lo apuntado, sin IA. -->
+      <div class="app-view" data-view="mes">
+        <div class="back-header stacked">
+          <div class="back-header-inner">
+            <button class="back-btn" data-back>‹ Regresar</button>
+            <div class="mes-nav">
+              <button id="mesAnt" aria-label="Mes anterior">‹</button>
+              <h2 id="mesNombre"></h2>
+              <button id="mesSig" aria-label="Mes siguiente">›</button>
+            </div>
+          </div>
+        </div>
+        <div class="scroll"><div id="mesCuerpo"></div></div>
       </div>
 
       <!-- PERFIL -->
@@ -3067,7 +3087,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '39ecc5123d';
+    var SELLO = 'd529ba5896';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
