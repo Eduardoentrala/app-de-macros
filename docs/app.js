@@ -4017,7 +4017,11 @@
   //     nadie escribe, y atar la guarda de la 0034 —que se niega a borrar
   //     lo que la app todavía usa— a una referencia que no significa nada.
   //     La cazó `tablas-muertas`, que existe exactamente para esto.
-  var NO_SON_MIOS = ['auditoria', 'errores', 'ia_gasto', 'analisis_cliente'];
+  //   · `push_suscripciones` y `push_enviados` son la dirección técnica de
+  //     cada teléfono y qué día sonó. Con esa dirección se le mandan avisos:
+  //     no es para dejarla en un archivo que se guarda durante años.
+  var NO_SON_MIOS = ['auditoria', 'errores', 'ia_gasto', 'analisis_cliente',
+                     'push_suscripciones', 'push_enviados'];
 
   //  DE MIL EN MIL. PostgREST corta en mil filas y no avisa: un diario de
   //  año y medio son más de mil apuntes, y sin paginar la exportación se
@@ -4525,6 +4529,167 @@
       apuntarFallo('guardar_dias', e);
       toast('toastPeso', 'No se pudo guardar: ' + traducirError(e && e.message));
     });
+  });
+
+  // ---- Avisos en el teléfono ----
+  //
+  //  A quién le toca y cuándo lo decide la base (0090); aquí solo se pone o
+  //  se quita ESTE teléfono. Lo que hay puesto se le pregunta al sistema y a
+  //  la base, y no a una marca guardada: el permiso se quita desde los
+  //  ajustes del teléfono y la app no se entera.
+  var avisosSheet = document.getElementById('avisosSheet');
+  var AVISOS = null;            // los tres interruptores, o null = no están puestos
+  var avisosLlave = null, avisosOcupado = false;
+
+  function avisosDeBytes(b){
+    var s = '', v = new Uint8Array(b);
+    for(var i = 0; i < v.length; i++) s += String.fromCharCode(v[i]);
+    return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  }
+  function avisosABytes(t){
+    var s = atob(t.replace(/-/g,'+').replace(/_/g,'/')), v = new Uint8Array(s.length);
+    for(var i = 0; i < s.length; i++) v[i] = s.charCodeAt(i);
+    return v;
+  }
+
+  // Por qué no se puede, o '' si se puede. En iPhone los avisos solo existen
+  // con la app en la pantalla de inicio: decir «no compatible» sería mentira
+  // y dejaría a la persona sin saber que tiene arreglo.
+  function avisosPorQueNo(){
+    var esIos = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+                (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    if(!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)){
+      return esIos && !navigator.standalone
+        ? 'En iPhone los avisos funcionan con la app en la pantalla de inicio. En Safari toca Compartir, luego «Agregar a inicio», y ábrela desde ahí.'
+        : 'Este navegador no permite avisos.';
+    }
+    if(Notification.permission === 'denied')
+      return 'Los avisos están bloqueados para esta app. Se permiten desde los ajustes del teléfono, en Notificaciones.';
+    return '';
+  }
+
+  // `ready` no se resuelve nunca si el service worker no llegó a instalarse.
+  // Con reloj, para no dejar la hoja pensando para siempre.
+  function avisosSuscripcion(){
+    if(!('serviceWorker' in navigator) || !('PushManager' in window)) return Promise.resolve(null);
+    return Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise(function(_, no){ setTimeout(function(){ no(new Error('El teléfono no respondió. Cierra la app y vuelve a abrirla.')); }, 6000); })
+    ]).then(function(reg){ return reg.pushManager.getSubscription(); });
+  }
+
+  function pintarAvisos(){
+    var v = document.getElementById('profAvisos');
+    var cuantos = AVISOS ? (AVISOS.pesaje?1:0) + (AVISOS.cierre?1:0) + (AVISOS.ausente?1:0) : 0;
+    if(v) v.innerHTML = (cuantos ? 'Sí' : 'No') + '<i>›</i>';
+    var no = avisosPorQueNo(), puestos = !!AVISOS && !no;
+    document.getElementById('avisosNota').textContent = no || (puestos
+      ? 'Como mucho uno al día. El texto nunca lleva tu peso ni tus calorías.'
+      : 'Como mucho uno al día, y eliges cuáles. Llegan por Apple o Google; el texto va cifrado y nunca lleva tu peso ni tus calorías.');
+    document.getElementById('avisosLista').hidden  = !puestos;
+    document.getElementById('avisosQuitar').hidden = !puestos;
+    document.getElementById('avisosPoner').hidden  = puestos || !!no;
+    Array.from(avisosSheet.querySelectorAll('[data-aviso]')).forEach(function(b){
+      var on = !!(AVISOS && AVISOS[b.dataset.aviso]);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+  }
+
+  function revisarAvisos(){
+    if(!sesion || !sesion.user || avisosPorQueNo()){ AVISOS = null; pintarAvisos(); return Promise.resolve(); }
+    return avisosSuscripcion().then(function(s){
+      return s ? sbRpc('push_ver', { p_endpoint: s.endpoint }) : [];
+    }).then(function(f){ AVISOS = (f && f[0]) || null; pintarAvisos(); });
+  }
+
+  function guardarAvisos(s, cuales){
+    return sbRpc('push_guardar', {
+      p_endpoint: s.endpoint,
+      p_p256dh: avisosDeBytes(s.getKey('p256dh')), p_auth: avisosDeBytes(s.getKey('auth')),
+      p_pesaje: cuales.pesaje, p_cierre: cuales.cierre, p_ausente: cuales.ausente
+    }).then(function(){ AVISOS = cuales; pintarAvisos(); });
+  }
+
+  function falloAvisos(e){
+    apuntarFallo('avisos', e);
+    toast('toastPeso', 'No se pudo: ' + traducirError(e && e.message));
+    pintarAvisos();
+  }
+
+  document.getElementById('profAvisosBtn').addEventListener('click', function(){
+    pintarAvisos();
+    avisosSheet.classList.add('open');
+    // La llave se trae YA: al pulsar «Activar», el iPhone exige que el
+    // permiso se pida en el mismo toque, sin esperar antes a la red.
+    if(!avisosLlave && !avisosPorQueNo())
+      sbFetch('/functions/v1/avisar', { method:'POST', body: JSON.stringify({ accion:'llave' }) })
+        .then(function(r){ avisosLlave = r && r.publica; })['catch'](function(e){ apuntarFallo('avisos', e); });
+    revisarAvisos()['catch'](function(e){ apuntarFallo('avisos', e); });
+  });
+  function cerrarAvisos(){ avisosSheet.classList.remove('open'); }
+  document.getElementById('avisosCerrar').addEventListener('click', cerrarAvisos);
+  avisosSheet.addEventListener('click', function(e){ if(e.target === avisosSheet) cerrarAvisos(); });
+
+  document.getElementById('avisosPoner').addEventListener('click', function(){
+    var b = this;
+    if(avisosOcupado) return;
+    avisosOcupado = true; b.disabled = true;
+    // El permiso, lo primero y sin nada delante. Ver arriba.
+    Promise.resolve(Notification.requestPermission()).then(function(p){
+      if(p !== 'granted') return null;
+      var llave = avisosLlave ? Promise.resolve({ publica: avisosLlave })
+        : sbFetch('/functions/v1/avisar', { method:'POST', body: JSON.stringify({ accion:'llave' }) });
+      return llave.then(function(r){
+        if(!r || !r.publica) throw new Error('El servidor no contestó.');
+        avisosLlave = r.publica;
+        return avisosSuscripcion();
+      }).then(function(s){
+        if(s) return s;
+        return navigator.serviceWorker.ready.then(function(reg){
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: avisosABytes(avisosLlave) });
+        });
+      }).then(function(s){ return guardarAvisos(s, { pesaje:true, cierre:true, ausente:true }); });
+    })['catch'](falloAvisos).then(function(){ avisosOcupado = false; b.disabled = false; pintarAvisos(); });
+  });
+
+  avisosSheet.addEventListener('click', function(e){
+    var b = e.target.closest('[data-aviso]');
+    if(!b || !AVISOS || avisosOcupado) return;
+    var antes = AVISOS;
+    var cuales = { pesaje: antes.pesaje, cierre: antes.cierre, ausente: antes.ausente };
+    cuales[b.dataset.aviso] = !cuales[b.dataset.aviso];
+    avisosOcupado = true;
+    AVISOS = cuales; pintarAvisos();       // se mueve ya; si falla, vuelve
+    avisosSuscripcion().then(function(s){
+      if(!s) throw new Error('Este teléfono ya no tiene los avisos puestos.');
+      return guardarAvisos(s, cuales);
+    })['catch'](function(e2){ AVISOS = antes; falloAvisos(e2); })
+      .then(function(){ avisosOcupado = false; });
+  });
+
+  document.getElementById('avisosProbar').addEventListener('click', function(){
+    avisosSuscripcion().then(function(s){
+      if(!s) throw new Error('Este teléfono ya no tiene los avisos puestos.');
+      return sbFetch('/functions/v1/avisar', { method:'POST',
+        body: JSON.stringify({ accion:'prueba', endpoint: s.endpoint }) });
+    }).then(function(){ toast('toastPeso', 'Enviado. Tarda unos segundos.'); })['catch'](falloAvisos);
+  });
+
+  // Se suelta en el teléfono AUNQUE la base no conteste: es lo que de verdad
+  // lo calla. La dirección muerta la borra el servidor al primer intento.
+  function quitarAvisos(){
+    return avisosSuscripcion().then(function(s){
+      if(!s) return;
+      var suelto = s.unsubscribe();
+      return Promise.race([
+        sbRpc('push_quitar', { p_endpoint: s.endpoint })['catch'](function(e){ apuntarFallo('avisos', e); }),
+        new Promise(function(si){ setTimeout(si, 3000); })
+      ]).then(function(){ return suelto; });
+    }).then(function(){ AVISOS = null; pintarAvisos(); });
+  }
+  document.getElementById('avisosQuitar').addEventListener('click', function(){
+    quitarAvisos().then(function(){ toast('toastPeso', 'Este teléfono ya no recibe avisos.'); })['catch'](falloAvisos);
   });
 
   // ---- El cumpleaños ----
@@ -11173,7 +11338,9 @@
 
   // ---- Cerrar sesión ----
   document.getElementById('cerrarSesion').addEventListener('click', function(){
-    sbSalir().then(function(){
+    // LOS AVISOS, ANTES DE SALIR: después ya no hay sesión con que quitarlos,
+    // y los de esta persona seguirían sonando en un teléfono que ya no usa.
+    quitarAvisos()['catch'](function(e){ apuntarFallo('avisos', e); }).then(sbSalir).then(function(){
       guardarSesion(null);
       try{ localStorage.removeItem(CLAVE); }catch(e){}
       // La despensa guardada se va con la sesión. `cargarDespensa` ya
@@ -12440,9 +12607,8 @@
       return '<div class="panel-seccion">'+g+'</div>'+ grupos[g].map(function(f){
         // LO QUE TODAVÍA NO ENCIENDE NADA SE DICE, NO SE DEJA MOVER.
         //
-        //  `chat`, `notificaciones` y `suscripciones` prometen funciones
-        //  que no existen —no hay tabla de mensajes, ni una línea de
-        //  `PushManager`, ni cobros— y `registro_entrenadores` tampoco:
+        //  `chat` y `suscripciones` prometen funciones que no existen —no
+        //  hay tabla de mensajes ni cobros— y `registro_entrenadores` tampoco:
         //  a los coach los crea el super admin, no se dan de alta solos.
         //  Un interruptor que se mueve y no mueve nada es peor que uno
         //  que dice que todavía no.
@@ -17718,6 +17884,7 @@
   }
 
   function cargarDatos(){
+    revisarAvisos()['catch'](function(e){ apuntarFallo('avisos', e); });
     if(!sesion || !sesion.user) return Promise.resolve();
 
     // La conversación guardada, por el mismo motivo que la despensa de
@@ -19443,7 +19610,7 @@
   // La versión viaja con el consentimiento: sin ella, "acepto" no significa
   // nada dentro de un año, porque el texto habrá cambiado y no habrá forma
   // de saber qué leyó esa persona. Al tocar legal.md hay que subirla aquí.
-  var VERSION_LEGAL = '2';
+  var VERSION_LEGAL = '3';
   var legalCargado = false;
 
   // Un markdown mínimo, solo lo que legal.md usa. Una librería entera para

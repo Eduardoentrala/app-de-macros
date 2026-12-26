@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '5b3d3cba9c';
+    var SELLO = '07052c3289';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -2260,6 +2260,10 @@
               <span>Salud</span>
               <span class="v" id="profSalud">Ninguna<i>›</i></span>
             </button>
+            <button class="info-row info-btn" id="profAvisosBtn">
+              <span>Avisos</span>
+              <span class="v" id="profAvisos">—<i>›</i></span>
+            </button>
             <!-- El aviso de privacidad promete que cualquiera puede ACCEDER
                  a sus datos, y debajo dice «para lo más común no hace falta
                  escribir a nadie». Sacarlos no estaba en esa lista ni en
@@ -2488,6 +2492,33 @@
             </div>
             <button class="btn-primary" id="diasGuardar">Guardar</button>
             <button class="btn-ghost-text" id="diasCancelar">Cancelar</button>
+          </div>
+        </div>
+
+        <!-- Los avisos que suenan. Por teléfono y no por cuenta: es donde
+             suenan. Se dice por dónde pasan antes de pedir el permiso. -->
+        <div class="sheet-backdrop" id="avisosSheet">
+          <div class="sheet">
+            <h4>Avisos en este teléfono</h4>
+            <p class="hint" id="avisosNota"></p>
+            <div id="avisosLista" hidden>
+              <div class="share-row">
+                <div style="flex:1;"><b>Pesarte</b><span>Si llevas una semana sin hacerlo, por la mañana.</span></div>
+                <button class="switch" data-aviso="pesaje" role="switch" aria-label="Pesarte"><i></i></button>
+              </div>
+              <div class="share-row">
+                <div style="flex:1;"><b>Cerrar la semana</b><span>Los lunes por la mañana, si te toca.</span></div>
+                <button class="switch" data-aviso="cierre" role="switch" aria-label="Cerrar la semana"><i></i></button>
+              </div>
+              <div class="share-row">
+                <div style="flex:1;"><b>Días sin apuntar</b><span>A los cuatro días, por la tarde.</span></div>
+                <button class="switch" data-aviso="ausente" role="switch" aria-label="Días sin apuntar"><i></i></button>
+              </div>
+              <button class="btn-outline" id="avisosProbar" style="width:100%;margin-top:14px;">Mandarme uno de prueba</button>
+            </div>
+            <button class="btn-primary" id="avisosPoner" hidden>Activar avisos</button>
+            <button class="btn-ghost-text" id="avisosQuitar" hidden>Quitar los avisos de este teléfono</button>
+            <button class="btn-ghost-text" id="avisosCerrar">Cerrar</button>
           </div>
         </div>
 
@@ -2964,7 +2995,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '5b3d3cba9c';
+    var SELLO = '07052c3289';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

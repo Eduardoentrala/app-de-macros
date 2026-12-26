@@ -75,7 +75,13 @@ console.log('\n— Y con RLS puesto, alguna política —');
   // RLS sin políticas no es un agujero: es lo contrario, niega TODO. Pero es
   // igual de malo, solo que se nota al revés — la pantalla sale vacía y no
   // hay ningún error que lo explique. Casi siempre es una migración a medias.
-  const mudas = tablas.filter((t) => t.rls && t.politicas === 0).map((t) => t.tabla);
+  //
+  // Estas tres son a propósito (0090): la app no las lee nunca, entra por
+  // funciones, y dentro van las llaves de los avisos y la dirección de cada
+  // teléfono.
+  const CERRADAS = ['push_enviados', 'push_llaves', 'push_suscripciones'];
+  const mudas = tablas.filter((t) => t.rls && t.politicas === 0)
+    .filter((t) => !CERRADAS.includes(t.tabla)).map((t) => t.tabla);
   check('ninguna niega todo por olvido', mudas.length === 0,
     'con RLS y cero políticas no se ve NADA, ni lo propio, y sin error: la ' +
     'pantalla sale vacía.\n        Mudas: ' + mudas.join(', '));

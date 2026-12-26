@@ -32,8 +32,8 @@ const APP = readFileSync(join(RAIZ, 'docs', 'app.js'), 'utf8');
 const LEGAL = readFileSync(join(RAIZ, 'docs', 'legal.md'), 'utf8').replace(/\r/g, '');
 
 // La huella del texto que corresponde a la versión de abajo.
-const HUELLA = '4f160d54eb7bd8b9';
-const VERSION = '2';
+const HUELLA = 'c41ce1eadb97dc73';
+const VERSION = '3';
 
 let pasan = 0, fallan = 0;
 const ok = (c, q, extra = '') => {
