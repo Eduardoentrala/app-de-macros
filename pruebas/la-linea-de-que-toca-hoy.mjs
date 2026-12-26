@@ -362,8 +362,8 @@ ok(PR.indexOf('diasMalos(SERIES_DE)') > -1 &&
 ok((PR.match(/diasMalos\(/g) || []).length === 1,
    'una sola llamada, no una por ejercicio');
 ok(/class="ex-pregunta" hidden/.test(APP) &&
-   (APP.match(/class="ex-pregunta" hidden/g) || []).length === 2,
-   'la pregunta nace con hueco en los dos sitios que construyen tarjeta',
+   (APP.match(/class="ex-pregunta" hidden/g) || []).length === 1,
+   'la pregunta nace con hueco en la única plantilla de tarjeta',
    'hay ' + (APP.match(/class="ex-pregunta" hidden/g) || []).length);
 ok(/closest\('\.ex-pregunta button'\)/.test(APP),
    'y hay un manejador para contestarla');
@@ -371,8 +371,8 @@ ok(/\.ex-toca/.test(APP) && /closest\('\.ex-toca'\)/.test(APP),
    'y hay un manejador para el toque');
 ok(/class="ex-toca" hidden/.test(APP),
    'la tarjeta nace con el hueco, oculto');
-ok((APP.match(/class="ex-toca" hidden/g) || []).length === 2,
-   'en los DOS sitios que construyen tarjeta, no solo en uno',
+ok((APP.match(/class="ex-toca" hidden/g) || []).length === 1,
+   'y solo hay una plantilla: con dos, a una se le olvidaban cosas',
    'hay ' + (APP.match(/class="ex-toca" hidden/g) || []).length);
 
 console.log('\nY el estilo');

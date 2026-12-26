@@ -137,6 +137,7 @@ function montar({ filasQueYaHay = [], fallaLaConsulta = false,
     // pestanas, y lo que esta prueba mira es cuantas filas salen.
     marcarDiaEntrenado: () => {},
     pintarDiasHechos: () => {},
+    recordarSesion: () => {},
     // Tambien fuera del trozo que se corta. Sin esto el fallo que sale no
     // es el de verdad: el nombre nuevo revienta DENTRO del `.then`, corre
     // el deshacer, y lo que se ve es el error de OTRA cosa.

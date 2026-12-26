@@ -80,6 +80,13 @@ const PERMITIDOS = new Map([
   // mas abajo-, y eso es lo unico que lo hace seguro.
   ['if(t) dayContent[t.dataset.day] = exList.innerHTML;',
    'el retrato del dia, con fijarLoEscrito() delante'],
+  // Los tres de la rutina. Los dos primeros son nodos SUELTOS, hechos de un
+  // retrato que ya pasó por fijarLoEscrito(): ahí nadie teclea.
+  ['dayContent[k] = caja.innerHTML;', 'cambiar el nombre en un día que no se ve'],
+  ['dayContent[tab.dataset.day] = foto.raiz.innerHTML;',
+   'los ids nuevos en un día que no se ve; va detrás de foto.raiz !== exList'],
+  ["return tab === activeTab() ? exList.innerHTML : (dayContent[tab.dataset.day] || '');",
+   'contenidoDe: solo se le miran las clases, no se guarda'],
   // La tira de macros del editor de planes: la escribe `tiraDeMetas()` y
   // no tiene una sola casilla. El `+=` solo le cuelga un aviso detras.
   ['caja.innerHTML += \'<div class="plan-suma fuera">Este plan se escribió \' +',

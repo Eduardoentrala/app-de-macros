@@ -90,7 +90,7 @@ function guardar({ busca: comoResponde }) {
     // trozo que se corta. Guardar pone verde la pestana de ese dia, y sin
     // estos dobles el `then` revienta con un ReferenceError que el `catch`
     // de abajo se traga y disfraza de otro fallo.
-    'marcarDiaEntrenado', 'pintarDiasHechos',
+    'marcarDiaEntrenado', 'pintarDiasHechos', 'recordarSesion',
     'detalle', 'palomitasAntes', 'refsAntes', 'opciones', 'total', 'fecha',
     'mil', 'pintarEjercicio', 'recalcAll', 'programarGuardado', 'diaId', 'JSON',
     'var guardandoSesion = true;\n' + GUARDADO + '\nreturn null;');
@@ -103,7 +103,7 @@ function guardar({ busca: comoResponde }) {
     // `habiaSesion: false` = ese día NO tenía sesión antes de esta llamada,
     // que es el caso de estas comprobaciones: así el camino del fallo sí
     // deshace la marca, que es lo que se mira.
-    (m) => String(m), {}, {}, false, () => {}, () => {}, () => {},
+    (m) => String(m), {}, {}, false, () => {}, () => {}, () => {}, () => {},
     [{}], [], [], null, 21500, '2026-10-29',
     (n) => String(n), () => {}, () => {}, () => {}, null, JSON);
   // El encadenado es asíncrono: se deja correr antes de mirar.

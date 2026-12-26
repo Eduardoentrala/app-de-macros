@@ -113,14 +113,24 @@ function montar(tarjetas, comoContesta) {
   // LA RUTINA YA CARGÓ, que es la única situación en la que se crea un día
   // nuevo de verdad. Con la carga caída, `guardarDia` se niega a insertar
   // —ahí nacía el «Día 1» duplicado— y eso tiene su propia prueba abajo.
-  const caja = new Function('exList', 'dayTabs', 'sesion', 'sbFetch', 'Array', `
+  const caja = new Function('exList', 'dayTabs', 'sesion', 'sbFetch', 'Array', 'tab', `
+    // La copia del teléfono y la cola sin señal tienen su propia prueba.
+    var dayContent = {}, NOTAS = {}, pendingNewTab = null;
+    function activeTab(){ return tab; }
+    function idNuevo(){ return 'propio'; }
+    function guardarCopiaRutina(){}
+    function subirRutina(){}
+    function pintarPendientes(){}
+    function toast(){}
+    function sinConexion(){ return false; }
+    function esperaMejorMomento(){ return false; }
     ${FUENTE}
     // DESPUÉS del trozo, no antes: la declaración vive dentro de él y
     // ponerla delante la pisa el \`var\` de app.js.
     RUTINA_CARGADA = true;
     return { guardarDia: guardarDia, leer: leerEjerciciosDelDOM,
              caerLaCarga: function(){ RUTINA_CARGADA = false; } };`)(
-    exList, dayTabs, { user: { id: 'yo' } }, sbFetch, Array);
+    exList, dayTabs, { user: { id: 'yo' } }, sbFetch, Array, tab);
 
   return {
     visto, tab, exList,

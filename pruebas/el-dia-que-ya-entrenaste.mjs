@@ -182,7 +182,10 @@ console.log('\nLo que la app tiene que hacer para que esto funcione');
      'la carga de sesiones pide `routine_day_id`',
      'sin esa columna el mapa se queda vacío y ninguna pestaña se pone verde nunca');
 
-  const carga = sacar('function sbCargarSesiones(){');
+  // El relleno se separó de la petición: también lo usa la copia del teléfono.
+  ok(/llenarSesiones\(/.test(sacar('function sbCargarSesiones(){')),
+     'la carga pasa por el que rellena');
+  const carga = sacar('function llenarSesiones(ss){');
   ok(/delete DIA_ENTRENADO\[k\]/.test(carga),
      'y vacía el mapa antes de rellenarlo',
      'si no, quitar una sesión no quita su marca: la carga solo añade');
@@ -190,7 +193,7 @@ console.log('\nLo que la app tiene que hacer para que esto funcione');
      'y marca cada sesión que trae');
   ok(/pintarDiasHechos\(\)/.test(carga), 'y repinta al acabar');
 
-  ok(/pintarDiasHechos\(\)/.test(sacar('function sbCargarRutina(){')),
+  ok(/pintarDiasHechos\(\)/.test(sacar('function armarRutina(dias){')),
      'y la carga de la rutina repinta también',
      'las dos van en paralelo: las pestañas las trae una y las fechas la otra');
 

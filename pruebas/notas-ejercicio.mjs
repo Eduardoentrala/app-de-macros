@@ -45,7 +45,7 @@ console.log('\n— Se cargan cuando las tarjetas ya existen —');
   // Si fueran dentro del Promise.all de la rutina, marcarTodasLasNotas()
   // correría sobre una lista vacía y no se marcaría ninguna.
   const i = APP.indexOf('function sbCargarRutina(');
-  const trozo = APP.slice(i, i + 3000);
+  const trozo = APP.slice(i, i + 4500);
   // Sin exigir el punto y coma: detrás va encadenado `.then(ponerReferencias)`,
   // que repone contra qué se compara el volumen.
   check('van encadenadas al final de la carga de rutina',
@@ -119,8 +119,9 @@ console.log('\n— Si falla el guardado, se deshace —');
 console.log('\n— Se ve que hay nota sin abrirla —');
 {
   check('la tarjeta lleva un adelanto', /class="nota-previa"/.test(APP));
-  check('en las dos plantillas de tarjeta',
-    (APP.match(/class=\\?"nota-previa\\?"/g) || []).length >= 2);
+  // Eran dos plantillas y a una se le olvidaban cosas; ahora solo hay una.
+  check('y solo hay una plantilla de tarjeta',
+    (APP.match(/class=\\?"nota-previa\\?"/g) || []).length === 1);
   const i = APP.indexOf('function marcaNotas(');
   const trozo = APP.slice(i, i + 700);
   check('el adelanto enseña lo escrito', /previa\.textContent = tiene \? NOTAS\[nombre\]/.test(trozo));

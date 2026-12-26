@@ -110,6 +110,7 @@
     views.forEach(function(v){ v.classList.toggle('active', v.dataset.view === id); });
     if(id === 'ejercicio' || id === 'misejercicios') pintarAvance();
     if(DESHACER) cerrarDeshacer();
+    if(typeof verDiaActivo === 'function') verDiaActivo();
     // Al mostrarse la pantalla ya se puede medir el ancho: revisar las flechas
     if(typeof refrescarFlechas === 'function') setTimeout(refrescarFlechas, 0);
   }
@@ -591,7 +592,9 @@
     }
     reposarBorrado();
     var i = tabs.indexOf(active);
-    var idBorrado = active.dataset.id;
+    var idBorrado = active.dataset.id || active.dataset.nuevo;
+    // Lo que esperaba sus 900 ms era de este día: guardarlo lo resucitaría.
+    if(tabPendiente === active){ clearTimeout(relojGuardado); relojGuardado = null; tabPendiente = null; }
     delete dayContent[active.dataset.day];
     active.remove();
     var rest = Array.from(dayTabs.querySelectorAll('.day-tab:not(.add)'));
@@ -602,9 +605,19 @@
 
     // En la base esto no borra: la 0007 lo archiva, con sus ejercicios y
     // series. Se puede recuperar si hiciera falta.
+    // Detrás de lo que se esté guardando: un día recién creado puede seguir
+    // subiendo, y borrarlo antes de que exista lo dejaría vivo.
+    guardarCopiaRutina();
     if(idBorrado && sesion){
-      sbFetch('/rest/v1/routine_days?id=eq.' + idBorrado, { method:'DELETE' })
-        ['catch'](function(e){ toast('toastRutina', 'No se pudo borrar: ' + traducirError(e.message)); });
+      var ruta = '/rest/v1/routine_days?id=eq.' + idBorrado, op = { method:'DELETE' };
+      colaRutina.then(function(){ return sbFetch(ruta, op); })
+        ['catch'](function(e){
+          if(sinConexion(e)){
+            encolar({ ruta: ruta, op: op, tipo:'rutina', clave:'dia:' + idBorrado });
+            return;
+          }
+          toast('toastRutina', 'No se pudo borrar: ' + traducirError(e.message));
+        });
     }
   });
 
@@ -1422,26 +1435,33 @@
   }
 
   // Tarjeta de un ejercicio recién agregado (escrito a mano o tomado del catálogo).
-  // Sin data-prev-vol: no hay sesión anterior, así que no muestra ningún porcentaje.
   function nuevaTarjetaEjercicio(name){
-    var card = document.createElement('div');
-    card.className = 'exercise-card';
-    card.innerHTML = '<div class="ex-head"><div class="ex-top">'+
-      '<div><div class="ex-name">'+escapar(name)+' <span class="nota-badge" hidden title="Tiene notas" aria-label="Tiene notas"><svg><use href="#i-hoja"/></svg></span></div>'+
-      '<div class="nota-previa" hidden title="Toca «notas» para verla entera"></div><div class="ex-delta"></div><button class="ex-toca" hidden></button><div class="ex-pregunta" hidden></div></div>'+
-      '<div class="ex-vol"><span class="rot">vol</span> <b class="vol-num">0</b><span class="prev"></span></div></div>'+
-      '<div class="ex-pills">'+
-      '<button class="chip" data-act="grafica"><svg><use href="#i-grafica"/></svg>gráfica</button>'+
-      '<button class="chip" data-act="notas">notas</button>'+
-      '<span class="icon-mini">'+
-      '<button data-act="subir" title="Subir ejercicio">▲</button>'+
-      '<button data-act="bajar" title="Bajar ejercicio">▼</button>'+
-      '<button class="danger" data-act="quitar" title="Quitar ejercicio">×</button></span></div></div>'+
-      '<table class="sets-table"><tr><th>set</th><th class="num">reps</th><th class="num">peso</th><th></th></tr>'+
-      '<tr><td>1</td><td class="num"><input class="set-input" type="number" inputmode="decimal" step="any" value="10"></td><td class="num"><input class="set-input" type="number" inputmode="decimal" step="any" value="0"></td>'+
-      '<td><div class="set-row-actions"><div class="set-check">✓</div><button class="clock-btn" aria-label="Descanso"><svg><use href="#i-reloj"/></svg></button><button class="rm-set">×</button></div></td></tr></table>'+
-      '<div class="add-set-row"><button class="add-set">+ set</button></div>';
-    return card;
+    // La misma tarjeta que llega de la base: la copia escrita a mano aquí se
+    // había quedado sin el lápiz de cambiar el nombre.
+    var caja = document.createElement('div');
+    caja.innerHTML = htmlEjercicio({ nombre: name, series: ultimasSeries(name) });
+    return caja.firstElementChild;
+  }
+
+  // Lo que hizo la última vez, para no empezar en 10 × 0 un ejercicio que ya
+  // conoce. Por fecha y no por posición: se puede guardar una sesión de ayer.
+  function ultimasSeries(nombre){
+    var ult = (SERIES_DE[llaveEjercicio(nombre)] || []).reduce(function(m, d){
+      return !m || String(d.fecha) >= String(m.fecha) ? d : m;
+    }, null);
+    return ((ult && ult.series) || []).map(function(s){
+      return { reps: s.reps, peso: s.peso, hecho: false };
+    });
+  }
+
+  // Todo lo que hace falta al poner tarjetas nuevas, vengan de donde vengan.
+  // Y GUARDARLAS: agregar no pasa por la lista, así que no lo pedía nadie y un
+  // ejercicio agregado se perdía al cerrar la app sin tocar nada más.
+  function alAgregarEjercicios(){
+    ponerReferencias();
+    marcarTodasLasNotas();
+    syncEmptyState();
+    programarGuardado();
   }
 
   // "+ agregar ejercicio" ofrece las dos opciones: escribirlo o tomarlo del catálogo
@@ -1503,8 +1523,7 @@
 
     exList.appendChild(nuevaTarjetaEjercicio(nombre));
     recordarNombre(nombre);
-    recalcAll();
-    syncEmptyState();
+    alAgregarEjercicios();
     cerrarAddEx();
     toast('toastRutina', nombre + ' agregado');
   }
@@ -1536,6 +1555,7 @@
       var marcada = chk.classList.toggle('done');
       // Solo al MARCAR. Desmarcar es corregirse, no empezar a entrenar.
       if(marcada) arrancarCrono();
+      if(marcada) recordarDiaEntrenando();
       return;
     }
     var clock = e.target.closest('.clock-btn');
@@ -1565,6 +1585,7 @@
       // el comentario de arriba: si cuenta como marcarla, cuenta como
       // empezar.
       arrancarCrono();
+      recordarDiaEntrenando();
 
       startRest(restSeconds, 'Descanso · ' + name + ', set ' + setNo);
       return;
@@ -1706,6 +1727,17 @@
             if(el.childNodes[0] && el.childNodes[0].textContent.trim() === viejo)
               el.childNodes[0].textContent = nuevo + ' ';
           });
+        // Y LOS DÍAS QUE NO SE ESTÁN VIENDO, que viven como texto. Se quedaban
+        // con el nombre viejo, y al tocar algo en ellos lo volvían a guardar.
+        Object.keys(dayContent).forEach(function(k){
+          var caja = document.createElement('div');
+          caja.innerHTML = dayContent[k];
+          Array.from(caja.querySelectorAll('.ex-name')).forEach(function(el){
+            if(el.childNodes[0].textContent.trim() === viejo)
+              el.childNodes[0].textContent = nuevo + ' ';
+          });
+          dayContent[k] = caja.innerHTML;
+        });
 
         // Y lo que esta pantalla tiene en memoria, que es de donde salen la
         // gráfica y la nota SIN volver a pedir nada. Sin esto, abrir la
@@ -1730,6 +1762,9 @@
           NOTAS[nuevo] = NOTAS[nuevo] ? (NOTAS[nuevo] + '\n\n' + NOTAS[viejo]) : NOTAS[viejo];
           delete NOTAS[viejo];
         }
+        ponerReferencias();
+        marcarTodasLasNotas();
+        guardarCopiaRutina();
         toast('toastRutina', 'Ahora se llama «' + nuevo + '»');
       })
       ['catch'](function(e){
@@ -1878,8 +1913,11 @@
   // como la 0007 archiva en lugar de borrar, un reemplazo completo en cada
   // guardado dejaría cientos de filas archivadas por rutina.
 
-  function leerEjerciciosDelDOM(){
-    return Array.from(exList.querySelectorAll('.exercise-card')).map(function(card, i){
+  function leerEjerciciosDelDOM(){ return leerEjerciciosDe(exList); }
+
+  // De la pantalla, o de un día que no se está viendo.
+  function leerEjerciciosDe(raiz){
+    return Array.from(raiz.querySelectorAll('.exercise-card')).map(function(card, i){
       var series = [];
       Array.from(card.querySelectorAll('.sets-table tr')).forEach(function(tr){
         var ins = tr.querySelectorAll('.set-input');
@@ -1925,7 +1963,7 @@
     var filas = ej.series.length
       ? ej.series.map(function(s, i){ return htmlSerie(s, i + 1); }).join('')
       : htmlSerie({reps:10, peso:0, hecho:false}, 1);
-    return '<div class="exercise-card" data-id="' + ej.id + '">' +
+    return '<div class="exercise-card"' + (ej.id ? ' data-id="' + ej.id + '"' : '') + '>' +
       '<div class="ex-head"><div class="ex-top">' +
       '<div><div class="ex-name">' + escapar(ej.nombre) +
         ' <span class="nota-badge" hidden title="Tiene notas" aria-label="Tiene notas"><svg><use href="#i-hoja"/></svg></span></div>' +
@@ -1984,6 +2022,21 @@
   //  La carga no tenía `catch`, así que el fallo no se veía por ninguna
   //  parte. Ahora: si no cargó, no se inserta nada y se dice por qué.
   var RUTINA_CARGADA = false;
+  // En pantalla está la copia del teléfono: es su rutina, así que se puede
+  // cambiar, aunque el servidor todavía no haya contestado.
+  var RUTINA_DE_COPIA = false;
+  var RUTINA_DE = null;          // de quién es la rutina que hay en pantalla
+  var RUTINA_VUELTA = 0;         // sube con cada guardado
+  var rutinaEspera = false;      // hay cambios que no pudieron subir
+  var rutinaAvisada = false;     // y ya se dijo
+  var trayendoRutina = null;     // la carga en marcha, para no pedirla dos veces
+
+  // Se dice una vez, no en cada número que se teclea.
+  function avisarRutinaEspera(){
+    if(!rutinaAvisada) toast('toastRutina', 'Sin señal: guardado en el teléfono, se sube solo');
+    rutinaAvisada = rutinaEspera = true;
+    pintarPendientes();
+  }
 
   var colaRutina = Promise.resolve();
 
@@ -1994,7 +2047,7 @@
     // puede actualizar -lleva su id y no hay duda de cuál es-, pero
     // insertar uno nuevo mientras no sabemos si allá existe ya es como
     // nace el día duplicado. Mejor decirlo que dejar basura.
-    if(!RUTINA_CARGADA && !tab.dataset.id){
+    if(!RUTINA_CARGADA && !RUTINA_DE_COPIA && !tab.dataset.id){
       return Promise.reject(new Error(
         'No pude traer tu rutina, así que no la guardo encima: ' +
         'recarga la app antes de cambiarla.'));
@@ -2003,14 +2056,38 @@
     // La pantalla se lee AHORA, no cuando le toque el turno. Para entonces
     // puede estar enseñando otro día -se cambió de pestaña mientras subía- y
     // se guardarían los ejercicios de ese otro día con el id de este.
-    var foto = {
-      nombre: tab.textContent.trim(),
-      orden: Array.from(dayTabs.querySelectorAll('.day-tab:not(.add)')).indexOf(tab),
-      ejercicios: leerEjerciciosDelDOM()
-    };
+    var foto = fotoDelDia(tab);
 
-    var mio = colaRutina.then(function(){ return volcarDia(tab, foto); },
-                              function(){ return volcarDia(tab, foto); });
+    // ANTES DE MANDARLO, AL TELÉFONO. En el gimnasio la petición puede quedarse
+    // colgada, y si la app se cierra ahí el cambio solo existía en la pantalla.
+    // `sucio` es la hora del cambio: dice que falta subir y cuál es más nuevo.
+    if(!tab.dataset.id && !tab.dataset.nuevo) tab.dataset.nuevo = idNuevo();
+    var hora = String(Math.max(Date.now(), (Number(tab.dataset.sucio) || 0) + 1));
+    tab.dataset.sucio = hora;
+    RUTINA_VUELTA++;
+    guardarCopiaRutina();
+
+    // CON LA COPIA EN PANTALLA NO SE SUBE A CIEGAS: primero se trae lo del
+    // servidor y se junta, o esto pisaría lo cambiado desde otro teléfono.
+    if(RUTINA_DE_COPIA){ rutinaEspera = true; return sbCargarRutina(); }
+
+    var subir = function(){ return volcarDia(tab, foto); };
+    var mio = colaRutina.then(subir, subir).then(function(){
+      // Los ids que acaba de dar el servidor, también a los días que no se ven.
+      if(foto.raiz !== exList && dayContent[tab.dataset.day] === foto.html)
+        dayContent[tab.dataset.day] = foto.raiz.innerHTML;
+      if(tab.dataset.sucio === hora) delete tab.dataset.sucio;
+      guardarCopiaRutina();
+      rutinaAvisada = false;
+      if(rutinaEspera) subirRutina();       // ya hay señal: lo demás también
+    }, function(e){
+      // Sin red no se pierde: se queda en el teléfono y sube solo.
+      if(sinConexion(e) || esperaMejorMomento(e)){ avisarRutinaEspera(); return; }
+      // El servidor dijo que no. Reintentarlo para siempre no lo arregla.
+      if(tab.dataset.sucio === hora) delete tab.dataset.sucio;
+      guardarCopiaRutina();
+      throw e;
+    });
     // Este catch CALLA A PROPÓSITO y no se pierde nada con ello: el error va
     // por `mio`, que es lo que se devuelve a quien pidió el guardado y quien
     // enseña el aviso. Esta copia perdonada existe solo para que la fila siga
@@ -2018,6 +2095,21 @@
     // siguiente guardado heredaría el fallo del anterior.
     colaRutina = mio['catch'](function(){});
     return mio;
+  }
+
+  // Lo que hay ahora mismo en un día, se esté viendo o no.
+  function fotoDelDia(tab){
+    var raiz = exList, html = null;
+    if(tab !== activeTab()){
+      html = dayContent[tab.dataset.day] || '';
+      raiz = document.createElement('div');
+      raiz.innerHTML = html;
+    }
+    return {
+      nombre: tab.textContent.trim(),
+      orden: Array.from(dayTabs.querySelectorAll('.day-tab:not(.add)')).indexOf(tab),
+      ejercicios: leerEjerciciosDe(raiz), raiz: raiz, html: html
+    };
   }
 
   // El id de la fila que acaba de devolver el servidor. Sin esto, una
@@ -2052,8 +2144,14 @@
         }).then(function(){ return tab.dataset.id; })
       : sbFetch('/rest/v1/routine_days', {
           method:'POST', headers:{ 'Prefer':'return=representation' },
-          body: JSON.stringify({ user_id: sesion.user.id, name: nombre, sort_order: orden })
-        }).then(function(r){ tab.dataset.id = idDevuelto(r); return tab.dataset.id; });
+          // CON ID PROPIO, como la comida: si la respuesta se pierde por el
+          // camino, reintentar choca contra este id en vez de repetir el día.
+          body: JSON.stringify({ id: tab.dataset.nuevo, user_id: sesion.user.id,
+                                 name: nombre, sort_order: orden })
+        }).then(idDevuelto, function(e){
+          if(/duplicate key|already exists|409/i.test(String(e.message || ''))) return tab.dataset.nuevo;
+          throw e;
+        }).then(function(id){ tab.dataset.id = id; return id; });
 
     return pDia.then(function(diaId){
       // Lo que la base cree que hay ahora mismo en este día
@@ -2214,6 +2312,241 @@
   });
   window.addEventListener('pagehide', vaciarGuardadoPendiente);
 
+  // ================= LA RUTINA SIN SEÑAL =================
+  //
+  //  El gimnasio es donde peor señal hay, y abrir la app ahí enseñaba la
+  //  rutina VACÍA: solo vivía en el servidor. Ahora hay una copia en el
+  //  teléfono, y cada día cambiado lleva la hora (`sucio`) hasta que sube.
+  //
+  //  CUANDO LOS DOS LADOS DICEN COSAS DISTINTAS, gana el cambio más nuevo, día
+  //  por día. `routine_days.updated_at` se mueve en cada guardado porque
+  //  `volcarDia` siempre escribe el día primero.
+  var RUTINA_KEY = 'macros.rutina', SESIONES_KEY = 'macros.sesiones';
+
+  function lasPestanas(){ return Array.from(dayTabs.querySelectorAll('.day-tab:not(.add)')); }
+  function contenidoDe(tab){
+    return tab === activeTab() ? exList.innerHTML : (dayContent[tab.dataset.day] || '');
+  }
+
+  // UNA POR PERSONA: con una sola, entrar con otra cuenta en este teléfono
+  // pisaba los cambios sin subir de la primera.
+  function leerCopia(llave){
+    if(!sesion || !sesion.user) return null;
+    try{ return JSON.parse(localStorage.getItem(llave + '.' + sesion.user.id) || 'null'); }
+    catch(e){ return null; }
+  }
+  function escribirCopia(llave, c){
+    try{ localStorage.setItem(llave + '.' + sesion.user.id, JSON.stringify(c)); }catch(e){}
+  }
+
+  // Un día tal y como se guarda en el teléfono: sin nodos, solo datos.
+  function diaEnDatos(tab){
+    var f = fotoDelDia(tab);
+    return {
+      id: tab.dataset.id || null, nuevo: tab.dataset.nuevo || null,
+      sucio: Number(tab.dataset.sucio) || 0, nombre: f.nombre,
+      ejercicios: f.ejercicios.map(function(ej){
+        return { id: ej.id, nombre: ej.nombre, series: ej.series.map(function(s){
+          return { id: s.id, reps: s.reps, peso: s.peso, hecho: s.hecho };
+        }) };
+      })
+    };
+  }
+
+  function guardarCopiaRutina(){
+    if(!sesion || !sesion.user) return;
+    // El «Día 1» de arranque no es la rutina de nadie.
+    if(!RUTINA_CARGADA && !RUTINA_DE_COPIA) return;
+    escribirCopia(RUTINA_KEY, {
+      dias: lasPestanas().filter(function(t){ return t !== pendingNewTab; }).map(diaEnDatos),
+      notas: NOTAS
+    });
+  }
+
+  // Rehace las pestañas. Se queda en el día que se estaba viendo.
+  function armarRutina(dias){
+    var estaba = activeTab(), cual = estaba && (estaba.dataset.id || estaba.dataset.nuevo);
+    // El día que se está nombrando ahora mismo no se toca.
+    var nuevo = pendingNewTab;
+    lasPestanas().forEach(function(t){
+      if(t === nuevo) return;
+      t.remove(); delete dayContent[t.dataset.day];
+    });
+    dias.forEach(function(d){
+      var t = document.createElement('button');
+      t.className = 'day-tab';
+      t.dataset.day = 'd' + (++daySeq);
+      if(d.id) t.dataset.id = d.id;
+      if(d.nuevo) t.dataset.nuevo = d.nuevo;
+      if(d.sucio) t.dataset.sucio = d.sucio;
+      t.textContent = d.nombre;
+      dayTabs.insertBefore(t, nuevo || addDayBtn);
+      dayContent[t.dataset.day] = d.ejercicios.map(htmlEjercicio).join('');
+    });
+    var tabs = lasPestanas();
+    if(!nuevo) abrirDia(diaEntrenando() || tabs.filter(function(t){
+      return cual && (t.dataset.id === cual || t.dataset.nuevo === cual);
+    })[0] || tabs[0]);
+    refrescarFlechas();
+    pintarDiasHechos();
+  }
+
+  // Cambia de pestaña sin guardar la de antes: quien llama ya lo hizo.
+  function abrirDia(tab){
+    lasPestanas().forEach(function(t){ t.classList.toggle('active', t === tab); });
+    loadDay(tab);
+    verDiaActivo();
+  }
+  // Se mueve la tira y no `scrollIntoView`, que movería la pantalla entera.
+  // También al mostrar la pantalla: escondida mide cero y no se puede centrar.
+  function verDiaActivo(){
+    var t = activeTab();
+    if(t) dayTabs.scrollLeft = t.offsetLeft - (dayTabs.clientWidth - t.offsetWidth) / 2;
+  }
+
+  // Otra cuenta en el mismo teléfono: salir no recarga la app, y sin esto los
+  // cambios sin subir de una persona acabarían en la rutina de la otra.
+  function soltarRutina(){
+    RUTINA_CARGADA = RUTINA_DE_COPIA = SESIONES_LISTAS = false;
+    rutinaEspera = rutinaAvisada = yaAbrioDia = false;
+    RUTINA_DE = trayendoRutina = null;
+    clearTimeout(relojGuardado); relojGuardado = null; tabPendiente = null;
+    NOTAS = {};
+    llenarSesiones([]);
+    SESIONES_LISTAS = false;
+    armarRutina([{ nombre: 'Día 1', ejercicios: [] }]);
+  }
+
+  // Lo guardado en el teléfono, ANTES de pedir nada. Con señal lo sustituye el
+  // servidor un segundo después; sin ella es la rutina con la que se entrena.
+  function abrirRutinaGuardada(){
+    var yo = sesion && sesion.user && sesion.user.id;
+    if(!yo) return;
+    if(RUTINA_DE && RUTINA_DE !== yo) soltarRutina();
+    RUTINA_DE = yo;
+    if(RUTINA_CARGADA || RUTINA_DE_COPIA) return;
+    var ss = leerCopia(SESIONES_KEY);
+    if(ss && Array.isArray(ss.filas)) llenarSesiones(ss.filas);
+    var c = leerCopia(RUTINA_KEY);
+    if(!c || !Array.isArray(c.dias) || !c.dias.length) return;
+    NOTAS = c.notas || {};
+    RUTINA_DE_COPIA = true;
+    rutinaEspera = c.dias.some(function(d){ return d.sucio; });
+    armarRutina(c.dias);
+    pintarPendientes();
+    abrirDiaQueToca();
+  }
+
+  // ¿Lo que hay en pantalla ya es esto? Entonces no se rehace: redibujar
+  // cierra el teclado a quien está escribiendo su serie.
+  function yaSeVe(dias){
+    var limpio = function(d){
+      return [d.id || null, d.nombre, d.ejercicios.map(function(ej){
+        return [ej.id || null, ej.nombre, ej.series.map(function(s){
+          return [s.id || null, Number(s.reps), Number(s.peso), !!s.hecho];
+        })];
+      })];
+    };
+    return JSON.stringify(dias.map(limpio)) === JSON.stringify(
+      lasPestanas().filter(function(t){ return t !== pendingNewTab; }).map(diaEnDatos).map(limpio));
+  }
+
+  // Lo del servidor con lo que aquí falta por subir encima.
+  function juntarRutina(delServidor, sinSubir){
+    var dias = delServidor.slice();
+    sinSubir.forEach(function(d){
+      var alla = dias.filter(function(x){ return x.id === d.id || x.id === d.nuevo; })[0];
+      if(!alla){
+        // Un día con id que ya no está se borró desde otro sitio.
+        if(!d.id) dias.push(d);
+        return;
+      }
+      // Dos minutos de margen: los relojes no van iguales, y el propio guardado
+      // tarda en llegar. Más nuevo que eso es un cambio hecho en otro lado.
+      if(Date.parse(alla.cambiado) > d.sucio + 120000) return;
+      // Un id que el servidor ya no tiene no se puede actualizar: se crea.
+      var hay = {};
+      alla.ejercicios.forEach(function(ej){
+        hay[ej.id] = true;
+        ej.series.forEach(function(s){ hay[s.id] = true; });
+      });
+      d.ejercicios.forEach(function(ej){
+        if(!hay[ej.id]) ej.id = null;
+        ej.series.forEach(function(s){ if(!hay[s.id] || !ej.id) s.id = null; });
+      });
+      d.id = alla.id;
+      dias[dias.indexOf(alla)] = d;
+    });
+    return dias;
+  }
+
+  // Al volver la señal: primero se trae lo del servidor y se junta, que en ese
+  // rato pudo cambiar desde otro teléfono. La propia carga sube lo pendiente.
+  function subirRutina(){
+    if(sesion && sesion.user && rutinaEspera) sbCargarRutina();
+  }
+  function subirPendientes(){
+    if(!rutinaEspera) return;
+    rutinaEspera = false;
+    lasPestanas().forEach(function(t){
+      if(t.dataset.sucio) guardarDia(t)['catch'](function(e){
+        toast('toastRutina', 'No se pudo guardar: ' + traducirError(e.message));
+      });
+    });
+  }
+  window.addEventListener('online', subirRutina);
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden) subirRutina();
+  });
+
+  // ---- EN QUÉ DÍA SE ABRE ----
+  //
+  //  Siempre abría en el primero. Y no era solo un toque de más: el cierre de
+  //  las dos horas guarda LO QUE HAY EN PANTALLA, así que tras cerrarse la app
+  //  guardaba el día 1 en vez del que se había entrenado.
+  var CLAVE_DIA = 'macros.sesionDia';
+  var yaAbrioDia = false, SESIONES_LISTAS = false;
+
+  function recordarDiaEntrenando(){
+    var t = activeTab();
+    try{ localStorage.setItem(CLAVE_DIA, (t && (t.dataset.id || t.dataset.nuevo)) || ''); }catch(e){}
+  }
+
+  // La pestaña de la sesión en marcha, o null. Si no se apuntó cuál es, la que
+  // tenga palomitas puestas.
+  function diaEntrenando(){
+    if(!sesionInicio) return null;
+    var cual = '', tabs = lasPestanas();
+    try{ cual = localStorage.getItem(CLAVE_DIA) || ''; }catch(e){}
+    return tabs.filter(function(t){
+      return cual && (t.dataset.id === cual || t.dataset.nuevo === cual);
+    })[0] || tabs.filter(function(t){
+      return /set-check done/.test(contenidoDe(t));
+    })[0] || null;
+  }
+
+  // El siguiente al último que se hizo. Una vez por arranque, y nunca si ya se
+  // tocó algo: cambiar de pantalla sola a quien está escribiendo es peor.
+  function abrirDiaQueToca(){
+    if(yaAbrioDia || !SESIONES_LISTAS || !(RUTINA_CARGADA || RUTINA_DE_COPIA)) return;
+    yaAbrioDia = true;
+    if(diaEntrenando()) return;               // armarRutina ya abrió ese
+    var tabs = lasPestanas(), ult = -1, fecha = '';
+    tabs.forEach(function(t, i){
+      var f = DIA_ENTRENADO[t.dataset.id];
+      if(f && f >= fecha){ ult = i; fecha = f; }
+    });
+    if(ult < 0) return;
+    for(var k = 1; k <= tabs.length; k++){
+      var t = tabs[(ult + k) % tabs.length];
+      if(/exercise-card/.test(contenidoDe(t))){ if(t !== activeTab()) abrirDia(t); return; }
+    }
+  }
+  function yaEligioDia(){ yaAbrioDia = true; }
+  exList.addEventListener('input', yaEligioDia);
+  exList.addEventListener('click', yaEligioDia);
+  dayTabs.addEventListener('click', yaEligioDia);
+
   // ---- Cargar la rutina al entrar ----
   // Las sesiones guardadas alimentan la racha de fuerza y las gráficas de
   // progresión. Son historial: se leen, no se editan.
@@ -2223,6 +2556,38 @@
                    '&user_id=eq.' + sesion.user.id +
                    '&order=session_date.asc')
       .then(function(ss){
+        llenarSesiones(ss || []);
+        escribirCopia(SESIONES_KEY, { filas: FILAS_SESION });
+      });
+  }
+
+  var FILAS_SESION = [];
+  // Una sesión recién guardada, a la copia: si no, mañana sin señal faltaría.
+  function recordarSesion(fila){
+    FILAS_SESION = FILAS_SESION.filter(function(s){ return !mismaSesion(s, fila); }).concat([fila]);
+    escribirCopia(SESIONES_KEY, { filas: FILAS_SESION });
+  }
+  function mismaSesion(a, b){
+    return a.session_date === b.session_date &&
+           (a.routine_day_id || null) === (b.routine_day_id || null);
+  }
+
+  function llenarSesiones(ss){
+        // Y las que esperan señal, que cuentan desde que se guardaron.
+        var yo = sesion && sesion.user && sesion.user.id;
+        COLA.forEach(function(x){
+          if(x.tipo !== 'sesion' || (x.dueno && x.dueno !== yo)) return;
+          var fila = JSON.parse(x.op.body);
+          ss = ss.filter(function(s){ return !mismaSesion(s, fila); }).concat([fila]);
+        });
+        ss = ss.slice().sort(function(a, b){
+          return a.session_date < b.session_date ? -1 : a.session_date > b.session_date ? 1 : 0;
+        });
+        FILAS_SESION = ss.map(function(s){
+          return { session_date: s.session_date, exercises: s.exercises,
+                   total_volume: s.total_volume, routine_day_id: s.routine_day_id };
+        });
+        SESIONES_LISTAS = true;
         Object.keys(SESIONES).forEach(function(k){ delete SESIONES[k]; });
         // Se rehace entero y no se parchea: quitar una sesión guardada
         // vuelve a pasar por aquí, y una marca que solo se añade no se
@@ -2274,18 +2639,43 @@
         // Lo mismo para las marcas de día hecho: esta carga trae las
         // fechas y la otra las pestañas donde ponerlas.
         pintarDiasHechos();
-      });
+        abrirDiaQueToca();
+  }
+
+  var AJENA = new Error('esa rutina ya no es de quien está dentro');
+
+  function pedirRutina(vez){
+    // Detrás de lo que se esté guardando, y otra vez si se guardó algo mientras
+    // venía: si no, la pantalla volvería a lo de antes del cambio.
+    var vuelta;
+    return colaRutina.then(function(){
+      vuelta = RUTINA_VUELTA;
+      return pedirTablasDeRutina();
+    }).then(function(r){
+      return vuelta !== RUTINA_VUELTA && vez < 3 ? pedirRutina(vez + 1) : r;
+    });
+  }
+
+  function pedirTablasDeRutina(){
+    return Promise.all([
+      sbFetch('/rest/v1/routine_days?select=id,name,sort_order,updated_at&user_id=eq.' + sesion.user.id + '&order=sort_order.asc,created_at.asc'),
+      sbFetch('/rest/v1/routine_exercises?select=id,routine_day_id,name,sort_order&user_id=eq.' + sesion.user.id + '&order=sort_order.asc,created_at.asc'),
+      sbFetch('/rest/v1/exercise_sets?select=id,routine_exercise_id,sort_order,reps,weight_kg,done&user_id=eq.' + sesion.user.id + '&order=sort_order.asc')
+    ]);
   }
 
   function sbCargarRutina(){
     if(!sesion || !sesion.user) return Promise.resolve();
-    return Promise.all([
-      sbFetch('/rest/v1/routine_days?select=id,name,sort_order&user_id=eq.' + sesion.user.id + '&order=sort_order.asc,created_at.asc'),
-      sbFetch('/rest/v1/routine_exercises?select=id,routine_day_id,name,sort_order&user_id=eq.' + sesion.user.id + '&order=sort_order.asc,created_at.asc'),
-      sbFetch('/rest/v1/exercise_sets?select=id,routine_exercise_id,sort_order,reps,weight_kg,done&user_id=eq.' + sesion.user.id + '&order=sort_order.asc')
-    ]).then(function(r){
+    if(trayendoRutina) return trayendoRutina;
+    var yo = sesion.user.id;
+    var esta = trayendoRutina = pedirRutina(1).then(function(r){
+      // Si mientras venía se cambió de cuenta, esta rutina es de otra persona.
+      if(!sesion || !sesion.user || sesion.user.id !== yo) throw AJENA;
       var dias = r[0] || [], ejs = r[1] || [], sets = r[2] || [];
-      if(!dias.length) return;    // sin rutina guardada: se queda el "Día 1" de arranque
+      // Los borrados que esperan señal siguen allá, pero ya no son suyos.
+      dias = dias.filter(function(d){
+        return !COLA.some(function(x){ return x.clave === 'dia:' + d.id; });
+      });
 
       // Agrupar de abajo hacia arriba
       var porEjercicio = {};
@@ -2303,24 +2693,22 @@
         });
       });
 
-      // Reconstruir las pestañas
-      Array.from(dayTabs.querySelectorAll('.day-tab:not(.add)')).forEach(function(t){ t.remove(); });
-      Object.keys(dayContent).forEach(function(k){ delete dayContent[k]; });
-
-      dias.forEach(function(d, i){
-        var t = document.createElement('button');
-        t.className = 'day-tab' + (i === 0 ? ' active' : '');
-        t.dataset.day = 'd' + (++daySeq);
-        t.dataset.id = d.id;
-        t.textContent = d.name;
-        dayTabs.insertBefore(t, addDayBtn);
-        dayContent[t.dataset.day] = (porDia[d.id] || []).map(htmlEjercicio).join('');
-      });
-
-      var primera = dayTabs.querySelector('.day-tab:not(.add)');
-      if(primera) loadDay(primera);
-      refrescarFlechas();
-      pintarDiasHechos();
+      // Reconstruir las pestañas, con lo que falta por subir encima. Lo que se
+      // acaba de teclear y aún espera sus 900 ms también cuenta.
+      var conocida = RUTINA_CARGADA || RUTINA_DE_COPIA;
+      if(conocida && tabPendiente) tabPendiente.dataset.sucio = Date.now();
+      clearTimeout(relojGuardado); relojGuardado = null; tabPendiente = null;
+      var sinSubir = conocida
+        ? lasPestanas().filter(function(t){ return t.dataset.sucio && t !== pendingNewTab; }).map(diaEnDatos)
+        : [];
+      var lista = juntarRutina(dias.map(function(d){
+        return { id: d.id, nombre: d.name, cambiado: d.updated_at, ejercicios: porDia[d.id] || [] };
+      }), sinSubir);
+      // Sin rutina guardada se queda el "Día 1" de arranque.
+      if(!lista.length && !conocida) return;
+      if(!lista.length) lista = [{ nombre: 'Día 1', ejercicios: [] }];
+      if(!yaSeVe(lista)) armarRutina(lista);
+      rutinaEspera = lista.some(function(d){ return d.sucio; });
     })
     // Las notas al final y no dentro del Promise.all de arriba: marcan las
     // tarjetas, y ahí todavía no existen. Van encadenadas para que la marca
@@ -2335,16 +2723,33 @@
     .then(ponerReferencias)
     // LLEGÓ. Vale tanto para quien tiene rutina como para quien no: lo que
     // importa es que ya SABEMOS cuál de las dos cosas es.
-    .then(function(){ RUTINA_CARGADA = true; })
+    .then(function(){
+      if(trayendoRutina === esta) trayendoRutina = null;
+      RUTINA_CARGADA = true; RUTINA_DE_COPIA = false;
+      guardarCopiaRutina();
+      subirPendientes();
+      pintarPendientes();
+      abrirDiaQueToca();
+    })
     ['catch'](function(e){
       // Y si no llegó, se dice. Antes esto era una promesa rota que no
       // miraba nadie: la pantalla enseñaba el «Día 1» de arranque como si
       // esa fuera su rutina, y el primer toque lo escribía en la base.
+      if(trayendoRutina === esta) trayendoRutina = null;
+      if(e === AJENA) return;
+      // Con su rutina ya en pantalla no hay nada que duplicar: se sigue con ella.
+      RUTINA_DE_COPIA = RUTINA_DE_COPIA || RUTINA_CARGADA;
       RUTINA_CARGADA = false;
+      if(RUTINA_DE_COPIA){
+        if(!sinConexion(e)) apuntarFallo('cargar_rutina', e);
+        if(rutinaEspera) avisarRutinaEspera();
+        return;
+      }
       toast('toastRutina', 'No pude traer tu rutina: ' + traducirError(e.message) +
             ' No la cambies hasta que cargue, o se duplica.');
       apuntarFallo('cargar_rutina', e);
     });
+    return esta;
   }
 
   // ---- Gráfica de progreso por ejercicio ----
@@ -2845,6 +3250,9 @@
     if(cerrandoSola || guardandoSesion) return;
     cerrandoSola = true;
     var desde = sesionInicio;
+    // EL DÍA QUE SE ENTRENÓ, no el que esté en pantalla: se guarda lo que se ve.
+    var suyo = diaEntrenando();
+    if(suyo && suyo !== activeTab()){ saveCurrentDay(); abrirDia(suyo); }
     // SE PARA ANTES DE GUARDAR. `pintarCrono` corre cada segundo: si el
     // guardado no encontrara nada que guardar -una rutina sin pesos- y el
     // cronometro siguiera vivo, esto se repetiria sesenta veces por minuto.
@@ -2870,7 +3278,7 @@
   function pararCrono(){
     sesionInicio = null;
     if(cronoTick){ clearInterval(cronoTick); cronoTick = null; }
-    try{ localStorage.removeItem(CLAVE_SESION); }catch(e){}
+    try{ localStorage.removeItem(CLAVE_SESION); localStorage.removeItem(CLAVE_DIA); }catch(e){}
     var c = document.getElementById('cronoSesion');
     if(c) c.hidden = true;
   }
@@ -3278,9 +3686,7 @@
     var list = document.getElementById('exerciseList');
     selected.forEach(function(id){ list.appendChild(nuevaTarjetaEjercicio(id.split('::')[1])); });
     selected.clear(); renderGrid();
-    recalcAll();
-    syncEmptyState();
-    if(typeof marcarTodasLasNotas === 'function') marcarTodasLasNotas();
+    alAgregarEjercicios();
 
     // Solo se llega aquí desde "+ agregar ejercicio", así que regresar
     // siempre devuelve a Mi Rutina, que es de donde se vino.
@@ -8613,6 +9019,7 @@
       guardandoSesion = false;
       pararCrono();
       volverAHoyLaSesion();
+      recordarSesion(fila);
       marcarDiaEntrenado(diaId, fecha);
       pintarDiasHechos();
       toast('toastRutina', (opciones && opciones.sola
@@ -8654,6 +9061,7 @@
         // La marca también sin señal, por lo mismo que no se deshace nada:
         // la sesión cuenta desde ya. Si al subir resultara que no, la
         // siguiente carga la quita, porque se rehace desde la base.
+        recordarSesion(fila);
         marcarDiaEntrenado(diaId, fecha);
         pintarDiasHechos();
         toast('toastRutina', 'Sesión guardada · se sube cuando haya señal');
@@ -11439,7 +11847,7 @@
   function pintarPendientes(){
     var el = document.getElementById('avisoPendientes');
     if(!el) return;
-    var n = hayPendientes();
+    var n = hayPendientes() + (rutinaEspera ? 1 : 0);
     el.hidden = !n;
     if(!n) return;
     var t = el.querySelector('b');
@@ -12116,6 +12524,12 @@
       try{ localStorage.removeItem(SUPER_KEY); }catch(e){}
       try{ localStorage.removeItem(LECTURAS_KEY); }catch(e){}
       try{ localStorage.removeItem(CAMBIO_KEY); }catch(e){}
+      // La rutina se queda SOLO si hay cambios sin subir, como la cola: va a
+      // su nombre y otra cuenta no la abre.
+      try{
+        if(!rutinaEspera) localStorage.removeItem(RUTINA_KEY + '.' + RUTINA_DE);
+        localStorage.removeItem(SESIONES_KEY + '.' + RUTINA_DE);
+      }catch(e){}
       goto('registro', false);
     });
   });
@@ -12179,6 +12593,7 @@
     // esto es todo lo que va a haber, y con ello se puede apuntar eligiendo
     // de tus alimentos en vez de teclearlos a mano.
     cargarDespensa();
+    try{ abrirRutinaGuardada(); }catch(e){ apuntarFallo('rutina_guardada', e); }
     vaciarCola().then(function(){ cargarDatos(); });
     pintarPendientes();
   }
@@ -19331,6 +19746,8 @@
     //
     // Si hay señal, lo del servidor llega después y lo sustituye.
     cargarDespensa();
+    // Y la rutina, que en el gimnasio es cuando falta la señal.
+    try{ abrirRutinaGuardada(); }catch(e){ apuntarFallo('rutina_guardada', e); }
 
     // Y el plan guardado, por el mismo motivo y uno más: de él depende que
     // la pestaña Plan exista. Puesto ya, quien lo tiene no ve la barra de

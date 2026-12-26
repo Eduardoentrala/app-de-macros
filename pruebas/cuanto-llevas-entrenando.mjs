@@ -228,6 +228,8 @@ console.log('\nA las dos horas se cierra sola, GUARDANDO');
       'function toast(_i, t){ llamadas.push({ aviso: t }); }' +
       'function traducirError(m){ return m; }' +
       'function guardarSesionAhora(o){ llamadas.push({ guardado: o }); }' +
+      // Qué día se entrenó lo prueba `la-rutina-sin-senal`.
+      'var CLAVE_DIA = "d"; function diaEntrenando(){ return null; }' +
       'var pintado = null;' +
       'var document = { getElementById: function(){ return { hidden: true,' +
       '  querySelector: function(){ return { set textContent(v){ pintado = v; } }; } }; } };' +

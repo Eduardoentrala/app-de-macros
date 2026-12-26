@@ -73,7 +73,8 @@ console.log('\n— Los sitios que estaban mal, uno por uno —');
   // Escritos por nombre para que quede constancia de cuáles eran y no se
   // "simplifiquen" de vuelta.
   const casos = [
-    ['el ejercicio al crearlo',      "'<div><div class=\"ex-name\">'+escapar(name)+"],
+    // Al crearlo ya no se escribe otra plantilla: pasa por la de abajo.
+    ['el ejercicio al crearlo',      "caja.innerHTML = htmlEjercicio({ nombre: name"],
     ['el ejercicio desde la base',   "'<div><div class=\"ex-name\">' + escapar(ej.nombre) +"],
     ['el catálogo de ejercicios',    "'<span class=\"ex-row-txt\"><b>'+escapar(f.nombre)+"],
     ['el id de la fila del catálogo', "'data-id=\"'+escapar(id)+'\" aria-pressed=\"'"],
