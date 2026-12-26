@@ -54,7 +54,7 @@ las fotos. Va a `Respaldos Macros`, en la carpeta del usuario: fuera de este
 repositorio, que es público, y fuera de OneDrive.
 
 Se instala una vez, con una clave secreta de Supabase que Windows guarda
-cifrada:
+cifrada (se copia, y el instalador la toma del portapapeles):
 
 ```
 powershell -ExecutionPolicy Bypass -File herramientas/respaldo/respaldo.ps1 -Instalar
