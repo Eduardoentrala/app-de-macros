@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '95b1bdd304';
+    var SELLO = 'f492ca26b8';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -2841,9 +2841,21 @@
             placeholder="Algo más que quieras contarme (opcional)"></textarea>
 
           <div class="chq-respuesta" id="chqRespuesta" hidden></div>
+          <p class="hint" id="chqPlan" style="margin:10px 0 0;" hidden></p>
 
           <button class="btn-primary" id="chqEnviar">Revisar mi semana</button>
           <button class="btn-ghost-text" id="chqCerrar">Ahora no</button>
+        </div>
+      </div>
+
+      <!-- EL MISMO PLAN CON OTRAS PORCIONES: se enseña antes de guardarlo. -->
+      <div class="sheet-backdrop" id="ajustarSheet">
+        <div class="sheet">
+          <h4>Ajustar porciones</h4>
+          <p class="hint" id="ajustarHint"></p>
+          <div id="ajustarLista"></div>
+          <button class="btn-primary" id="ajustarSi">Guardar estas porciones</button>
+          <button class="btn-ghost-text" id="ajustarNo">Dejarlo como está</button>
         </div>
       </div>
 
@@ -3172,7 +3184,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '95b1bdd304';
+    var SELLO = 'f492ca26b8';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

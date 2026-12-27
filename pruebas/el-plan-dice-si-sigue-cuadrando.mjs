@@ -161,7 +161,7 @@ console.log('\n7. Y ESTÁ ENCHUFADO DONDE SE VE');
      'la pantalla del plan lo pinta');
   // Entre las pestañas y los platos: lo que dice cambia cómo se leen los
   // platos de debajo, así que va ANTES de ellos.
-  ok(/tabs \+\s*\n?\s*avisoDeHoyContraElPlan\(delDia, esHoy\) \+ platos/.test(pm.replace(/\r/g, '')),
+  ok(/tabs \+\s*\n?\s*\(\(como && !como\.sirve \? '' : avisoDeHoyContraElPlan\(delDia, esHoy\)\) \|\| avisoDelPlan\(como\)\) \+ platos/.test(pm.replace(/\r/g, '')),
      'y va entre las pestañas y los platos, no al final',
      pm.slice(pm.indexOf('cont.innerHTML'), pm.indexOf('cont.innerHTML') + 140));
 

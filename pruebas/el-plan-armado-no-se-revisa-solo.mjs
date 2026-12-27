@@ -157,7 +157,11 @@ console.log('\n5. Y `cal_objetivo` SIGUE SIENDO LA DEL PERFIL');
   // La trampa en la que casi caigo: guardar ahí la compensada haría que
   // `planDesfasado` leyera 1.700 contra un perfil de 1.940 y gritara
   // «desfasado» en un plan recién escrito.
-  const cuerpo = APP.slice(APP.indexOf('cal_objetivo:'));
+  // Lo escriben dos sitios: el editor y «Ajustar porciones». Los dos, la del perfil.
+  const cuerpo = APP.slice(APP.indexOf('cal_objetivo: planMetaCal'));
+  ok((APP.match(/cal_objetivo:/g) || []).length === 2 && /cal_objetivo: a\.meta \}/.test(APP) &&
+     /meta = Math\.round\(calDe\(metasVigentes\)\);\n    boton/.test(APP.replace(/\r/g, '')),
+     '«Ajustar porciones» también apunta la del perfil');
   ok(/cal_objetivo:\s*planMetaCal\s*\|\|\s*null/.test(cuerpo.slice(0, 80)),
      'la columna guarda la de perfil, no la compensada',
      cuerpo.slice(0, 60));

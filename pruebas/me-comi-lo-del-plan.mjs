@@ -300,6 +300,7 @@ console.log('\nY solo el día de hoy lleva botón');
       sinC(fn('function huellaTexto(')) + ';' +
       sinC(fn('function kcalDe(')) + ';' +
       sinC(fn('function avisoDeHoyContraElPlan(')) + ';' +
+      'function estadoDeMiPlan(){ return null; } function avisoDelPlan(){ return ""; }' +
       'function conCambio(c){ return c; } function botonDeCambiar(){ return ""; }' +
       sinC(fn('function pintarMiPlan(sinRed){')) + '; pintarMiPlan(false);'
     )(

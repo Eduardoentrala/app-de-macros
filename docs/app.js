@@ -15183,7 +15183,7 @@
   // esa persona TIENE plan y al guardar hacía un PATCH sobre la fila
   // archivada: resucitaba lo viejo en vez de escribir lo nuevo.
   function sbPlanDe(userId){
-    return sbFetch('/rest/v1/planes?select=id,nombre,nota,comidas,user_id,cal_objetivo' +
+    return sbFetch('/rest/v1/planes?select=id,nombre,nota,comidas,user_id,cal_objetivo,updated_at' +
                    '&user_id=eq.' + userId + '&activo=is.true&archivado_en=is.null' +
                    '&order=created_at.desc&limit=1')
       .then(function(r){ return (r || [])[0] || null; });
@@ -15415,8 +15415,10 @@
         'Para el ' + escapar(String(MI_PLAN.diaVisto || '').toLowerCase()) +
         ' no te escribió nada. Come como los demás días.</div></div>';
 
+    // Un aviso, no dos: si el plan entero quedó viejo, eso va primero.
+    var como = estadoDeMiPlan();
     cont.innerHTML = tiraDeMetas(leerMetas()) + tabs +
-    avisoDeHoyContraElPlan(delDia, esHoy) + platos +
+    ((como && !como.sirve ? '' : avisoDeHoyContraElPlan(delDia, esHoy)) || avisoDelPlan(como)) + platos +
     (MI_PLAN.nota ? '<div class="plan-nota">' + escapar(MI_PLAN.nota) + '</div>' : '');
   }
 
@@ -15854,6 +15856,299 @@
     }
     return m;
   }
+
+  // ---- EL MISMO PLAN, CON OTRAS PORCIONES ----
+  //
+  //  Un plan no caduca: se repite cada semana. Rearmarlo porque el cierre
+  //  movió 150 calorías gasta IA para acabar comiendo parecido. Aquí se
+  //  dejan los platos y se cambian los gramos, con cuentas y sin red.
+  //
+  //  Se mueve primero el arroz, la tortilla o el pan; si no alcanza, fruta,
+  //  frijol y aguacate. La carne, el huevo y el lácteo no se tocan: ahí está
+  //  la proteína.
+  // -- porciones (lo ejecuta pruebas/ajustar-las-porciones.mjs) --
+  // [cómo se escribe, cal por gramo YA COCIDO, turno, nombre]
+  var PORCION_G = [
+    ['arroz(?! con leche)( blanco| integral| rojo)?', 1.3, 1, 'Arroz', 2.8],
+    ['(?:pasta(?! de)|espagueti|fideos?|macarron(?:es)?)( integral)?', 1.5, 1, 'Pasta', 2.4],
+    ['quinoa|quinua', 1.2, 1, 'Quinoa', 3],
+    ['pan(?! dulce| de dulce)( de caja| blanco| tostado| pita| arabe)?( integral)?', 2.6, 1, 'Pan'],
+    ['avena', 3.8, 1, 'Avena'],
+    ['granola', 4.6, 1, 'Granola'],
+    ['cereal( integral)?', 3.8, 1, 'Cereal'],
+    ['papas?(?! fritas| a la francesa)', 0.87, 1, 'Papa'],
+    ['camotes?', 0.9, 1, 'Camote'],
+    ['elotes?', 0.96, 1, 'Elote'],
+    ['platanos?(?! frito| macho frito)( macho)?', 0.95, 2, 'Plátano'],
+    ['manzanas?', 0.52, 2, 'Manzana'],
+    ['mangos?', 0.6, 2, 'Mango'],
+    ['uvas?', 0.69, 2, 'Uvas'],
+    ['peras?', 0.57, 2, 'Pera'],
+    ['frijol(?:es)?(?! refritos)( negros| bayos)?( de( la)? olla)?', 1.2, 2, 'Frijol', 2.8],
+    ['lentejas?', 1.16, 2, 'Lentejas', 3],
+    ['garbanzos?', 1.64, 2, 'Garbanzo', 2.3],
+    ['aguacates?', 1.6, 2, 'Aguacate']
+  ];
+  // [cómo se escribe, cal por pieza, nombre]
+  var PORCION_PZ = [
+    ['tortillas? de harina', 95, 'Tortillas de harina'],
+    ['tortillas?(?! de (?:huevo|papa|nopal|avena)| espanola)( de maiz)?', 62, 'Tortillas'],
+    ['tostadas?(?! france)( horneadas?)?( de maiz)?', 50, 'Tostadas'],
+    ['rebanadas? de pan(?! dulce| de dulce)( de caja| blanco)?( integral)?', 72, 'Rebanadas de pan']
+  ];
+  var PORCION_NUM = { un:1, una:1, dos:2, tres:3, cuatro:4, cinco:5, seis:6 };
+
+  // Qué se puede mover en un texto, y dónde está escrito.
+  function porcionesDe(texto){
+    var p = superPlano(texto), libre = p, out = [];
+    function mirar(re, alHallar){
+      var m;
+      while((m = re.exec(libre))){
+        var ini = m.index + m[1].length, fin = m.index + m[0].length;
+        var o = alHallar(m, ini, fin);
+        if(!o) continue;
+        // Lo que sigue hasta la coma o el «con»: ahí puede ir la misma
+        // cantidad dicha de otra forma, «(1 rebanada)», que al cambiar los
+        // gramos se quedaría mintiendo. Se quita con ellos.
+        var par = /^((?: [a-z]+){0,4}) ?\(([^()]*\d[^()]*)\)/.exec(p.slice(fin));
+        if(par && !/ (y|con|en|mas|sobre)( |$)/.test(par[1]))
+          o.par = [fin + par[1].length, fin + par[0].length];
+        out.push(o);
+        libre = libre.slice(0, ini) + new Array(fin - ini + 1).join('#') + libre.slice(fin);
+        re.lastIndex = fin;
+      }
+    }
+    PORCION_G.forEach(function(a){
+      mirar(new RegExp('(^|[^0-9.,/½-])(\\d+)( ?(?:gramos|gr|g)(?: de)? )(' + a[0] + ')(?![a-z0-9])', 'g'), function(m, ini, fin){
+        var v = Number(m[2]);
+        // En crudo o en seco pesa menos y trae lo mismo.
+        var seco = /^[^,.;:]{0,18}(crud[oa]|sec[oa]|sin cocer)/.test(p.slice(fin)) && !/^[^,.;:]*(cocid)/.test(p.slice(fin, fin + 18));
+        return { n: a[3], uni: 'g', turno: a[2], cal: a[1] * (seco && a[4] ? a[4] : 1), v: v, era: v, paso: 5,
+                 min: Math.max(v / 2, Math.min(v, 20)), max: v * 1.6, ini: ini, fin: ini + m[2].length };
+      });
+    });
+    PORCION_PZ.forEach(function(a){
+      mirar(new RegExp('(^|[^a-z0-9.,/½-])(\\d+|una?|dos|tres|cuatro|cinco|seis)( )(' + a[0] + ')(?![a-z0-9])', 'g'), function(m, ini, fin){
+        var v = PORCION_NUM[m[2]] || Number(m[2]);
+        // Pasar de tres a una cambia la palabra. Si detrás viene un adjetivo
+        // («calientes») también habría que cambiarlo, así que no se cruza.
+        var suelta = /^( de (maiz|harina))?($|[,.;:)(]| (y|con|en|para) )/.test(p.slice(fin)) && !/horneada/.test(m[4]);
+        var pal = ini + m[2].length + 1;
+        return { n: a[2], uni: '', turno: 1, cal: a[1], v: v, era: v, paso: 1,
+                 min: v === 1 || suelta ? 1 : 2, max: v === 1 && !suelta ? 1 : v + 2,
+                 ini: ini, fin: ini + m[2].length, pal: [pal, pal + /^[a-z]+/.exec(m[4])[0].length] };
+      });
+    });
+    return out;
+  }
+
+  function conPorciones(texto, lista){
+    var t = String(texto), trozos = [];
+    lista.forEach(function(x){
+      if(x.v === x.era) return;
+      trozos.push([x.ini, x.fin, String(x.v)]);
+      if(x.par) trozos.push([x.par[0], x.par[1], '']);
+      if(x.pal){
+        var w = t.slice(x.pal[0], x.pal[1]).replace(/s$/, '');
+        trozos.push([x.pal[0], x.pal[1], x.v === 1 ? w : w + 's']);
+      }
+    });
+    // De atrás hacia delante, para que las posiciones sigan valiendo.
+    trozos.sort(function(a, b){ return b[0] - a[0]; }).forEach(function(z){
+      t = t.slice(0, z[0]) + z[2] + t.slice(z[1]);
+    });
+    return t;
+  }
+
+  // Los textos de UN día y cuántas calorías hay que ponerle o quitarle.
+  function moverPorciones(textos, delta, margen){
+    var listas = textos.map(porcionesDe), todas = [].concat.apply([], listas);
+    var hecho = 0, dir = delta < 0 ? -1 : 1, turno = 1, vueltas = 0;
+    while(vueltas++ < 600){
+      var falta = delta - hecho, mejor = null;
+      if(Math.abs(falta) <= 5) break;
+      todas.forEach(function(x){
+        if(x.turno > turno) return;
+        var nv = dir > 0 ? Math.floor(x.v / x.paso) * x.paso + x.paso : Math.ceil(x.v / x.paso) * x.paso - x.paso;
+        if(nv < x.min || nv > x.max) return;
+        var dk = (nv - x.v) * x.cal;
+        if(Math.abs(falta - dk) >= Math.abs(falta)) return;
+        // El que menos ha cambiado, para que no se lo lleve todo un plato.
+        var peso = Math.abs(nv - x.era) / x.era;
+        if(!mejor || peso < mejor.peso) mejor = { x: x, nv: nv, dk: dk, peso: peso };
+      });
+      if(mejor){ mejor.x.v = mejor.nv; hecho += mejor.dk; continue; }
+      if(turno === 1 && Math.abs(falta) > margen){ turno = 2; continue; }
+      break;
+    }
+    return {
+      hecho: Math.round(hecho),
+      comidas: listas.map(function(l, i){
+        return {
+          texto: conPorciones(textos[i], l),
+          cal: Math.round(l.reduce(function(s, x){ return s + (x.v - x.era) * x.cal; }, 0)),
+          cambios: l.filter(function(x){ return x.v !== x.era; }).map(function(x){
+            var u = x.uni ? ' ' + x.uni : '';
+            return x.n + ': ' + x.era + ' → ' + x.v + u;
+          })
+        };
+      })
+    };
+  }
+
+  // De cuánto es cada día del plan: lo que suman sus comidas si se sabe, y si
+  // no, las calorías para las que se escribió.
+  function diasDelPlan(plan){
+    var por = {}, orden = [];
+    ((plan && plan.comidas) || []).forEach(function(c, i){
+      if(!c || !c.texto) return;
+      var d = c.dia || '';
+      if(!por[d]){ por[d] = { dia: d, idx: [], suma: 0, sabe: true }; orden.push(por[d]); }
+      var k = kcalDe(c);
+      por[d].idx.push(i);
+      if(k === null) por[d].sabe = false; else por[d].suma += k;
+    });
+    orden.forEach(function(d){ d.trae = d.sabe ? Math.round(d.suma) : (Number(plan.cal_objetivo) || null); });
+    return orden;
+  }
+
+  // El plan entero para `meta` calorías. No toca el que recibe.
+  function planConOtrasPorciones(plan, meta){
+    var comidas = plan.comidas.slice(), cambios = [], cortos = [];
+    diasDelPlan(plan).forEach(function(d){
+      if(!d.trae){ cortos.push({ dia: d.dia, quedan: null }); return; }
+      var delta = meta - d.trae, quedo = d.trae;
+      if(Math.abs(delta) > meta * 0.015){
+        var r = moverPorciones(d.idx.map(function(i){ return plan.comidas[i].texto; }), delta, meta * 0.03);
+        quedo += r.hecho;
+        r.comidas.forEach(function(n, j){
+          if(!n.cambios.length) return;
+          var c = plan.comidas[d.idx[j]], k = kcalDe(c), nueva = Object.assign({}, c, { texto: n.texto });
+          delete nueva.kcal; delete nueva.kcal_de;
+          if(k !== null && k + n.cal > 0){ nueva.kcal = Math.round(k + n.cal); nueva.kcal_de = huellaTexto(n.texto); }
+          comidas[d.idx[j]] = nueva;
+          cambios.push({ dia: d.dia, momento: c.momento, que: n.cambios });
+        });
+      }
+      if(Math.abs(quedo - meta) / meta > 0.05) cortos.push({ dia: d.dia, quedan: Math.round(quedo) });
+    });
+    return { comidas: comidas, cambios: cambios, cortos: cortos };
+  }
+
+  // ¿SIGUE SIRVIENDO? Devuelve { sirve, antes, ahora, porque } o null si no
+  // hay con qué saberlo. `desde`, el primer día de esta semana: lo que se
+  // armó o tocó DESPUÉS puede venir compensando a propósito, y de eso ya
+  // avisa `avisoDeHoyContraElPlan`.
+  function comoSigueElPlan(plan, meta, desde){
+    var v = planDesfasado(plan, meta);
+    if(v) return { sirve: false, porque: 'metas', antes: v.antes, ahora: v.ahora };
+    if(!plan || !(meta > 0)) return null;
+    var dias = diasDelPlan(plan).filter(function(d){ return d.sabe; });
+    var nuevo = !plan.updated_at || new Date(plan.updated_at) >= desde;
+    var fuera = nuevo ? [] : dias.filter(function(d){ return Math.abs(d.trae - meta) / meta > 0.05; });
+    if(fuera.length) return { sirve: false, porque: 'compensado', ahora: Math.round(meta), dias: fuera.map(function(d){ return d.dia; }) };
+    if(!(Number(plan.cal_objetivo) > 0)) return null;
+    return { sirve: true, ahora: Math.round(meta), nuevo: nuevo };
+  }
+  // -- fin porciones --
+
+  function estadoDeMiPlan(){
+    // Sin su perfil, las metas de la pantalla son las de relleno.
+    if(!tengoPlan() || !MI_PERFIL || !metasVigentes) return null;
+    return comoSigueElPlan(MI_PLAN, Math.round(calDe(metasVigentes)), new Date(anclaSemana));
+  }
+
+  function avisoDelPlan(e){
+    if(!e) return '';
+    if(e.sirve){
+      // Solo el primer día de la semana, que es cuando se duda si rearmarlo.
+      if(e.nuevo || isoDe(HOY) !== isoDe(anclaSemana)) return '';
+      return '<div class="plan-desfase"><b>Tu plan sigue sirviendo esta semana</b>' +
+        '<span>Está hecho para las calorías que comes ahora. No hace falta armar otro.</span></div>';
+    }
+    return '<div class="plan-desfase sobra"><b>' + (e.porque === 'metas'
+        ? 'Tu plan era para ' + mil(e.antes) + ' cal y ahora te tocan ' + mil(e.ahora)
+        : 'Tu plan venía compensando la semana pasada') + '</b><span>' +
+      (e.porque === 'metas'
+        ? 'Puedes quedarte con las mismas comidas y cambiar solo las cantidades.'
+        : 'Hay días escritos para otras calorías: ' + escapar(e.dias.join(', ').toLowerCase() || 'todos') +
+          '. Con las mismas comidas, se ajustan a tus ' + mil(e.ahora) + '.') +
+      '</span><button type="button" class="plan-ajustar" data-ajustar="1">Ajustar porciones</button></div>';
+  }
+
+  var ajustando = null;
+  function cerrarAjustar(){
+    ajustando = null;
+    document.getElementById('ajustarSheet').classList.remove('open');
+  }
+
+  // Se pide el plan OTRA VEZ antes de proponer nada: el de la pantalla puede
+  // ser la copia del teléfono, y guardar encima borraría lo que su entrenador
+  // escribió después.
+  function abrirAjustar(boton){
+    if(!sesion || !sesion.user || !metasVigentes) return;
+    var yo = sesion.user.id, meta = Math.round(calDe(metasVigentes));
+    boton.disabled = true;
+    sbPlanDe(yo).then(function(p){
+      if(!sesion || !sesion.user || sesion.user.id !== yo) return;
+      if(!p || !(p.comidas || []).length){ toast('toastPlan', 'Ya no encuentro tu plan. Sal y vuelve a entrar.'); return; }
+      var n = planConOtrasPorciones(p, meta);
+      ajustando = { yo: yo, meta: meta, plan: p, comidas: n.comidas };
+      document.getElementById('ajustarHint').textContent = n.cambios.length
+        ? 'Los mismos platos, para ' + mil(meta) + ' cal al día. La carne, el huevo y el lácteo no cambian. Son cuentas aproximadas.'
+        : 'No encontré arroz, tortilla, pan ni nada parecido que mover en este plan.';
+      var dia = null;
+      document.getElementById('ajustarLista').innerHTML =
+        n.cortos.map(function(c){
+          var d = c.dia || 'Tu día';
+          return '<p class="ajustar-corto">' + escapar(d) + (c.quedan === null
+            ? ': no sé cuántas calorías trae, así que no lo toqué.'
+            : ' se queda en unas ' + mil(c.quedan) + ' cal: solo con porciones no llega.') + '</p>';
+        }).join('') +
+        n.cambios.map(function(c){
+          var cab = c.dia !== dia && c.dia ? '<div class="ajustar-dia">' + escapar(c.dia) + '</div>' : '';
+          dia = c.dia;
+          return cab + '<div class="ajustar-fila"><small>' + escapar(c.momento) + '</small>' +
+                 c.que.map(function(q){ return '<span>' + escapar(q) + '</span>'; }).join('') + '</div>';
+        }).join('');
+      document.getElementById('ajustarLista').scrollTop = 0;
+      document.getElementById('ajustarSi').hidden = !n.cambios.length;
+      document.getElementById('ajustarSheet').classList.add('open');
+    })['catch'](function(e){
+      toast('toastPlan', sinConexion(e) ? 'Necesitas señal para ajustarlo' : 'No se pudo: ' + traducirError(e.message));
+    }).then(function(){ boton.disabled = false; });
+  }
+
+  function aplicarAjuste(){
+    var a = ajustando, si = document.getElementById('ajustarSi');
+    if(!a || !sesion || !sesion.user || sesion.user.id !== a.yo) return;
+    si.disabled = true;
+    // Con la fecha en el filtro: si alguien lo tocó con la hoja abierta, no
+    // casa ninguna fila y no se pisa nada.
+    sbFetch('/rest/v1/planes?id=eq.' + a.plan.id + '&updated_at=eq.' + encodeURIComponent(a.plan.updated_at), {
+      method: 'PATCH', headers: { 'Prefer': 'return=representation' },
+      body: JSON.stringify({ comidas: a.comidas, cal_objetivo: a.meta })
+    }).then(function(f){
+      cerrarAjustar();
+      if(!f || !f.length){ toast('toastPlan', 'Tu plan cambió mientras tanto. Vuelve a intentarlo.'); return cargarPlan(); }
+      // Lo que cambió «solo por hoy» va por texto: se lleva al texto nuevo.
+      var hoy = cambiosDeHoy(), tocado = false;
+      Object.keys(hoy).forEach(function(k){
+        a.plan.comidas.some(function(c, i){
+          if(c.texto !== hoy[k]) return false;
+          hoy[k] = a.comidas[i].texto; tocado = true; return true;
+        });
+      });
+      if(tocado) try{ localStorage.setItem(CAMBIO_KEY, JSON.stringify({ dueno: a.yo, fecha: isoDe(HOY), cambios: hoy })); }catch(x){}
+      toast('toastPlan', 'Listo: mismas comidas, porciones nuevas');
+      return cargarPlan();
+    })['catch'](function(e){
+      toast('toastPlan', sinConexion(e) ? 'Sin señal: tu plan sigue como estaba' : 'No se guardó: ' + traducirError(e.message));
+    }).then(function(){ si.disabled = false; });
+  }
+  document.getElementById('ajustarSi').addEventListener('click', aplicarAjuste);
+  document.getElementById('ajustarNo').addEventListener('click', cerrarAjustar);
+  document.getElementById('ajustarSheet').addEventListener('click', function(e){ if(e.target === this) cerrarAjustar(); });
 
   // LO QUE TE TOCA HOY CONTRA LO QUE DICE EL PLAN.
   //
@@ -16558,6 +16853,8 @@
     if(ap){ apuntarComidaDelPlan(ap.dataset.apunta, ap); return; }
     var cam = e.target.closest('[data-cambiar]');
     if(cam){ abrirCambiar(cam.dataset.cambiar); return; }
+    var aj = e.target.closest('[data-ajustar]');
+    if(aj){ abrirAjustar(aj); return; }
 
     var b = e.target.closest('[data-verdia]');
     if(!b) return;
@@ -22658,6 +22955,7 @@
   function abrirChequeo(){
     var caja = document.getElementById('chqRespuesta');
     caja.hidden = true; caja.textContent = '';
+    document.getElementById('chqPlan').hidden = true;
     // Las explicaciones se cierran: si se quedaran abiertas de la vez
     // anterior, la hoja arrancaría con tres párrafos y las opciones fuera de
     // pantalla, que es justo lo contrario de "tres cosas rápidas".
@@ -23929,6 +24227,15 @@
       // mas tiempo con el numero viejo.
       try{ cuidarLaProteina(); }catch(e){ apuntarFallo('suelo_proteina', e); }
       guardarChequeo(r, laFoto);
+      // Y SI SU PLAN DE COMIDA SIGUE VALIENDO con lo que acaba de decidirse.
+      // Aquí es cuando se duda si armar otro, y cada uno gasta IA.
+      try{
+      var como = estadoDeMiPlan(), cp = document.getElementById('chqPlan');
+      cp.hidden = !como;
+      if(como) cp.textContent = como.sirve
+        ? 'Tu plan de comidas sigue sirviendo. No hace falta armar otro.'
+        : 'Tu plan de comidas quedó para otras calorías. En Plan puedes ajustar las porciones sin armar uno nuevo.';
+      }catch(e){ apuntarFallo('aviso_plan', e); }
 
       // LO QUE EL CIERRE APRENDIÓ DE ESTA PERSONA.
       //
