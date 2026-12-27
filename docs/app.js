@@ -21579,9 +21579,10 @@
     return { rol: m.rol, texto: String(m.texto || '').slice(0, 2000 - nota.length) + nota };
   }
 
-  // Lo que comió hoy y lo que le toca en su plan, con sus cambios de hoy.
+  // Lo que comió hoy y lo que le toca en su plan, con sus cambios de hoy. Y lo
+  // de MAÑANA: sin eso, «empiezo mañana» se contestaba con el desayuno de hoy.
   function loDeHoyParaIA(){
-    var comio = [], hoy = diaDeHoy(), plan = [];
+    var comio = [], hoy = diaDeHoy(), plan = [], manana = null;
     if(apuntandoEnHoy()) Object.keys(COMIDAS).forEach(function(k){
       (COMIDAS[k] || []).forEach(function(a){
         comio.push({ comida: k, texto: a.n + ', ' + un(a.cant) + ' ' + a.u });
@@ -21589,7 +21590,12 @@
     });
     if(tengoPlan()) plan = MI_PLAN.comidas.filter(function(c){ return c.texto && (!c.dia || c.dia === hoy); })
       .map(function(c){ return { comida: c.momento, texto: conCambio(c).texto }; });
-    return { comio: comio.slice(0, 40), plan: plan.slice(0, 8) };
+    if(tengoPlan()){
+      var sig = DIAS_SEMANA[(DIAS_SEMANA.indexOf(hoy) + 1) % 7];
+      manana = { dia: sig, plan: MI_PLAN.comidas.filter(function(c){ return c.texto && (!c.dia || c.dia === sig); })
+        .map(function(c){ return { comida: c.momento, texto: c.texto }; }).slice(0, 8) };
+    }
+    return { comio: comio.slice(0, 40), plan: plan.slice(0, 8), manana: manana };
   }
 
   // Los alimentos que propone no se apuntan solos: se enseñan con sus

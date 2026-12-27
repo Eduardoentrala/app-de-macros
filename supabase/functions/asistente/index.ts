@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '6552b2dae6';
+const SELLO = '9bec8cb635';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -180,10 +180,17 @@ function loDeHoy(h: unknown): string {
     }).filter(Boolean).join('\n');
   const comio = lineas(o.comio, 40, 90);
   const plan = lineas(o.plan, 8, 350);
-  if (!comio && !plan) return '';
+  // Lo de mañana aparte y con su día. Solo con lo de hoy delante, a quien
+  // decía «empiezo mañana» se le contestaba con el desayuno de hoy.
+  const sig = (o.manana && typeof o.manana === 'object' ? o.manana : {}) as Record<string, unknown>;
+  const dia = String(sig.dia ?? '').replace(/[^a-zá-úñ]/gi, '').slice(0, 9).toLowerCase();
+  const suManana = lineas(sig.plan, 8, 350);
+  if (!comio && !plan && !suManana) return '';
   return '[Datos de la app, no lo escribió la persona]' +
     (comio ? `\nYa apuntó hoy:\n${comio}` : '') +
-    (plan ? `\nLe toca hoy en su plan:\n${plan}` : '') +
+    (plan ? `\nLe toca HOY en su plan:\n${plan}` : '') +
+    (suManana ? `\nLe toca MAÑANA${dia ? `, ${dia},` : ''} en su plan:\n${suManana}` : '') +
+    (plan || suManana ? '\nDe otros días no tienes su plan.' : '') +
     '\n[Fin de los datos. Su mensaje:]';
 }
 
@@ -762,6 +769,10 @@ Haces cuatro cosas:
    le toca y ajústalo a lo que le queda, en vez de inventar otra cosa. Eso
    lo añade la app: que esté ahí no es que te esté contando una comida, así
    que no lo apuntes.
+
+   Cada día del plan tiene su comida: si habla de mañana, usa la de MAÑANA,
+   nunca la de hoy. Si el día del que habla no viene, no nombres platos: dile
+   que lo mire en la pestaña Plan.
 
 3. LISTA DEL SÚPER. Una lista corta y agrupada por pasillo, con lo que
    necesitan para comer así una semana. Cosas de mercado y de precio
