@@ -208,5 +208,47 @@ console.log('\n5. ARMAR LA SEMANA NO BORRA LO QUE ACABAS DE CONTESTAR');
      'reemplazando la prosa vieja, que es lo que esto sí debe pisar');
 }
 
+console.log('\n6. CUÁNTAS VECES QUIERE COMER');
+{
+  const { stripTypeScriptTypes } = await import('node:module');
+  const FUN = readFileSync(
+    new URL('../supabase/functions/asistente/index.ts', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const suya = (n) => { const i = FUN.indexOf('function ' + n); return FUN.slice(i, FUN.indexOf('\n}\n', i) + 3); };
+  const s = new Function(stripTypeScriptTypes(
+    ['momentosPedidos', 'soloEsosMomentos', 'textoDeMomentos'].map(suya).join('\n')) +
+    'return { momentosPedidos, soloEsosMomentos, textoDeMomentos };')();
+
+  const opts = (HTML.match(/data-comidas="(\d)"/g) || []).map((x) => +x.match(/\d/)[0]);
+  ok(opts.join() === '2,3,4', 'la hoja ofrece dos, tres o cuatro', opts.join());
+
+  // DE PUNTA A PUNTA: lo que escribe la hoja lo entiende la función, y al
+  // volver a abrirla sigue marcado.
+  const espero = { 2: 'Comida,Cena', 3: 'Desayuno,Comida,Cena', 4: 'Desayuno,Comida,Cena,Snack' };
+  for (const n of opts) {
+    const nota = banco('Sin cebolla.', '', { comidas: n, prote: 0, cocina: null, fuera: [] }).volcar();
+    ok(String(s.momentosPedidos(nota)) === espero[n], n + ' veces → ' + espero[n], nota);
+    const A = {}; banco(nota, '', A).llenar();
+    ok(A.comidas === n, '   y la hoja se acuerda', String(A.comidas));
+    ok(nota.includes('Sin cebolla.'), '   sin perder lo escrito a mano');
+  }
+  ok(s.momentosPedidos('Comidas al día: 1').length === 2 && s.momentosPedidos('Comidas al día: 6').length === 4,
+     'a mano, nunca menos de dos ni más de las que caben');
+  ok(s.momentosPedidos('') === null && /snack solo si hace falta/.test(s.textoDeMomentos(null)),
+     'sin contestar, todo sigue como antes');
+
+  const ESQ = { properties: { comidas: { items: { properties: { momento: { enum: ['Desayuno', 'Comida', 'Cena', 'Snack'] } } } } } };
+  const enumDe = (e) => e.properties.comidas.items.properties.momento.enum.join();
+  ok(enumDe(s.soloEsosMomentos(ESQ, ['Comida', 'Cena'])) === 'Comida,Cena' && enumDe(ESQ).includes('Snack'),
+     'la IA no puede escribir otro momento, y el esquema de los demás queda intacto');
+  ok(/NO HAY SNACK/.test(s.textoDeMomentos(['Comida', 'Cena'])) &&
+     !/NO HAY SNACK/.test(s.textoDeMomentos(espero[4].split(','))), 'y se le dice cuándo no hay snack');
+
+  // La Nota más larga que puede salir de la hoja tiene que llegar entera.
+  const larga = banco('', 'x'.repeat(140), { comidas: 3, prote: 2, cocina: 'poco',
+    fuera: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] }).volcar();
+  const tope = +/cuerpo\.gustos \|\| ''\)\.trim\(\)\.slice\(0, (\d+)\)/.exec(FUN)[1];
+  ok(larga.length <= tope, 'y la Nota más larga de la hoja cabe', larga.length + ' de ' + tope);
+}
+
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan');
 process.exit(fallan ? 1 : 0);

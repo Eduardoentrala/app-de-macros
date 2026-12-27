@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = 'e04d494e67';
+const SELLO = '31991b6aca';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -548,6 +548,42 @@ const ESQUEMA_PLAN = {
   required: ['nombre', 'comidas', 'nota'],
   additionalProperties: false,
 } as const;
+
+// CUÁNTAS VECES QUIERE COMER, de la línea que la hoja escribe en la Nota.
+// Sin esa línea devuelve nulo y el plan se arma como siempre. A mano se puede
+// escribir cualquier número: mínimo dos, y cuatro son los momentos que hay.
+function momentosPedidos(gustos: string): string[] | null {
+  const m = /^\s*Comidas al día:\s*(\d+)/m.exec(gustos);
+  if (!m) return null;
+  const n = Math.max(2, Math.min(4, Number(m[1])));
+  return n === 2 ? ['Comida', 'Cena']
+    : n === 3 ? ['Desayuno', 'Comida', 'Cena']
+    : ['Desayuno', 'Comida', 'Cena', 'Snack'];
+}
+
+// El esquema, sin los momentos que no pidió: así no los PUEDE escribir.
+function soloEsosMomentos<T>(esquema: T, momentos: string[] | null): T {
+  if (!momentos) return esquema;
+  const e = JSON.parse(JSON.stringify(esquema));
+  e.properties.comidas.items.properties.momento.enum = momentos;
+  return e;
+}
+
+function textoDeMomentos(momentos: string[] | null): string {
+  if (!momentos) {
+    return 'Desayuno, comida y cena. Añade un snack solo si hace falta ' +
+      'para llegar a las calorías.\n';
+  }
+  return `COME ${momentos.length} VECES AL DÍA, ni una más ni una menos: ` +
+    `${momentos.join(', ')}. Cada día lleva exactamente esas, y entre ellas ` +
+    'reparten TODAS las calorías y la proteína del día: con menos comidas, ' +
+    'cada una es más grande.\n' +
+    (momentos.includes('Snack') ? ''
+      : 'NO HAY SNACK. Lo que se diga abajo del snack no aplica: el yogur, la ' +
+        'fruta o el pan de dulce, si van, van de postre o de acompañamiento ' +
+        'dentro de una de esas comidas. No escondas una comida aparte dentro ' +
+        'de otra («a media tarde, una manzana»).\n');
+}
 
 // Para el plan de un solo día se reutiliza el mismo esquema sin el día.
 const ESQUEMA_PLAN_DIA = {
@@ -3635,7 +3671,8 @@ Deno.serve(async (req) => {
         return json({ error: 'Las calorías del plan no tienen sentido.' }, 400);
       }
       const nombre = String(cuerpo.nombre || '').trim().slice(0, 60);
-      const gustos = String(cuerpo.gustos || '').trim().slice(0, 300);
+      const gustos = String(cuerpo.gustos || '').trim().slice(0, 500);
+      const momentos = momentosPedidos(gustos);
 
       // LO QUE SE SABE DE ESA PERSONA TAMBIÉN VALE PARA SU PLAN.
       //
@@ -3786,7 +3823,10 @@ Deno.serve(async (req) => {
           effort: semana && cuantos > 4 ? 'high' : 'medium',
           format: {
             type: 'json_schema',
-            schema: semana ? ESQUEMA_PLAN : ESQUEMA_PLAN_DIA,
+            // Al copiar mandan los momentos del plan que se copia.
+            schema: soloEsosMomentos<unknown>(
+              semana ? ESQUEMA_PLAN : ESQUEMA_PLAN_DIA,
+              copiar.length ? null : momentos) as Record<string, unknown>,
           },
         },
         messages: [{
@@ -3843,7 +3883,8 @@ Deno.serve(async (req) => {
             //  el dinero de armar.
             (gustos
               ? `LO QUE TE PIDEN PARA ESTE PLAN, y no es opcional. Las ` +
-                `líneas que empiezan por «Proteína en polvo:», «Cocina:», ` +
+                `líneas que empiezan por «Comidas al día:», ` +
+                `«Proteína en polvo:», «Cocina:», ` +
                 `«Come fuera:» o «Evitar:» son respuestas que dieron a ` +
                 `propósito, y se cumplen TODOS LOS DÍAS que escribas:\n` +
                 `${gustos}\n`
@@ -3861,8 +3902,7 @@ Deno.serve(async (req) => {
                 `platos distintos a esos. Puede repetirse un desayuno ` +
                 `sencillo, una cena entera no.\n`
               : '') +
-            `Desayuno, comida y cena. Añade un snack solo si hace falta ` +
-            `para llegar a las calorías.\n` +
+            textoDeMomentos(momentos) +
             // EN GRAMOS, Y NO ES MANÍA. El Diario solo sabe pesar en
             // Gramos, Pieza, Servicio, Taza, Cucharada y Onzas. «6 claras»
             // no es ninguna de ellas: no se puede apuntar tal como está

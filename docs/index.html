@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'ffab886e81';
+    var SELLO = '95b1bdd304';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1608,6 +1608,18 @@
           </div>
         </div>
         <div class="scroll">
+          <div class="card">
+            <div class="field-label" style="margin-top:0;">&iquest;Cu&aacute;ntas veces quieres comer al d&iacute;a?</div>
+            <div class="meta-opts" id="armarComidas">
+              <button class="meta-opt" data-comidas="2"><b>2 veces</b>
+                <span>Comida y cena, m&aacute;s grandes. Con diabetes, preg&uacute;ntale antes a tu m&eacute;dico.</span></button>
+              <button class="meta-opt" data-comidas="3"><b>3 veces</b>
+                <span>Desayuno, comida y cena, sin snack.</span></button>
+              <button class="meta-opt" data-comidas="4"><b>4 veces</b>
+                <span>Las tres y un snack.</span></button>
+            </div>
+          </div>
+
           <div class="card">
             <div class="field-label" style="margin-top:0;">&iquest;Prote&iacute;na en polvo?</div>
             <div class="meta-opts" id="armarProte">
@@ -3160,7 +3172,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'ffab886e81';
+    var SELLO = '95b1bdd304';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

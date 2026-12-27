@@ -453,7 +453,13 @@ console.log('\nY al modelo se le dice que NO cambie el menú');
     // Envuelto antes de quitarle los tipos: el bloque tiene `return` de
     // primer nivel y `await`, y suelto no es un módulo válido.
     const js = stripTypeScriptTypes(
-      'async function corre(){\n' + bloque + '\n}', { mode: 'strip' });
+      ['momentosPedidos', 'soloEsosMomentos', 'textoDeMomentos'].map((n) => {
+        const a = FN_LIMPIO.indexOf('function ' + n);
+        return FN_LIMPIO.slice(a, FN_LIMPIO.indexOf('\n}', a) + 2);
+      }).join('\n') +
+      "\nconst DIAS = ['Lunes'];\nasync function corre(){\n" + bloque + '\n}', { mode: 'strip' });
+    const esq = { properties: { comidas: { items: { properties: { momento: {
+      enum: ['Desayuno', 'Comida', 'Cena', 'Snack'] } } } } } };
     await new Function('ia', 'cuerpo', 'perfil', 'MODELO', 'SISTEMA_PLAN', 'comoHablarle',
       'ESQUEMA_PLAN', 'ESQUEMA_PLAN_DIA', 'json', 'leerJson', 'quedan', 'unaLinea',
       // `textoDeSalud` tambien: el plan le dice al modelo lo que esa
@@ -467,12 +473,27 @@ console.log('\nY al modelo se le dice que NO cambie el menú');
       // `la-ia-ve-lo-que-la-app-conoce`, ejecutándola.
       'accion', 'admin', 'userId', 'textoDeSalud', 'comidasQueLaAppConoce',
       js + '; return corre();')(
-      ia, cuerpo, null, 'm', 'SIS', () => '', {}, {},
+      ia, cuerpo, null, 'm', 'SIS', () => '', esq, esq,
       () => ({}), () => ({}), 5,
       (t, n) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim().slice(0, n),
       'plan', admin, 'el-entrenador', () => '', async () => '');
-    return { texto: visto && visto.messages[0].content, leidasDe: pedidoA.profiles };
+    return { texto: visto && visto.messages[0].content, leidasDe: pedidoA.profiles,
+      momentos: visto && visto.output_config.format.schema.properties.comidas.items.properties.momento.enum.join() };
   };
+
+  // CUÁNTAS VECES QUIERE COMER llega al modelo, y al copiar no estorba.
+  {
+    const base = { calorias: 2000, proteina: 150, carbos: 180, grasas: 70, nombre: 'Ana', gustos: 'Comidas al día: 2 (comida y cena)' };
+    const dos = await pedido({ ...base, semana: true, dias: ['Lunes'] });
+    ok(/COME 2 VECES AL DÍA/.test(dos.texto) && dos.momentos === 'Comida,Cena',
+       'pidiendo dos comidas, el modelo solo puede escribir esas dos', dos.momentos);
+    const uno = await pedido({ ...base, semana: false });
+    ok(uno.momentos === 'Comida,Cena', 'también al armar un solo día', uno.momentos);
+    const nada = await pedido({ ...base, gustos: '', semana: false });
+    ok(/Añade un snack solo si hace falta/.test(nada.texto) && /Snack/.test(nada.momentos), 'y sin pedirlo, como siempre');
+    const copia = await pedido({ ...base, copiar: [{ dia: 'Lunes', momento: 'Desayuno', texto: 'Avena' }] });
+    ok(/Desayuno/.test(copia.momentos), 'copiando mandan las comidas del plan copiado', copia.momentos);
+  }
 
   const COMIDAS = [
     { dia: 'Lunes', momento: 'Desayuno', texto: '2 huevos, 1 pan integral, café' },

@@ -17826,9 +17826,10 @@
   //  Y LO QUE ESCRIBIÓ A MANO NO SE PIERDE. Las cuatro líneas llevan una
   //  etiqueta fija y van al principio; todo lo demás de la Nota se queda
   //  tal cual, debajo.
-  var ARMAR = { prote: null, cocina: null, fuera: [], semana: false };
+  var ARMAR = { comidas: null, prote: null, cocina: null, fuera: [], semana: false };
 
   var ETIQUETAS = {
+    comidas: 'Comidas al día:',        // la función la lee: mismo texto allí
     prote:  'Proteína en polvo:',
     cocina: 'Cocina:',
     fuera:  'Come fuera:',
@@ -17861,6 +17862,10 @@
   function llenarHojaArmar(){
     var nota = (document.getElementById('peNota') || {}).value || '';
 
+    // Se puede escribir a mano: menos de dos son dos, y más de cuatro no caben.
+    var veces = parseInt(valorEn(nota, ETIQUETAS.comidas), 10);
+    ARMAR.comidas = veces >= 0 ? Math.max(2, Math.min(4, veces)) : null;
+
     var prote = valorEn(nota, ETIQUETAS.prote);
     ARMAR.prote = /2 medidas/.test(prote) ? 2 : /1 medida/.test(prote) ? 1 :
                   /^no$/i.test(prote) ? 0 : null;
@@ -17886,17 +17891,17 @@
   }
 
   function pintarHojaArmar(){
-    ['Prote', 'Cocina'].forEach(function(cual){
+    ['Comidas', 'Prote', 'Cocina'].forEach(function(cual){
       var caja = document.getElementById('armar' + cual);
       if(!caja) return;
-      var attr = cual === 'Prote' ? 'prote' : 'cocina';
-      var ahora = cual === 'Prote' ? ARMAR.prote : ARMAR.cocina;
+      var attr = cual.toLowerCase();
+      var ahora = ARMAR[attr];
       [].slice.call(caja.querySelectorAll('[data-' + attr + ']')).forEach(function(b){
         var suyo = b.getAttribute('data-' + attr);
-        // El de proteína es un número y el atributo es texto: sin esto,
-        // «0» nunca se marcaría y «No» parecería sin elegir.
-        var puesto = cual === 'Prote' ? (ahora !== null && +suyo === ahora)
-                                      : suyo === ahora;
+        // Dos son números y el atributo es texto: sin esto, el «0» de
+        // proteína nunca se marcaría y «No» parecería sin elegir.
+        var puesto = cual === 'Cocina' ? suyo === ahora
+                                       : (ahora !== null && +suyo === ahora);
         b.classList.toggle('active', puesto);
       });
     });
@@ -17920,6 +17925,10 @@
     var evitar = ((document.getElementById('armarEvitar') || {}).value || '').trim();
 
     var lineas = [];
+    if(ARMAR.comidas)
+      lineas.push(ETIQUETAS.comidas + ' ' + ARMAR.comidas + (ARMAR.comidas === 2 ?
+        ' (comida y cena)' : ARMAR.comidas === 3 ? ' (desayuno, comida y cena, sin snack)' :
+        ' (desayuno, comida, cena y snack)'));
     if(ARMAR.prote !== null)
       lineas.push(ETIQUETAS.prote + ' ' + (ARMAR.prote === 0 ? 'no' :
         ARMAR.prote === 1 ? '1 medida al día (30 g)' : '2 medidas al día (60 g)'));
@@ -18244,8 +18253,9 @@
     if(!hoja) return;
 
     hoja.addEventListener('click', function(e){
-      var b = e.target.closest && e.target.closest('[data-prote],[data-cocina],[data-fuera]');
+      var b = e.target.closest && e.target.closest('[data-comidas],[data-prote],[data-cocina],[data-fuera]');
       if(!b) return;
+      if(b.hasAttribute('data-comidas')) ARMAR.comidas = +b.getAttribute('data-comidas');
       if(b.hasAttribute('data-prote'))  ARMAR.prote  = +b.getAttribute('data-prote');
       if(b.hasAttribute('data-cocina')) ARMAR.cocina = b.getAttribute('data-cocina');
       if(b.hasAttribute('data-fuera')){
