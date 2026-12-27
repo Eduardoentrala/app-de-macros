@@ -4088,17 +4088,6 @@
       el.textContent = s.dia + '/7 días';
     });
     document.getElementById('weekRange').textContent = s.rango;
-    document.getElementById('profWeekRange').textContent =
-      s.rango.replace(/([a-z]{3})[a-z]{2,}/g, '$1');     // «21 dic»: entero ocupaba dos renglones
-    document.getElementById('profWeekDay').textContent =
-      'Día ' + s.dia + ' de 7 · vuelve a empezar el ' + DIAS[inicioSemana] + '.';
-
-    // Con SU día, no con uno fijo. Antes aquí ponía "de lunes a domingo"
-    // escrito a mano y a quien empieza en martes le mentía en su propia
-    // pantalla de ajustes.
-    var finSem = DIAS[(inicioSemana + 6) % 7];
-    var hint = document.getElementById('profSemanaHint');
-    if(hint) hint.textContent = 'de ' + DIAS[inicioSemana] + ' a ' + finSem;
 
     refrescarFlechas();
     if(typeof pintarEjercicio === 'function') pintarEjercicio();  // el progreso sigue la misma semana
@@ -4449,7 +4438,8 @@
     if(b.hidden) return;
     document.getElementById('metasDesde').textContent = 'Desde el ' + fechaDeMeta(h.dia);
     document.getElementById('metasAntes').innerHTML =
-      (METAS_HIST[1] ? 'antes ' + mil(METAS_HIST[1].cal) + ' cal' : '') + '<i>›</i>';
+      (!METAS_HIST[1] ? '' : METAS_HIST[1].cal === h.cal ? 'cambió el reparto'
+        : 'antes ' + mil(METAS_HIST[1].cal) + ' cal') + '<i>›</i>';
   }
 
   var metasHistSheet = document.getElementById('metasHistSheet');

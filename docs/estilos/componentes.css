@@ -283,6 +283,7 @@ table.week-table tr.today td{font-weight:800;}
 .calc-box.calc-hero{
   margin:10px 0 4px;padding:0 0 13px;
   background:none;border-bottom:1px solid var(--azul-linea);
+  border-radius:0;                 /* con esquinas, la raya se dobla en las puntas */
 }
 .calc-hero .calc-line b{font-size:34px;letter-spacing:-.02em;color:var(--azul);}
 .calc-hero .calc-line span{font-size:14px;color:var(--ink-soft);}

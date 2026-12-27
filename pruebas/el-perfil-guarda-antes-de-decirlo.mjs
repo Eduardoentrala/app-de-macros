@@ -162,6 +162,8 @@ console.log('\nDesde cuándo tienes esas calorías');
   };
   let e = pinta(r, { P: 120, C: 100, G: 50 });
   ok(e.metasDesdeBtn.hidden === false && e.metasDesde.textContent === 'Desde el 20 may' && /antes 1290 cal/.test(e.metasAntes.innerHTML), 'la línea dice la fecha y lo de antes', e.metasAntes.innerHTML);
+  const igual = [{ ...r[0] }, { ...r[1], cal: r[0].cal }];
+  ok(/^cambió el reparto</.test(pinta(igual, { P: 120, C: 100, G: 50 }).metasAntes.innerHTML), 'con las mismas calorías no repite el número');
   ok(pinta(r, { P: 121, C: 100, G: 50 }).metasDesdeBtn.hidden && pinta([], { P: 1, C: 1, G: 1 }).metasDesdeBtn.hidden, 'y se calla si no corresponde a lo puesto');
   ok(/&user_id=eq\.' \+ de/.test(sacar('function traerMetasHist(')), 'solo pide las suyas');
 }

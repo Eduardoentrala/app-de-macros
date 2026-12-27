@@ -236,7 +236,7 @@ console.log('\nNo le toca los gramos a nadie');
   montar({ ...UNO, metas })();
   ok(JSON.stringify(metas) === copia,
      'después de avisar, las metas siguen exactamente igual',
-     'arriba pone «Tú pones los gramos» y eso es deliberado');
+     'mover los gramos es de la persona o del cierre, no de este aviso');
 
   const cuerpo = sacar('function desvioDeMetas(') + sacar('function pintarDesvioMetas(');
   ok(!/goalP\.value|goalC\.value|goalG\.value|escribirMetas\(/.test(cuerpo),

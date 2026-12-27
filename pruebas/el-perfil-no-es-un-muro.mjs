@@ -77,6 +77,14 @@ console.log('\nY no quedan filas muertas');
      'las demás');
 }
 
+console.log('\nY las metas van a la vista, con su color');
+{
+  ok(PERFIL.indexOf('id="goalP"') > PERFIL.indexOf('id="profDiasBtn"') &&
+     PERFIL.indexOf('id="goalP"') < PERFIL.indexOf('id="profPlanIaBtn"'), 'justo después de «Tú»');
+  ok(/\.info-btn\{[^}]*color:var\(--ink\)/.test(readFileSync(join(RAIZ, 'docs', 'estilos', 'pantallas.css'), 'utf8')), 'las filas llevan color propio: sin él, el iPhone las pinta de azul');
+  ok(!/<span>Tu plan<\/span>/.test(PERFIL), 'el tipo de IA no se llama como el plan de comidas');
+}
+
 // ------------------------------------------------------------------
 console.log('\nY nada se dice dos veces');
 {

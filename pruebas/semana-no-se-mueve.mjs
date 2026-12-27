@@ -63,10 +63,9 @@ console.log('\n— Y los textos hablan de SU semana —');
   // Escribir "de lunes a domingo" a mano le miente en su propia pantalla de
   // ajustes a quien empieza en martes.
   check('el Perfil no dice un día fijo', !/lunes a domingo|cada lunes/.test(HTML));
-  check('lo rellena la app con su día',
-    /'de ' \+ DIAS\[inicioSemana\] \+ ' a ' \+ finSem/.test(APP));
-  check('y el fin de semana se calcula, no se escribe',
-    /DIAS\[\(inicioSemana \+ 6\) % 7\]/.test(APP));
+  // La tarjeta «Tu semana» del Perfil se quitó el 27-dic: repetía estas fechas.
+  check('las fechas salen de su semana',
+    /getElementById\('weekRange'\)\.textContent = s\.rango;/.test(APP));
 }
 
 console.log('\n— La cuenta, con los siete días posibles —');

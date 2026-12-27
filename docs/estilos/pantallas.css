@@ -323,7 +323,10 @@
 .info-btn{
   width:100%;border:none;background:none;font:inherit;cursor:pointer;
   text-align:left;padding-left:0;padding-right:0;
+  /* Sin color propio, el iPhone pinta los botones de azul. */
+  color:var(--ink);
 }
+.info-btn .v{color:var(--ink-soft);}
 .info-btn .v i{font-style:normal;color:var(--ink-faint);margin-left:7px;}
 .info-btn:active{opacity:.55;}
 

@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '26a9e8fa5f';
+    var SELLO = '972f8f6261';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1250,7 +1250,7 @@
                es el mismo problema en otro sitio. Antes pedía el correo
                EXACTO en un prompt del navegador, y para inscribir a Lety
                había que sabérselo de memoria y escribirlo sin erratas. -->
-          <button class="btn-sec" id="planInscribir"
+          <button class="btn-outline" id="planInscribir"
             style="margin:14px 16px 0;width:calc(100% - 32px);">+ Inscribir a alguien</button>
           <div style="height:24px;"></div>
         </div>
@@ -2326,52 +2326,6 @@
             </button>
           </div>
 
-          <div class="prof-grupo">El asistente</div>
-          <div class="card">
-            <button class="info-row info-btn" id="profPlanIaBtn">
-              <span>Tu plan</span>
-              <span class="v" id="profPlanIa">IA normal<i>›</i></span>
-            </button>
-            <!-- Se prometió en la pantalla del permiso que se podría cambiar
-                 de opinión aquí. Sale solo si ya se le preguntó alguna vez:
-                 antes no hay nada que cambiar. -->
-            <button class="info-row info-btn" id="profFotosIaBtn" hidden>
-              <span>Analizar mis fotos</span>
-              <span class="v" id="profFotosIa">—<i>›</i></span>
-            </button>
-          </div>
-
-          <div class="prof-grupo">Tu cuenta</div>
-          <div class="card">
-            <button class="info-row info-btn" id="profSaludBtn">
-              <span>Salud</span>
-              <span class="v" id="profSalud">Ninguna<i>›</i></span>
-            </button>
-            <button class="info-row info-btn" id="profAvisosBtn">
-              <span>Avisos</span>
-              <span class="v" id="profAvisos">—<i>›</i></span>
-            </button>
-            <button class="info-row info-btn" id="profClaveBtn">
-              <span>Contraseña</span>
-              <span class="v" id="profClave">Cambiar<i>›</i></span>
-            </button>
-            <!-- El aviso de privacidad promete que cualquiera puede ACCEDER
-                 a sus datos, y debajo dice «para lo más común no hace falta
-                 escribir a nadie». Sacarlos no estaba en esa lista ni en
-                 ninguna otra: era una promesa escrita y sin puerta. -->
-            <button class="info-row info-btn" id="profExportarBtn">
-              <span>Descargar mis datos</span>
-              <span class="v" id="profExportar">Un archivo<i>›</i></span>
-            </button>
-          </div>
-          <div class="card" id="tarjetaPanel" hidden>
-            <div class="goal-head">
-              <div style="font:800 14.5px/1 sans-serif;" id="panelTarjetaTit">Panel</div>
-              <span class="goal-hint" id="panelTarjetaSub">—</span>
-            </div>
-            <button class="btn-primary" id="abrirPanel" style="width:100%;margin-top:10px;">Abrir panel</button>
-          </div>
-
           <!-- METAS DE MACROS — la unica tarjeta de Perfil que SE EDITA.
                Todo lo de arriba se lee; esto se toca. Por eso va en azul
                cielo y no en blanco como las demas: el color no dice "bien"
@@ -2383,7 +2337,6 @@
           <div class="card card-azul">
             <div class="goal-head">
               <div style="font:800 14.5px/1 sans-serif;">Metas de macros</div>
-              <span class="goal-hint">Tú pones los gramos</span>
             </div>
 
             <div class="calc-box calc-hero">
@@ -2391,7 +2344,7 @@
                 <span>Calorías al día</span>
                 <b id="calDay">2,315</b>
               </div>
-              <div class="calc-note">Salen solas de los tres números de abajo: proteína y carbos ×4, grasas ×9.</div>
+              <div class="calc-note">El cierre de la semana puede ajustarlas. También puedes cambiarlas tú.</div>
             </div>
 
             <div class="goal-row">
@@ -2454,15 +2407,50 @@
             </div>
           </div>
 
+          <div class="prof-grupo">El asistente</div>
           <div class="card">
+            <button class="info-row info-btn" id="profPlanIaBtn">
+              <span>Tipo de IA</span>
+              <span class="v" id="profPlanIa">IA normal<i>›</i></span>
+            </button>
+            <!-- Se prometió en la pantalla del permiso que se podría cambiar
+                 de opinión aquí. Sale solo si ya se le preguntó alguna vez:
+                 antes no hay nada que cambiar. -->
+            <button class="info-row info-btn" id="profFotosIaBtn" hidden>
+              <span>Analizar mis fotos</span>
+              <span class="v" id="profFotosIa">—<i>›</i></span>
+            </button>
+          </div>
+
+          <div class="prof-grupo">Tu cuenta</div>
+          <div class="card">
+            <button class="info-row info-btn" id="profSaludBtn">
+              <span>Salud</span>
+              <span class="v" id="profSalud">Ninguna<i>›</i></span>
+            </button>
+            <button class="info-row info-btn" id="profAvisosBtn">
+              <span>Avisos</span>
+              <span class="v" id="profAvisos">—<i>›</i></span>
+            </button>
+            <button class="info-row info-btn" id="profClaveBtn">
+              <span>Contraseña</span>
+              <span class="v" id="profClave">Cambiar<i>›</i></span>
+            </button>
+            <!-- El aviso de privacidad promete que cualquiera puede ACCEDER
+                 a sus datos, y debajo dice «para lo más común no hace falta
+                 escribir a nadie». Sacarlos no estaba en esa lista ni en
+                 ninguna otra: era una promesa escrita y sin puerta. -->
+            <button class="info-row info-btn" id="profExportarBtn">
+              <span>Descargar mis datos</span>
+              <span class="v" id="profExportar">Un archivo<i>›</i></span>
+            </button>
+          </div>
+          <div class="card" id="tarjetaPanel" hidden>
             <div class="goal-head">
-              <div style="font:800 14.5px/1 sans-serif;">Tu semana</div>
-              <span class="goal-hint" id="profSemanaHint">7 dias</span>
+              <div style="font:800 14.5px/1 sans-serif;" id="panelTarjetaTit">Panel</div>
+              <span class="goal-hint" id="panelTarjetaSub">—</span>
             </div>
-            <div class="calc-box" style="margin-top:12px;">
-              <div class="calc-line"><span>Esta semana</span><b id="profWeekRange" style="font-size:15px;">—</b></div>
-              <div class="calc-note" id="profWeekDay">—</div>
-            </div>
+            <button class="btn-primary" id="abrirPanel" style="width:100%;margin-top:10px;">Abrir panel</button>
           </div>
 
           <button class="signout" id="cerrarSesion">Cerrar sesión</button>
@@ -3184,7 +3172,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '26a9e8fa5f';
+    var SELLO = '972f8f6261';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
