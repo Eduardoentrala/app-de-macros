@@ -78,7 +78,7 @@ const CORS = {
 //
 // Ahora lo dice: un GET sin sesión devuelve este sello y nada más.
 // `pruebas/funciones-vivas.mjs` lo compara con el del repo.
-const SELLO = '31991b6aca';
+const SELLO = '6552b2dae6';
 
 // Tope diario por persona. Es la única defensa contra que un solo usuario
 // -o un token robado- vacíe la cuenta en una noche con un bucle.
@@ -2087,12 +2087,21 @@ async function numerosDelAviso(admin: ReturnType<typeof createClient>, userId: s
 }
 
 // ---------------------------------------------------------------------
+// LAS LLAVES NUEVAS DE SUPABASE. Las de siempre (anon y service_role) se
+// retiran a principios de 2027. Las nuevas llegan juntas en un JSON, por
+// nombre; si un día faltara, se usa la vieja mientras exista.
+function llaveDe(nuevas: string, vieja: string): string {
+  const todas = Deno.env.get(nuevas);
+  return (todas && JSON.parse(todas).default) || Deno.env.get(vieja) || '';
+}
+const LLAVE_SERVICIO = llaveDe('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // Quién es esta copia. Sin sesión, sin tocar datos y sin gastar tokens:
   // es lo único que deja comprobar desde fuera que lo desplegado es lo del
   // repo. Ver el comentario del sello, arriba.
-  if (req.method === 'GET') return json({ sello: SELLO });
+  if (req.method === 'GET') return json({ sello: SELLO, llaves: LLAVE_SERVICIO.startsWith('sb_secret_') ? 'nuevas' : 'viejas' });
   if (req.method !== 'POST') return json({ error: 'Solo POST' }, 405);
 
   const clave = Deno.env.get('ANTHROPIC_API_KEY');
@@ -2108,7 +2117,7 @@ Deno.serve(async (req) => {
 
   const admin = createClient(
     Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+    LLAVE_SERVICIO,
     { auth: { persistSession: false } },
   );
 

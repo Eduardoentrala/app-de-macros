@@ -74,12 +74,12 @@ for (const { nombre, sello, anterior, cambio } of sellar({ escribir: false })) {
 console.log('\n— Y lo desplegado es eso mismo —');
 for (const f of FUNCIONES) {
   const aqui = selloEscrito(f);
-  let estado = 0, cuerpo = '', alla = null;
+  let estado = 0, cuerpo = '', alla = null, llaves = null;
   try {
     const r = await fetch(BASE + f, { headers: { apikey: KEY } });
     estado = r.status;
     cuerpo = (await r.text()).slice(0, 160);
-    try { alla = JSON.parse(cuerpo).sello ?? null; } catch { /* no es JSON */ }
+    try { ({ sello: alla = null, llaves = null } = JSON.parse(cuerpo)); } catch { /* no es JSON */ }
   } catch (e) {
     cuerpo = 'no se pudo llamar: ' + e.message;
   }
@@ -94,6 +94,15 @@ for (const f of FUNCIONES) {
   }
   check(`${f}: desplegado = repo`, alla === aqui,
     `allá '${alla}', aquí '${aqui}' — lo desplegado NO es lo del repo.`);
+  check(`${f}: usa las llaves nuevas de Supabase`, llaves === 'nuevas', `dice '${llaves}'`);
+}
+
+// Que la llave SIRVA y no solo que esté: con un secreto falso, `avisar` tiene
+// que leer la base para poder decir que no. Si la llave no valiera, daría 500.
+{
+  const r = await fetch(BASE + 'avisar', { method: 'POST', body: '{"accion":"reloj"}',
+    headers: { 'x-reloj': 'falso', 'Content-Type': 'application/json' } }).catch(() => null);
+  check('y con ella se lee la base', r?.status === 401, `respondió ${r?.status}`);
 }
 
 console.log(`\n${ok} pasan · ${mal} fallan`);

@@ -23,7 +23,7 @@ const CORS = {
 };
 
 // El sello de esta copia, puesto por herramientas/sellar-funciones.mjs.
-const SELLO = 'd156761845';
+const SELLO = 'bd84161058';
 
 const json = (cuerpo: unknown, status = 200) =>
   new Response(JSON.stringify(cuerpo), {
@@ -136,9 +136,18 @@ async function mandar(admin: Admin, ll: Llaves, s: Sub): Promise<boolean> {
   } catch (e) { console.error('aviso no enviado', s.tipo, (e as Error).name); return false; }
 }
 
+// LAS LLAVES NUEVAS DE SUPABASE. Las de siempre (anon y service_role) se
+// retiran a principios de 2027. Las nuevas llegan juntas en un JSON, por
+// nombre; si un día faltara, se usa la vieja mientras exista.
+function llaveDe(nuevas: string, vieja: string): string {
+  const todas = Deno.env.get(nuevas);
+  return (todas && JSON.parse(todas).default) || Deno.env.get(vieja) || '';
+}
+const LLAVE_SERVICIO = llaveDe('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  if (req.method === 'GET') return json({ sello: SELLO });
+  if (req.method === 'GET') return json({ sello: SELLO, llaves: LLAVE_SERVICIO.startsWith('sb_secret_') ? 'nuevas' : 'viejas' });
   if (req.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
 
   let cuerpo: Record<string, unknown>;
@@ -148,7 +157,7 @@ Deno.serve(async (req) => {
   const sesion = req.headers.get('Authorization') ?? '';
   if (!reloj && !sesion.startsWith('Bearer ')) return json({ error: 'Falta tu sesión.' }, 401);
 
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, LLAVE_SERVICIO,
     { auth: { persistSession: false } });
 
   try {

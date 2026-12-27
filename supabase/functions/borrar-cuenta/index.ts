@@ -45,7 +45,7 @@ const CORS = {
 // El sello de esta copia, puesto por herramientas/sellar-funciones.mjs. Un
 // GET sin sesión lo devuelve, y así se sabe desde fuera si lo que corre ahí
 // es lo del repo. La explicación larga está en asistente/index.ts.
-const SELLO = '063f37208a';
+const SELLO = '6d81d04e66';
 
 const BUCKET = 'progress-photos';
 
@@ -55,14 +55,22 @@ const json = (cuerpo: unknown, status = 200) =>
     headers: { ...CORS, 'Content-Type': 'application/json' },
   });
 
+// LAS LLAVES NUEVAS DE SUPABASE. Las de siempre (anon y service_role) se
+// retiran a principios de 2027. Las nuevas llegan juntas en un JSON, por
+// nombre; si un día faltara, se usa la vieja mientras exista.
+function llaveDe(nuevas: string, vieja: string): string {
+  const todas = Deno.env.get(nuevas);
+  return (todas && JSON.parse(todas).default) || Deno.env.get(vieja) || '';
+}
+const LLAVE_SERVICIO = llaveDe('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
+const LLAVE_PUBLICA = llaveDe('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY');
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  if (req.method === 'GET') return json({ sello: SELLO });
+  if (req.method === 'GET') return json({ sello: SELLO, llaves: LLAVE_SERVICIO.startsWith('sb_secret_') && LLAVE_PUBLICA.startsWith('sb_publishable_') ? 'nuevas' : 'viejas' });
   if (req.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
 
   const url = Deno.env.get('SUPABASE_URL')!;
-  const claveServicio = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
 
   const auth = req.headers.get('Authorization') ?? '';
   if (!auth.startsWith('Bearer ')) return json({ error: 'Falta tu sesión.' }, 401);
@@ -76,10 +84,10 @@ Deno.serve(async (req) => {
     return json({ error: 'Falta a quién borrar.' }, 400);
   }
 
-  const admin = createClient(url, claveServicio);
+  const admin = createClient(url, LLAVE_SERVICIO);
   // Este cliente lleva el token de QUIEN PIDE: todo lo que haga se juzga
   // con sus permisos, no con los de la función.
-  const suyo = createClient(url, anon, {
+  const suyo = createClient(url, LLAVE_PUBLICA, {
     global: { headers: { Authorization: auth } },
   });
 
