@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '634a9df7de';
+    var SELLO = '9b2001fe08';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -3184,7 +3184,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '634a9df7de';
+    var SELLO = '9b2001fe08';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
@@ -3231,6 +3231,9 @@
       });
     }
 
+    // Al abrir se mira siempre. Al VOLVER a la app lo pide app.js, con `puede`:
+    // ahí ya hay alguien dentro y no se le recarga con algo entre manos.
+    window.mirarVersion = function(puede){
     try{
       // EL FRENO VA SOBRE EL SELLO AL QUE SE QUIERE LLEGAR, no sobre el
       // que esta corriendo.
@@ -3261,6 +3264,7 @@
             // nada en sessionStorage: la actualizacion no se cancela, solo se
             // aplaza a la proxima apertura.
             if(window.enlaceDeCorreoEnMarcha) return;
+            if(typeof puede === 'function' && !puede()) return;
 
             // SE APUNTA EL SELLO NUEVO, NO EL VIEJO.
             //
@@ -3287,6 +3291,12 @@
             // actualizacion que deja la app colgada esperando es peor que
             // una que llega a la proxima apertura.
             var irse = function(){
+              // Entre preguntar y recargar pasan hasta cuatro segundos: si en
+              // ese rato tocó algo, se deja para la próxima vez que vuelva.
+              if(typeof puede === 'function' && !puede()){
+                sessionStorage.removeItem('macros.recargado');
+                return;
+              }
               location.replace(location.pathname + '?v=' + nuevo + location.hash);
             };
             var yaFui = false;
@@ -3310,5 +3320,7 @@
           })['catch'](function(){});   // sin red se sigue con lo que hay
       }
     }catch(e){}
+    };
+    window.mirarVersion();
   })();
 </script>

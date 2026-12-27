@@ -3799,6 +3799,39 @@
   // ejecutar nada: ahí tampoco se recalcula `HOY`.
   window.addEventListener('pageshow', function(e){ if(e.persisted) alVolverALaApp(); });
 
+  // ---- Y LA VERSIÓN NUEVA, TAMBIÉN AL VOLVER ----
+  //
+  //  Solo se miraba al abrir desde cero, y una app instalada se queda viva en
+  //  segundo plano: se publicaba un arreglo y el teléfono seguía con lo viejo
+  //  hasta el día siguiente, hablándole al servidor nuevo.
+  //
+  //  Solo desde el Diario o Plan, que no guardan nada a medio escribir, y sin
+  //  nada entre manos. Ante la duda no se recarga: ya será la próxima vez.
+  var seFue = 0, tocoAlVolver = false, ESPERA_VERSION = 60000;
+  function sePuedeRecargar(){
+    var v = document.querySelector('.app-view.active'), a = document.activeElement;
+    return !!sesion && !document.hidden && !tocoAlVolver &&
+      !!v && (v.dataset.view === 'diario' || v.dataset.view === 'plan') &&
+      !document.querySelector('.sheet-backdrop.open') &&
+      !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) &&
+      !iaOcupado && !iaTexto.value.trim() && !IA_FOTOS.length &&
+      !guardandoSesion && !ticking && !hayRastroDeEntreno() &&
+      !hayPendientes() && !rutinaEspera;
+  }
+  function mirarVersionAlVolver(){
+    if(document.hidden){ seFue = Date.now(); return; }
+    var fuera = seFue ? Date.now() - seFue : 0;
+    seFue = 0;
+    // Salir un momento a copiar algo no cuenta.
+    if(fuera < ESPERA_VERSION || elDiaCambio() || typeof window.mirarVersion !== 'function') return;
+    tocoAlVolver = false;
+    window.mirarVersion(sePuedeRecargar);
+  }
+  document.addEventListener('visibilitychange', mirarVersionAlVolver);
+  ['pointerdown', 'keydown'].forEach(function(ev){
+    document.addEventListener(ev, function(){ tocoAlVolver = true; }, true);
+  });
+
   // Y SI CAMBIA MIENTRAS MIRAS LA PANTALLA no se recarga por debajo: ahí sí
   // puede haber algo a medio escribir, y quitárselo de las manos para
   // arreglar un detalle que no ha visto sería peor que el detalle. Sale un
