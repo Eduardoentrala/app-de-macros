@@ -55,7 +55,8 @@ function montar({ ancla, hoy, registro = {}, metas, inicio = 1 }) {
     var NOMBRE_DIA = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
     function iso(d){ return d.toISOString().slice(0,10); }
     function fmtFecha(d){ return iso(d); }
-    function reservaDeHoy(){ return 0; }
+    function reservaDeHoy(){ return 0; } var EVENTOS = {};
+    function isoDe(d){ return iso(d); }
     function apartarParaEvento(m){ return m; }
     ${fn('function calDe(')}
     ${fn('function quitarCalorias(')}

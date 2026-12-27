@@ -5632,9 +5632,14 @@
   //  que se protege; al subir, de más no aporta nada y es lo caro de
   //  comer. Lo que sube o baja es lo que da energía, en la proporción que
   //  ya tenía esta persona.
-  function acotarMeta(m, P, C, G, pisoDia){
+  //
+  //  EL TECHO ES MÁS BAJO QUE EL SUELO, a propósito (27-dic): 15% y no 35%.
+  //  Pasarse se sabe porque se apuntó; «sobrar» casi siempre es una comida
+  //  sin apuntar, y el último día se devolvía todo de golpe. El día de un
+  //  evento se queda en 35%: esas calorías sí se apartaron para hoy.
+  function acotarMeta(m, P, C, G, pisoDia, hayEvento){
     var base = calDe({P:P, C:C, G:G});
-    var techoDia = base * 1.35;            // el espejo del 0.65 del suelo
+    var techoDia = base * (hayEvento ? 1.35 : 1.15);
     var cal = calDe(m);
     var tope = cal < pisoDia ? pisoDia : (cal > techoDia ? techoDia : null);
     if(tope === null) return { meta: m, toco: null };
@@ -5825,7 +5830,8 @@
     //
     // Compensar está bien; castigar no. Lo que no cabe en la semana se
     // pierde, y se dice en voz alta más abajo.
-    var acotada = acotarMeta(metaHoy, P, C, G, pisoDia);
+    var acotada = acotarMeta(metaHoy, P, C, G, pisoDia,
+      !!(EVENTOS[isoDe(HOY)] && Number(EVENTOS[isoDe(HOY)].calorias) > 0));
     metaHoy = acotada.meta;
     return {
       meta: metaHoy,
@@ -5915,7 +5921,7 @@
       // Igual que el suelo, esta gana a «ya se enseñó hoy»: sin ella,
       // alguien ve una meta de 3.200 y no sabe si la app se volvió loca.
       nota.className = 'ajuste-nota debe';
-      nota.textContent = 'Te quedaste corto varios días. Hoy te subo a ' +
+      nota.textContent = 'Esta semana llevas menos de tu meta. Hoy te subo a ' +
         mil(calHoyMeta) + ' cal y no más: recuperarlo de golpe no sirve. ' +
         'Si fue que no apuntaste, apúntalo y esto se recoloca solo.';
     } else if(pisoTocado){

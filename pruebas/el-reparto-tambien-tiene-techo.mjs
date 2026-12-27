@@ -49,13 +49,13 @@ const { calDe, metaDelDia, acotarMeta, sueloDelDia } = new Function(`
   ${fn('function metaDelDia(')}
   return { calDe, metaDelDia, acotarMeta, sueloDelDia };`)();
 
-function metaDeHoy(META, dias, restantes) {
+function metaDeHoy(META, dias, restantes, evento) {
   const antes = dias.reduce((a, d) => ({ P:a.P+d.P, C:a.C+d.C, G:a.G+d.G, A:0 }),
                             {P:0,C:0,G:0,A:0});
   const crudo = metaDelDia(META, antes, dias.length + restantes, restantes);
   // El suelo de la app, ejecutado: no una copia de la fórmula.
   const pisoDia = sueloDelDia(META.P, META.C, META.G);
-  const r = acotarMeta(crudo, META.P, META.C, META.G, pisoDia);
+  const r = acotarMeta(crudo, META.P, META.C, META.G, pisoDia, evento);
   return { cal: Math.round(calDe(r.meta)), P: Math.round(r.meta.P),
            C: Math.round(r.meta.C), G: Math.round(r.meta.G), toco: r.toco };
 }
@@ -71,21 +71,27 @@ console.log('\nEl caso real que lo destapó');
   ], 2);
   ok(r.toco === 'techo', 'con tres días apuntados a medias, se toca el techo',
      'tocó: ' + r.toco);
-  ok(r.cal <= 3243, 'y la meta de hoy no pasa de 3.243 (1.35 x 2.402)',
+  ok(r.cal <= 2763, 'y la meta de hoy no pasa de 2.763 (1.15 x 2.402)',
      'pedía ' + r.cal + ' cal');
   ok(r.cal > calDe(META), 'pero sigue siendo MÁS que su meta normal: compensa',
      r.cal + ' vs ' + calDe(META));
-  // 355 g, y conviene decir de dónde salen en vez de poner un número
-  // bonito: el techo acota las CALORÍAS, y como la proteína se deja
-  // plana, todo lo que sube cae en carbos y grasa. Así que los carbos
-  // llegan a 1,47 veces su base aunque las calorías solo lleguen a 1,35.
+  // El techo acota las CALORÍAS, y como la proteína se deja plana, todo lo
+  // que sube cae en carbos y grasa: suben algo más que ese 15%.
   // Sigue siendo muy distinto de los 454 de antes, y el freno fino de los
   // carbos de un diabético vive en su plan -85 g por comida-, no aquí.
-  ok(r.C <= 360, 'y los carbos quedan acotados', 'pedía ' + r.C + ' g');
+  ok(r.C <= 292, 'y los carbos quedan acotados', 'pedía ' + r.C + ' g');
   ok(r.C < 454, 'muy por debajo de los 454 que pedía sin techo',
      'pedía ' + r.C + ' g');
   ok(r.P === META.P, 'la proteína no se infla: de más no aporta y es la cara',
      'pedía ' + r.P + ' g');
+}
+
+console.log('\nEl día del evento no se le quita lo que apartó');
+{
+  const META = { P:150, C:200, G:60 }, corto = Array(5).fill({ P:150, C:150, G:50 });
+  const base = calDe(META), sin = metaDeHoy(META, corto, 1), con = metaDeHoy(META, corto, 1, true);
+  ok(sin.cal <= base * 1.15 + 5, 'un día normal, 15% como mucho', sin.cal);
+  ok(con.cal > sin.cal && con.cal <= base * 1.35 + 5, 'con evento, hasta 35%', con.cal);
 }
 
 // ------------------------------------------------------------------
@@ -167,8 +173,10 @@ console.log('\nUna semana normal no toca ni lo uno ni lo otro');
 // ------------------------------------------------------------------
 console.log('\nY está escrito en la app, no solo aquí');
 {
-  ok(/var techoDia = base \* 1\.35;/.test(APP),
-     'el techo existe en app.js y es el espejo del 0.65 del suelo');
+  ok(/var techoDia = base \* \(hayEvento \? 1\.35 : 1\.15\);/.test(APP),
+     'el techo existe en app.js');
+  ok(/acotarMeta\(metaHoy, P, C, G, pisoDia,\s*!!\(EVENTOS\[isoDe\(HOY\)\]/.test(APP),
+     'y sabe si hoy hay evento');
   // `metaCompensada` lo devuelve y `actualizarMetas` lo lee: la cuenta se
   // sacó a su propia función cuando el plan de comidas pasó a necesitarla.
   ok(/techoTocado: acotada\.toco === 'techo'/.test(APP),
@@ -176,7 +184,7 @@ console.log('\nY está escrito en la app, no solo aquí');
   ok(/var techoTocado = comp\.techoTocado;/.test(APP),
      'y la pantalla se entera de que se tocó');
   const i = APP.indexOf("if(techoTocado){");
-  ok(i > 0 && /Te quedaste corto varios días/.test(APP.slice(i, i + 500)),
+  ok(i > 0 && /Esta semana llevas menos de tu meta/.test(APP.slice(i, i + 500)),
      'con un aviso que lo explica en vez de dejar un número raro');
   ok(/apúntalo y esto se recoloca solo/.test(APP),
      'y que dice QUÉ hacer: casi siempre es que no se apuntó, no que no se comió');
