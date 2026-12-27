@@ -130,5 +130,10 @@ console.log('\n4. En una pantalla grande se ve igual que antes');
   }
 }
 
+// El relleno de esta fila es «Npx 0», y ese 0 le quitó los lados al botón del
+// asistente: su texto salía pegado al borde (27-dic).
+ok(/\.tabrow button:not\(\.ia-btn\)\{/.test(BLOQUE) && !/\.tabrow button\{/.test(BLOQUE),
+   'el botón del asistente conserva su relleno');
+
 console.log('\n' + pasan + ' pasan · ' + fallan + ' fallan\n');
 process.exit(fallan ? 1 : 0);

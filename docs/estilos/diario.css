@@ -731,7 +731,8 @@
 .app-view[data-view="diario"] .tabrow{
   padding:clamp(2px,calc(.75cqh * var(--apriete)),6px) 20px 0;
 }
-.app-view[data-view="diario"] .tabrow button{
+/* Sin el del asistente: su relleno de los lados es suyo, y el `0` se lo comía. */
+.app-view[data-view="diario"] .tabrow button:not(.ia-btn){
   padding:clamp(6px,calc(1.25cqh * var(--apriete)),10px) 0;
 }
 .app-view[data-view="diario"] .quickrow{
