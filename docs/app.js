@@ -3139,9 +3139,10 @@
     paintRest();
     guardarDescanso();
   });
-  document.getElementById('restClose').addEventListener('click', function(){
+  function cerrarDescanso(){
     stopTick(); restBar.classList.remove('open'); olvidarDescanso();
-  });
+  }
+  document.getElementById('restClose').addEventListener('click', cerrarDescanso);
 
   // Panel de configuración del cronómetro
   var timerSheet = document.getElementById('timerSheet');
@@ -9162,6 +9163,9 @@
       toast('toastRutina', 'No hay series con peso que guardar');
       return;
     }
+    // Ya terminó: el descanso no pinta nada, corriendo o acabado. Al cerrarla
+    // la app sola no se toca, que a las dos horas aún puede estar entrenando.
+    if(!(opciones && opciones.sola)) cerrarDescanso();
     if(!sesion || !sesion.user){ guardandoSesion = false; pararCrono(); toast('toastRutina', 'Sesión guardada'); return; }
 
     // CUANTO DURO, que la columna existe desde la 0001 y no la llenaba

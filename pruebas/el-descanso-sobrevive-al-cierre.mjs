@@ -247,8 +247,8 @@ console.log('\nY se olvida cuando deja de haber descanso');
   const fin = sacar('function terminarRest(){');
   ok(/olvidarDescanso\(\)/.test(fin), 'al terminarse',
      'si no, al abrir la app se intentaría recuperar un descanso ya cumplido');
-  const cerrar = sacar("document.getElementById('restClose').addEventListener('click', function(){");
-  ok(/olvidarDescanso\(\)/.test(cerrar), 'y al cerrarlo a mano',
+  const cerrar = sacar('function cerrarDescanso(){');
+  ok(/olvidarDescanso\(\)/.test(cerrar) && /getElementById\('restClose'\)\.addEventListener\('click', cerrarDescanso\)/.test(APP), 'y al cerrarlo a mano',
      'cerrarlo es decir que ya no hay descanso; volver a verlo al abrir la ' +
      'app sería deshacer lo que la persona acaba de hacer');
 }
@@ -273,6 +273,18 @@ console.log('\nY se recupera donde `DESCANSO_MAX` ya existe');
   const iLlamada = APP.indexOf('\n  recuperarDescanso();');
   ok(iTope > 0 && iLlamada > iTope, 'la llamada va después del tope',
      'tope en ' + iTope + ', llamada en ' + iLlamada);
+}
+
+console.log('\nY al guardar la sesión se quita');
+{
+  const quedan = [], clases = new Set(['open', 'done']);
+  new Function('restBar', 'stopTick', 'olvidarDescanso', sacar('function cerrarDescanso(){') + '; cerrarDescanso();')(
+    { classList: { remove: (c) => clases.delete(c) } }, () => quedan.push('reloj'), () => quedan.push('guardado'));
+  ok(!clases.has('open') && quedan.join() === 'reloj,guardado', 'se cierra la barra, el reloj y lo guardado');
+  const g = sacar('function guardarSesionAhora(opciones){');
+  const i = g.indexOf('if(!(opciones && opciones.sola)) cerrarDescanso();');
+  ok(i > g.indexOf('if(!detalle.length)') && i < g.indexOf('if(!sesion || !sesion.user)'),
+     'en cuanto hay algo que guardar, con señal o sin ella; no si la cerró la app sola');
 }
 
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');
