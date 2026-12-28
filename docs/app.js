@@ -12441,6 +12441,16 @@
       return 'El servidor falló. No perdiste nada de lo que ya apuntaste; ' +
              'inténtalo otra vez en un momento.';
 
+    // Lo que dice la base cuando no acepta algo: en inglés y con nombres de
+    // tablas. A quien lo lee solo le sirve saber si repetir vale de algo.
+    if(/row-level security|permission denied/.test(m))
+      return 'Tu cuenta no tiene permiso para esto.';
+    if(/jwt|invalid token/.test(m)) return 'Tu sesión caducó. Cierra la app y vuelve a entrar.';
+    if(/violates|invalid input|out of range|numeric field/.test(m))
+      return 'Hay un dato que no se puede guardar así. Revísalo.';
+    if(/could not find|does not exist|not found|statement|cannot read|undefined|is not a function|unexpected/.test(m))
+      return 'Algo falló. Inténtalo otra vez en un momento.';
+
     return msg;
   }
 
