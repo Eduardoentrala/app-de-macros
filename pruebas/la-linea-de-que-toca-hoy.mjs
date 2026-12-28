@@ -118,9 +118,9 @@ const poner = (nombre, dias) => { SERIES_DE[LL(nombre)] = dias; };
 
 // ---------------------------------------------------------------
 console.log('\nLos kilos como los escribe la gente');
-ok(ctx.kg(62.5) === '62,5 kg', 'coma decimal, no punto', ctx.kg(62.5));
+ok(ctx.kg(62.5) === '62.5 kg', 'punto decimal, como en México', ctx.kg(62.5));
 ok(ctx.kg(60) === '60 kg', 'y un entero sin decimales de adorno', ctx.kg(60));
-ok(ctx.kg(2.5) === '2,5 kg', 'dos y medio', ctx.kg(2.5));
+ok(ctx.kg(2.5) === '2.5 kg', 'dos y medio', ctx.kg(2.5));
 
 // ---------------------------------------------------------------
 console.log('\nAntes del disco, la unica cosa que los datos no saben');
@@ -220,7 +220,7 @@ ctx.pintarQueToca(c, 'Press inclinado', null);
 ok(c.preg.hidden === true, 'aqui no se pregunta nada: no toca disco');
 ok(/^\u2193 /.test(c.linea.textContent),
    'la flecha va hacia ABAJO, que es lo que dice', c.linea.textContent);
-ok(/57,5 kg/.test(c.linea.textContent), 'un paso menos', c.linea.textContent);
+ok(/57\.5 kg/.test(c.linea.textContent), 'un paso menos', c.linea.textContent);
 ok(/\bbaja\b/.test(c.linea.className),
    'y no se pinta como una subida', c.linea.className);
 ok(/perdiendo 6 reps/.test(c.linea.title),
@@ -281,7 +281,7 @@ ok(/60 kg/.test(c.linea.textContent) && !/62,5/.test(c.linea.textContent),
    'repite los 60 de la semana pasada', c.linea.textContent);
 ok(/\bigual\b/.test(c.linea.className),
    'y no se pinta ni como subida ni como descarga', c.linea.className);
-ok(/62,5 kg/.test(c.linea.title) && /energia baja/.test(c.linea.title),
+ok(/62\.5 kg/.test(c.linea.title) && /energia baja/.test(c.linea.title),
    'pero dice lo que le tocaba y por que no', c.linea.title);
 
 cierre({ sueno: 1 });

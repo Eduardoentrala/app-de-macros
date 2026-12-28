@@ -44,7 +44,7 @@ ok(l[0].n === 'nuevo' && l[l.length - 1].n === 'viejo', 'primero lo que se hizo 
 m.pintarAvance();
 ok(/^2<i> \/ 4</.test(m.el.avEjNum.innerHTML), 'el número de arriba sale de esa lista', m.el.avEjNum.innerHTML);
 ok((m.el.avLista.innerHTML.match(/↑/g) || []).length === 2, 'y las flechas cuentan lo mismo');
-ok(m.el.avPesoNum.innerHTML === '−0,5 kg', 'el peso, con su signo');
+ok(m.el.avPesoNum.innerHTML === '−0.5 kg', 'el peso, con su signo');
 m = monta(); m.pintarAvance();
 ok(m.el.avEjNum.innerHTML === '—' && /Cuando guardes/.test(m.el.avLista.innerHTML), 'sin sesiones no inventa un cero');
 

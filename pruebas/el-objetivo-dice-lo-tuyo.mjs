@@ -110,7 +110,7 @@ function abrir({ elijo, objetivoActual = 'bajar', mias = MIAS, formula = FORMULA
     () => formula,
     (n) => Math.round(n).toLocaleString('es-MX'),
     (kg) => (Math.abs(kg) < 0.05 ? 'mantener el peso'
-      : (kg < 0 ? 'bajar ~' : 'subir ~') + Math.abs(kg).toFixed(2).replace('.', ',') + ' kg por semana'),
+      : (kg < 0 ? 'bajar ~' : 'subir ~') + Math.abs(kg).toFixed(2) + ' kg por semana'),
     7700);
   return puesto;
 }
@@ -131,7 +131,7 @@ console.log('\nY el ritmo sale de TUS calorías');
 {
   const r = abrir({ elijo: 'bajar' });
   // (1947 − 2121) × 7 / 7700 = −0,158 kg por semana
-  ok(/bajar ~0,16 kg/.test(r.objNota), 'el déficit de verdad contra el gasto de verdad',
+  ok(/bajar ~0\.16 kg/.test(r.objNota), 'el déficit de verdad contra el gasto de verdad',
      'dice: ' + r.objNota + '\n         con el de la fórmula decía «bajar ~0,50 kg ' +
      'por semana» al lado de unas calorías que dan otro ritmo');
   ok(/2,121/.test(r.objNota) && /medidas/.test(r.objNota),

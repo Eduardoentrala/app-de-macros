@@ -89,8 +89,8 @@ console.log('\nY el tope del riñón se mide por kilo, no por porcentaje');
   // 0,8 g/kg sobre 78 kg son 62 g. 157 es más del doble.
   const t = avisar(['enfermedad_renal'], 157, 245, 93, 78);
   ok(t.length === 1, 'se avisa', JSON.stringify(t));
-  ok(/2,0 g de proteína por kilo/.test(t[0]), 'con los gramos por kilo', t[0]);
-  ok(/0,8/.test(t[0]), 'y el tope que tiene', t[0]);
+  ok(/2\.0 g de proteína por kilo/.test(t[0]), 'con los gramos por kilo', t[0]);
+  ok(/0\.8/.test(t[0]), 'y el tope que tiene', t[0]);
 
   // Sin peso no se puede calcular, y un aviso inventado es peor que
   // ninguno.

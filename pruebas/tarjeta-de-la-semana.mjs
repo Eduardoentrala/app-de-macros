@@ -521,11 +521,11 @@ console.log('\nEl cuerpo: cuánto bajó y cuánto mide');
      'la comparación vacía casi siempre. Salió ' + m.cinturaAntes);
 
   const html = tarjetaDeSemana(f, m);
-  ok(/84,3 kg/.test(html), 'sale el peso');
-  ok(/↓ 0,4 kg/.test(html), 'y cuánto bajó, con su flecha',
+  ok(/84\.3 kg/.test(html), 'sale el peso');
+  ok(/↓ 0\.4 kg/.test(html), 'y cuánto bajó, con su flecha',
      '«84,3 kg» a secas no dice nada sin saber de dónde viene. Salió: ' +
      (html.match(/Peso<\/span><b>[^<]*/) || ['(nada)'])[0]);
-  ok(/88,5 cm/.test(html) && /↓ 1,5 cm/.test(html), 'y la cintura, igual');
+  ok(/88\.5 cm/.test(html) && /↓ 1\.5 cm/.test(html), 'y la cintura, igual');
 
   // Los cuatro casos que faltaban.
   const subio = armarSemana({ semana: '2026-08-25', peso_medio: 85, peso_medio_antes: 84 }, null);

@@ -790,7 +790,7 @@
     }, null);
   }
   function textoSerie(s){
-    return s.peso ? String(Math.round(s.peso * 10) / 10).replace('.', ',') + ' kg × ' + s.reps
+    return s.peso ? String(Math.round(s.peso * 10) / 10) + ' kg × ' + s.reps
                   : s.reps + (s.reps === 1 ? ' rep' : ' reps');
   }
 
@@ -1207,7 +1207,7 @@
   // Los kilos, como los escribe la gente: 62,5 y no 62.50; 60 y no 60,0.
   function kg(n){
     var x = Math.round(Number(n) * 100) / 100;
-    return (x % 1 === 0 ? String(x) : x.toFixed(1).replace('.', ',')) + ' kg';
+    return (x % 1 === 0 ? String(x) : x.toFixed(1)) + ' kg';
   }
 
   // UNA LINEA, NO UN PANEL. Es un consejo, no una orden, y vive debajo del
@@ -4243,7 +4243,7 @@
   // y no «... en vez de bajar ~0,45 kg por semana».
   function ritmoCorto(k){
     return Math.abs(k) < 0.05 ? 'mantener el peso'
-         : '~' + Math.abs(k).toFixed(2).replace('.', ',');
+         : '~' + Math.abs(k).toFixed(2);
   }
 
   // Cambiar los macros pide confirmación, enseñando las calorías de antes y
@@ -10730,7 +10730,7 @@
     var k = Math.abs(kgSemana);
     if(k < 0.05) return 'mantener el peso';
     return (kgSemana < 0 ? 'bajar ~' : 'subir ~') +
-           k.toFixed(2).replace('.', ',') + ' kg por semana';
+           k.toFixed(2) + ' kg por semana';
   }
 
   // ---- Lo que cambia una condición de salud ----
@@ -10762,7 +10762,7 @@
       nota:'Grasa por debajo del 30%, y que venga de aceite, aguacate, frutos secos y pescado.' },
     // El único tope que no se negocia: 2 g/kg en un riñón tocado hace daño.
     enfermedad_renal:{ topeProtGkg:0.8,
-      nota:'Proteína limitada a 0,8 g por kilo: pasarse carga el riñón.' },
+      nota:'Proteína limitada a 0.8 g por kilo: pasarse carga el riñón.' },
     // Estas no mueven ni calorías ni macros. Salen igual para que quien las
     // marcó vea que se le leyó, en vez de encontrarse un silencio.
     hipertension:    { nota:'Las calorías no cambian. Lo que importa aquí es la sal: menos de 5 g al día.' },
@@ -19602,9 +19602,9 @@
         '%, y su salud la acota al ' + Math.round(topeGrasa * 100) + '%.');
     }
     if(topeProt !== null && pesoKg > 0 && m.P > Math.round(pesoKg * topeProt) + 1){
-      avisos.push('Esto son ' + (m.P / pesoKg).toFixed(1).replace('.', ',') +
+      avisos.push('Esto son ' + (m.P / pesoKg).toFixed(1) +
         ' g de proteína por kilo, y su riñón la acota a ' +
-        String(topeProt).replace('.', ',') + '.');
+        String(topeProt) + '.');
     }
     return avisos;
   }
@@ -25208,11 +25208,11 @@
       if(d == null) return '';
       var v = Math.abs(Math.round(d * 10) / 10);
       if(v < 0.05) return '  =';
-      return '  ' + (d < 0 ? '↓' : '↑') + ' ' + String(v).replace('.', ',') + ' ' + unidad;
+      return '  ' + (d < 0 ? '↓' : '↑') + ' ' + String(v) + ' ' + unidad;
     };
     var unaMedida = function(rotulo, valor, antes, unidad){
       if(valor == null) return '<div class="ts-fila"><span>' + rotulo + '</span><b>—</b></div>';
-      var txt = String(Math.round(valor * 10) / 10).replace('.', ',') + ' ' + unidad;
+      var txt = String(Math.round(valor * 10) / 10) + ' ' + unidad;
       return '<div class="ts-fila"><span>' + rotulo + '</span><b>' +
              escapar(txt + (antes == null ? '' : conSigno(valor - antes, unidad))) +
              '</b></div>';
@@ -25567,7 +25567,7 @@
     var pon = function(id, html){ document.getElementById(id).innerHTML = html; };
     var t = tendenciaDePeso(serieDePeso('mes'));
     pon('avPesoNum', !t ? '—' : (t.dif > 0 ? '+' : t.dif < 0 ? '−' : '') +
-      Math.abs(t.dif).toFixed(1).replace('.', ',') + ' kg');
+      Math.abs(t.dif).toFixed(1) + ' kg');
     pon('avPesoSub', t ? lapso(t.dias) : 'faltan pesajes');
 
     var l = avanceDeEjercicios();
@@ -25654,7 +25654,7 @@
   function htmlDelMes(m, enCurso){
     if(m.vacio) return '<div class="plan-vacio"><div class="ico"><svg><use href="#i-grafica"/></svg></div>' +
       '<b>No hay nada apuntado este mes</b><span>Aquí sale tu peso, tu comida y tu gimnasio.</span></div>';
-    var kg = function(n){ return String(Math.round(n * 10) / 10).replace('.', ','); };
+    var kg = function(n){ return String(Math.round(n * 10) / 10); };
     var caja = function(num, rotulo, sub){
       return '<div class="kpi"><b>' + num + '</b><span>' + rotulo + '</span><div class="sub">' + sub + '</div></div>'; };
     return '<div class="prof-grupo">Qué conviene ajustar</div><div class="card mes-consejos">' +

@@ -62,7 +62,7 @@ console.log('\n— Enfermedad renal: el tope que no se negocia —');
   const techo = PERSONA.peso * 0.8;
   check('la proteina baja a 0,8 g/kg', a.P <= techo, `${a.P} g con techo de ${techo} g`);
   check('de verdad baja respecto a los 2 g/kg', a.P < b().P, `${b().P} -> ${a.P}`);
-  check('lo dice', a.notas.some(n => /0,8 g por kilo/.test(n)), a.notas.join(' | '));
+  check('lo dice', a.notas.some(n => /0\.8 g por kilo/.test(n)), a.notas.join(' | '));
 }
 
 console.log('\n— Embarazo y lactancia: nunca en deficit —');
