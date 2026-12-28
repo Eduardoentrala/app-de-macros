@@ -91,7 +91,7 @@ console.log('\nY al subir, pregunta antes de insertar');
         ? "{ ruta:'/rest/v1/workout_sessions', buscar:'/rest/v1/workout_sessions?select=id&x', " +
           "dueno:'u1', op:{ method:'POST', headers:{}, body:'{\"total_volume\":900}' } }"
         : "{ ruta:'/rest/v1/diary_entries', dueno:'u1', op:{ method:'POST', body:'{}' } }") + '];' +
-      'var yo = "u1";' +
+      'var yo = "u1", sesion = { user: { id: "u1" } };' +
       'function colaGuardar(){}' +
       'function sinConexion(){ return false; }' +
       'function esperaMejorMomento(){ return false; }' +

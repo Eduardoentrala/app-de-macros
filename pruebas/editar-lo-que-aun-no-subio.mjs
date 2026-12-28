@@ -69,6 +69,7 @@ function montar({ cola = [] } = {}) {
     peticiones: [],
     avisos: [],
     colaGuardar: () => { ctx.guardado = true; },
+    detrasDelQueVa: () => false,
     pintarPendientes: () => {},
     sesion: { user: { id: 'u1' } },
     cantValor: { value: '150' },

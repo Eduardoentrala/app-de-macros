@@ -59,6 +59,7 @@ function montar({ cola = [] } = {}) {
     avisos: [],
     MIS_ALIMENTOS: [],
     colaGuardar: () => { ctx.guardado = true; },
+    detrasDelQueVa: () => false,
     pintarPendientes: () => {},
     recalcularFrecuentes: () => {},
     pintarListas: () => {},

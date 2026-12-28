@@ -616,7 +616,7 @@
       var ruta = '/rest/v1/routine_days?id=eq.' + idBorrado, op = { method:'DELETE' };
       colaRutina.then(function(){ return sbFetch(ruta, op); })
         ['catch'](function(e){
-          if(sinConexion(e)){
+          if(sinConexion(e) || esperaMejorMomento(e)){
             encolar({ ruta: ruta, op: op, tipo:'rutina', clave:'dia:' + idBorrado });
             return;
           }
@@ -6987,6 +6987,8 @@
       // retocar por id a secas podría meterle una cantidad a un peso.
       if(x.fila !== id || !x.op || !x.op.body) continue;
       if(x.ruta.indexOf(tabla || '/diary_entries') < 0) continue;
+      if(detrasDelQueVa(id, { method:'PATCH', headers:{ 'Prefer':'return=minimal' },
+                              body: JSON.stringify(cambios) })) return true;
       var cuerpo;
       try { cuerpo = JSON.parse(x.op.body); } catch(e){ return false; }
       for(var k in cambios) if(cambios.hasOwnProperty(k)) cuerpo[k] = cambios[k];
@@ -11575,7 +11577,10 @@
   var sesion = null;
   try{ sesion = JSON.parse(localStorage.getItem(SESION_KEY) || 'null'); }catch(e){}
 
+  // De quién es lo que se estaba guardando cuando caducó la sesión.
+  var ULTIMO_DUENO = null;
   function guardarSesion(s){
+    if(sesion && sesion.user) ULTIMO_DUENO = sesion.user.id;
     sesion = s;
     try{
       if(s) localStorage.setItem(SESION_KEY, JSON.stringify(s));
@@ -11690,7 +11695,12 @@
                 // Solo si el servidor dijo que la sesión ya no vale. Si es
                 // que no llegamos a preguntárselo -sin red, servidor caído-
                 // la sesión sigue en el teléfono y se reintenta luego.
-                if(e && e.caducada){ sesionCaducada(); throw new Error('Sesión caducada'); }
+                if(e && e.caducada){
+                  sesionCaducada();
+                  var fin = new Error('Sesión caducada');
+                  fin.status = 401;          // la cola espera a que vuelva a entrar
+                  throw fin;
+                }
                 throw e;
               });
           }
@@ -11957,7 +11967,7 @@
   // clave, porque dos platos iguales el mismo día son dos platos.
   function encolar(item){
     item.creado = item.creado || new Date().toISOString();
-    item.dueno = (sesion && sesion.user && sesion.user.id) || null;
+    item.dueno = (sesion && sesion.user && sesion.user.id) || ULTIMO_DUENO;
     if(item.clave) COLA = COLA.filter(function(x){ return x.clave !== item.clave; });
     COLA.push(item);
     var porElTope = Math.max(0, COLA.length - COLA_TOPE);
@@ -12000,11 +12010,21 @@
   // borrar un apunte que todavía no había subido: en vez de encolar también
   // el borrado —y mandar un DELETE de algo que el servidor no ha visto
   // nunca— se cancela el alta y no queda rastro de ninguna de las dos.
+  // El apunte que va subiendo AHORA. Quitarlo de la cola ya no lo detiene: el
+  // cambio tiene que ir detrás, o lo borrado reaparece al recargar.
+  var EN_VUELO = null;
+  function detrasDelQueVa(id, op){
+    if(!EN_VUELO || !id || EN_VUELO.fila !== id) return false;
+    encolar({ ruta: EN_VUELO.ruta.split('?')[0] + '?id=eq.' + id, op: op, tipo: EN_VUELO.tipo });
+    return true;
+  }
+
   function desencolar(id){
     // Sin id no hay nada que quitar. Y colarse aquí con undefined se
     // llevaría por delante todo lo que no lleva `fila` -los borrados-,
     // porque undefined !== undefined es falso.
     if(!id) return false;
+    if(detrasDelQueVa(id, { method:'DELETE' })) return true;
     var antes = COLA.length;
     COLA = COLA.filter(function(x){ return x.fila !== id; });
     if(COLA.length !== antes){ colaGuardar(); pintarPendientes(); }
@@ -12052,9 +12072,15 @@
   // Un 4xx normal SÍ es un no de verdad -un dato que no pasa una
   // restricción, un permiso- y ese hay que tirarlo: reintentarlo para
   // siempre atasca la cola y nada de lo que venga detrás vuelve a subir.
+  // Y el 401: es la sesión, no el dato. Al volver a entrar, sube.
   function esperaMejorMomento(e){
     var c = e && e.status;
-    return c === 408 || c === 429 || (c >= 500 && c <= 599);
+    return c === 401 || c === 408 || c === 429 || (c >= 500 && c <= 599);
+  }
+
+  function avisoDeEspera(e){
+    return sinConexion(e) ? 'Sin señal: se subirá cuando vuelva'
+                          : 'El servidor no responde: se subirá solo';
   }
 
   var colaVaciando = false;
@@ -12069,6 +12095,8 @@
     var subidos = 0, rechazados = 0;
 
     function siguiente(){
+      // Si la sesión caducó a media vuelta, lo que queda espera a su dueño.
+      if(!sesion || !sesion.user || sesion.user.id !== yo) return Promise.resolve();
       var item = COLA.filter(function(x){ return !x.dueno || x.dueno === yo; })[0];
       if(!item) return Promise.resolve();
 
@@ -12088,6 +12116,7 @@
       // y se reintenta entero la próxima vez. Insertar a ciegas es lo que
       // deja dos filas del mismo día.
       var APLAZAR = new Error('no se pudo preguntar si ya había fila');
+      EN_VUELO = item;
       var envio = item.buscar
         ? sbFetch(item.buscar)
             ['catch'](function(){ throw APLAZAR; })
@@ -12103,8 +12132,9 @@
         : sbFetch(item.ruta, item.op);
 
       return envio
-        .then(function(){ subidos++; })
+        .then(function(){ EN_VUELO = null; subidos++; })
         ['catch'](function(e){
+          EN_VUELO = null;
           // Las dos formas de "ahora no": sin red, o el servidor de mal día.
           // Cortan la vuelta entera, porque seguir con los siguientes los
           // adelantaría y un alta podría llegar después de su borrado.
@@ -14725,6 +14755,9 @@
     var alcoholYa = Number(catEditando && catEditando.alcohol) || 0;
     cuerpo.kcal = Math.round((cuerpo.proteina*4 + cuerpo.carbos*4 + cuerpo.grasas*9 +
                               alcoholYa*7) * 10) / 10;
+
+    var pero = macrosImposibles(cuerpo.proteina, cuerpo.carbos, cuerpo.grasas, unidad);
+    if(pero){ toast('toastAdmin', pero); return; }
 
     var p = catEditando
       ? sbFetch('/rest/v1/alimentos_catalogo?id=eq.' + catEditando.id, {
@@ -20358,10 +20391,11 @@
     return sbFetch('/rest/v1/diary_entries', op)
       .then(function(f){ return (f && f[0]) || fila; })
       ['catch'](function(e){
-        if(!sinConexion(e)) quitarFila(fila.id);
-        if(!sinConexion(e)) throw e;      // error de verdad: que lo deshaga quien llamó
+        var espera = sinConexion(e) || esperaMejorMomento(e);
+        if(!espera) quitarFila(fila.id);
+        if(!espera) throw e;      // error de verdad: que lo deshaga quien llamó
         encolar({ ruta:'/rest/v1/diary_entries', op: op, fila: fila.id, tipo:'comida' });
-        toast('toastComida', 'Sin señal: se subirá cuando vuelva');
+        toast('toastComida', avisoDeEspera(e));
         // Se resuelve como si hubiera ido bien —con la fila que se mandó—
         // para que la pantalla NO se deshaga. El apunte está a salvo en el
         // teléfono; que no esté todavía en el servidor lo dice el aviso de
@@ -20383,8 +20417,9 @@
     var op = { method:'DELETE' };
     return sbFetch('/rest/v1/diary_entries?id=eq.' + id, op)
       ['catch'](function(e){
-        if(!sinConexion(e)) FILAS_DIARIO = FILAS_DIARIO.concat(filas.filter(function(f){ return f.id === id; }));
-        if(!sinConexion(e)) throw e;
+        var espera = sinConexion(e) || esperaMejorMomento(e);
+        if(!espera) FILAS_DIARIO = FILAS_DIARIO.concat(filas.filter(function(f){ return f.id === id; }));
+        if(!espera) throw e;
         encolar({ ruta:'/rest/v1/diary_entries?id=eq.' + id, op: op, tipo:'comida' });
         return null;
       });
@@ -20432,7 +20467,7 @@
     return sbFetch('/rest/v1/saved_foods', op)
       .then(function(f){ return (f && f[0]) || fila; })
       ['catch'](function(e){
-        if(!sinConexion(e)) throw e;
+        if(!sinConexion(e) && !esperaMejorMomento(e)) throw e;
         // SIN ESTO SALÍAN DOS AVISOS QUE SE CONTRADECÍAN. Al crear un
         // alimento nuevo sin señal, el apunte del diario se encolaba y decía
         // «se subirá cuando vuelva», y un instante después este otro decía
@@ -20535,7 +20570,7 @@
       // Lo que esperaba de ese día es más viejo: al subir pisaría esto.
       .then(function(){ quitarDeLaCola('peso:' + fecha); return true; })
       ['catch'](function(e){
-        if(!sinConexion(e)) throw e;   // error de verdad: que lo deshaga quien llamó
+        if(!sinConexion(e) && !esperaMejorMomento(e)) throw e;   // error de verdad
         // Aquí no hace falta mandar un id propio como en la comida: la tabla
         // tiene `unique (user_id, log_date)` y esto es un upsert, así que
         // reintentarlo escribe la misma fila otra vez en vez de duplicarla.
@@ -20544,7 +20579,7 @@
         // La `clave` sí importa: uno por día. Pesarse tres veces sin señal
         // tiene que subir el último valor, no tres upserts encadenados.
         encolar({ ruta: ruta, op: op, tipo:'peso', clave:'peso:' + fecha });
-        toast('toastPeso', 'Sin señal: se subirá cuando vuelva');
+        toast('toastPeso', avisoDeEspera(e));
         return false;
       });
   }

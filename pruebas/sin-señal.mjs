@@ -256,18 +256,18 @@ console.log('\n— En el código de la comida —');
   // El diario se lee ordenado por created_at. Si lo pusiera la base al
   // subir, todo lo apuntado sin señal saldría junto y al final.
   check('y la hora también', /created_at: new Date\(\)\.toISOString\(\)/.test(alta));
-  check('un fallo de red encola el alta', /if\(!sinConexion\(e\)\) throw e;[\s\S]{0,300}encolar\(/.test(alta));
+  check('un fallo de red encola el alta', /var espera = sinConexion\(e\) \|\| esperaMejorMomento\(e\);[\s\S]{0,300}encolar\(/.test(alta));
   // LO QUE NO PUEDE PERDERSE: al encolar se RESUELVE, no se rechaza. Si
   // rechazara, el `catch` de quien llama borraría de la pantalla la comida
   // que se acaba de apuntar, que es el fallo original.
   check('y se resuelve para que la pantalla no se deshaga', /return fila;/.test(alta));
-  check('un error de verdad se sigue lanzando', /if\(!sinConexion\(e\)\) throw e;/.test(alta),
+  check('un error de verdad se sigue lanzando', /if\(!espera\) throw e;/.test(alta),
     'si no, se prometería guardar algo que no se va a guardar');
 
   check('borrar cancela el alta si aún no subió',
     /if\(desencolar\(id\)\) return Promise\.resolve\(\);/.test(baja));
   check('y si ya había subido, el borrado también se encola',
-    /if\(!sinConexion\(e\)\) throw e;[\s\S]{0,200}encolar\(/.test(baja),
+    /if\(!espera\) throw e;[\s\S]{0,200}encolar\(/.test(baja),
     'sin esto, borrar sin señal no borra nada y la fila vuelve al recargar');
 }
 
@@ -404,7 +404,7 @@ console.log('\n— En el código del peso y la despensa —');
   // se rompe en cuanto crece el comentario que va en medio —pasó con 400—
   // y falla sin que el código tenga nada malo. Se mira que estén las dos
   // cosas y en el orden correcto, que es lo que de verdad importa.
-  const corta = peso.indexOf('if(!sinConexion(e)) throw e;');
+  const corta = peso.indexOf('if(!sinConexion(e) && !esperaMejorMomento(e)) throw e;');
   const cola  = peso.indexOf('encolar(');
   check('el peso corta antes los errores de verdad', corta > 0,
     'sin esto, un error del servidor se encolaría para siempre');
@@ -420,7 +420,7 @@ console.log('\n— En el código del peso y la despensa —');
   // comprobó: quitándole la guarda `sinConexion` la prueba seguía pasando,
   // porque la línea del encolar seguía ahí. Hay que exigir las dos, y en
   // orden. Es el mismo tropiezo que ya hubo con sbQuitarAlimento.
-  const dCorta = desp.indexOf('if(!sinConexion(e)) throw e;');
+  const dCorta = desp.indexOf('if(!sinConexion(e) && !esperaMejorMomento(e)) throw e;');
   const dCola  = desp.indexOf("tipo:'despensa'");
   check('corta antes los errores de verdad', dCorta > 0);
   check('y encola en vez de borrarlo de la despensa', dCola > dCorta,

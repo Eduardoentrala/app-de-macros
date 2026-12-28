@@ -14,4 +14,6 @@ ok(m(250, 0, 0, 'Gramos') && m(40, 40, 40, 'Gramos'), 'más de 100 g en 100 g, n
 ok(m(60, 80, 40, 'Servicio') === '' && m(0, 99999, 0, 'Pieza') && m(-5, 0, 0, 'Pieza'), 'un servicio puede pasar de 100; ni negativos ni disparates');
 const g = APP.slice(APP.indexOf("getElementById('nfSave').addEventListener"));
 ok(g.indexOf('macrosImposibles(') < g.indexOf('if(alimentoGuardadoEditando)'), 'se mira antes de guardar, al crear y al editar');
+const cat = APP.slice(APP.indexOf('var pero = macrosImposibles(cuerpo.proteina'));
+ok(cat.length < APP.length && cat.indexOf('alimentos_catalogo?id=eq.') < 400, 'y el catálogo, que lo ven todos, igual');
 process.exit(mal ? 1 : 0);

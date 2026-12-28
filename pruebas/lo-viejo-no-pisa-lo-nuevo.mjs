@@ -26,7 +26,7 @@ const espera = () => new Promise((r) => setTimeout(r, 15));
 const COMUN = `
   var sesion = { user: { id: 'yo' } }, COLA = [], HOY = new Date(2027, 2, 20);
   function isoDe(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  function sinConexion(e){ return e.message === 'sin red'; } function esperaMejorMomento(){ return false; }
+  function sinConexion(e){ return e.message === 'sin red'; } function esperaMejorMomento(){ return false; } function avisoDeEspera(){ return 'Sin señal: se subirá cuando vuelva'; }
   function traducirError(m){ return m; } function apuntarFallo(){} function colaGuardar(){} function pintarPendientes(){}
   function toast(_, t){ avisos.push(t); }
   function encolar(x){ x.dueno = 'yo'; COLA = COLA.filter(function(y){ return y.clave !== x.clave; }); COLA.push(x); }
