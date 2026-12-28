@@ -11283,6 +11283,18 @@
     });
   }
 
+  // Por qué no deja seguir. El botón se quedaba apagado sin decir nada, y
+  // quien escribe su altura en metros no tiene cómo adivinarlo.
+  function datoFueraDeRango(){
+    var que = { regEdad: 'tu edad: va en años', regAltura: 'tu altura: va en centímetros',
+                regPeso: 'tu peso: va en kilos' };
+    return Object.keys(que).map(function(id){
+      var el = document.getElementById(id), v = Number(el.value);
+      if(!String(el.value).trim() || (v >= Number(el.min) && v <= Number(el.max))) return '';
+      return 'Revisa ' + que[id] + ', de ' + el.min + ' a ' + el.max + '.';
+    }).filter(Boolean)[0] || '';
+  }
+
   function revisarConsentimiento(){
     var hayCondiciones = condicionesElegidas().length > 0;
     var caja = document.getElementById('regAceptoSaludCaja');
@@ -11296,6 +11308,8 @@
     boton.disabled = !terminos.checked ||
                      (hayCondiciones && !salud.checked) ||
                      !datosCompletos();
+    var pero = datoFueraDeRango();
+    if(pero) document.getElementById('regDetalle').textContent = pero;
   }
   ['regAceptoTerminos', 'regAceptoSalud'].forEach(function(id){
     var el = document.getElementById(id);
@@ -12396,7 +12410,8 @@
       return 'Esa es la que ya tenías. Elige una distinta.';
     if(m.indexOf('same_password') >= 0)
       return 'Esa es la que ya tenías. Elige una distinta.';
-    if(m.indexOf('failed to fetch') >= 0 || m.indexOf('networkerror') >= 0)
+    // Cada navegador lo dice a su manera; las tres últimas son del iPhone.
+    if(/failed to fetch|networkerror|load failed|network connection was lost|appears to be offline/.test(m))
                                            return 'Sin conexión. Revisa tu internet e inténtalo otra vez.';
 
     // El asistente caído. Esto pasó de verdad y estuvo horas así: la función
