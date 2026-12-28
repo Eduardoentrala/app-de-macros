@@ -21893,6 +21893,9 @@
       return iaLlamar(pedido);
     }).then(function(r){
       if(!sigueSiendo()) return;
+      // Contestó vacío: mejor decirlo, con su «Reintentar», que una burbuja en blanco.
+      if(!r || !(String(r.respuesta || '').trim() || (r.alimentos || []).length))
+        throw new Error('No me llegó la respuesta. Inténtalo otra vez.');
       quitarPensando();
       IA_MSGS.push({
         rol: 'el',
@@ -24326,6 +24329,10 @@
         nota: document.getElementById('chqNota').value.trim() || undefined
       });
     }).then(function(r){
+      // Vacío no es un cierre: guardarlo dejaría la semana cerrada sin decir
+      // nada, y ya no se podría repetir.
+      if(!r || !String(r.mensaje || '').trim())
+        throw new Error('No pude revisar tu semana. Inténtalo otra vez.');
       caja.hidden = false;
       caja.className = 'chq-respuesta' + (r.ajusto ? ' ajusto' : '');
       caja.textContent = r.mensaje || '';
