@@ -107,5 +107,9 @@ console.log('\nY el aviso de por qué el nombre puede venir vacío');
      'y encuentra por correo, así que alguien sin nombre puesto sale en la lista');
 }
 
+// Prometía «ver su progreso» y al tocar un nombre no pasaba nada.
+ok(/data-cliente="c1"/.test(app.tarjetaCliente({ id: 'c1', n: 'Ana', obj: 'x', sem: '1 sem', act: '›' })), 'la tarjeta sabe de quién es');
+ok(/closest\('\[data-cliente\]'\)[\s\S]{0,220}abrirFichaCliente\(/.test(APP), 'y al tocarla abre su ficha');
+
 console.log('\n' + pasan + ' bien, ' + fallan + ' mal');
 process.exit(fallan ? 1 : 0);

@@ -14224,10 +14224,16 @@
   function tarjetaCliente(c){
     // El nombre va escapado como en todas las demás listas: lo escribe otra
     // persona y esta tarjeta la mira su entrenador.
-    return '<div class="cliente-card"><div class="cliente-ava">'+iniciales(c.n)+'</div>'+
+    return '<button class="cliente-card" data-cliente="'+escapar(c.id || '')+'"><div class="cliente-ava">'+iniciales(c.n)+'</div>'+
       '<div class="info"><b>'+escapar(c.n)+'</b><span>'+escapar(c.obj)+' · '+escapar(c.sem)+' en el plan</span></div>'+
-      '<span style="font:600 11px/1 sans-serif;color:var(--ink-faint);">'+escapar(c.act)+'</span></div>';
+      '<span style="font:600 11px/1 sans-serif;color:var(--ink-faint);">'+escapar(c.act)+'</span></button>';
   }
+
+  document.getElementById('panelContenido').addEventListener('click', function(e){
+    var b = e.target.closest('[data-cliente]');
+    var c = b && CLIENTES_DEL_COACH.filter(function(x){ return x.id === b.dataset.cliente; })[0];
+    if(c && c.id) abrirFichaCliente({ id: c.id, nombre: c.n });
+  });
 
   function pintarPanel(){
     var cont = document.getElementById('panelContenido');
@@ -14239,7 +14245,7 @@
         '<div class="panel-seccion">Clientes asignados <small>'+CLIENTES_DEL_COACH.length+'</small></div>' +
         CLIENTES_DEL_COACH.map(tarjetaCliente).join('') +
         '<p class="cmp-aviso">Solo aparecen los clientes que el super admin te asignó. ' +
-        'Puedes ver su progreso y armarles la rutina; su diario de comida y su peso son de solo lectura.</p>';
+        'Toca a uno para ver cómo va y escribirle su plan.</p>';
       return;
     }
     // Aquí había una rama para el super admin con «Clientes 109 en total»
