@@ -94,7 +94,7 @@ console.log('\n— El suelo cubre TODOS los caminos —');
   // ESTO SÍ SIGUE SIENDO ESTRUCTURAL, y tiene que serlo: el orden en que
   // se llaman las cosas no se puede comprobar ejecutando una sola.
   const i = L.indexOf('var reserva = reservaDeHoy();');
-  const tramo = L.slice(i, i + 1200);
+  const tramo = L.slice(i, i + 1500);
   check('el trozo existe', i > 0);
   check('el suelo se calcula fuera del caso de evento',
     tramo.indexOf('var pisoDia =') < tramo.indexOf('if(reserva > 0)'),

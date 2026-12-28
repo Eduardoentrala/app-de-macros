@@ -1627,7 +1627,7 @@ button.kpi:active{background:var(--pill-bg);}
 .ki-plan{
   margin:0 20px 10px;padding:10px 13px;border-radius:12px;
   font-size:13px;line-height:1.45;
-  background:var(--card-2);color:var(--muted);
+  background:var(--app-bg);color:var(--ink-soft);
 }
 .ki-plan.ojo{ background:var(--amber-soft);color:var(--amber); }
 

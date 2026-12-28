@@ -148,7 +148,7 @@ console.log('\nEl cronómetro de hoy no se le cuelga a la sesión de ayer');
       // basta: esta prueba mira a que FECHA va la sesion, no el historial.
       function llaveEjercicio(n){ return String(n || ''); }
       function recordarNombre(){}
-      function recordarSesion(){} function quitarDeLaCola(){} function cerrarDescanso(){}
+      function recordarSesion(){} function quitarDeLaCola(){} function cerrarDescanso(){} function deSerie(v){ return Math.min(1000, Math.max(0, Number(v) || 0)); }
       function diaDeLaSesion(){ return DIA_SESION || HOY; }
       ${sinC(f)}
       return guardarSesionAhora;

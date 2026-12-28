@@ -111,20 +111,12 @@ console.log('\nY las series de la rutina, por arriba Y por abajo');
   const f = APP.slice(i, APP.indexOf('return {', i));
   const rReps = RANGO.reps, rPeso = RANGO.weight_kg;
 
-  ok(new RegExp('Math\\.min\\(' + rReps[1]).test(f), `las reps con tope ${rReps[1]}`,
-     'la base exige ' + rReps.join('–') + ': un 2000 tumba el guardado de ' +
-     'TODA la rutina, no solo el de esa serie');
-  ok(new RegExp('Math\\.min\\(' + rPeso[1]).test(f), `y el peso con tope ${rPeso[1]}`);
-  // EL SUELO, que es lo que la mutación destapó: estaba puesto y no lo
-  // fijaba nadie. Los campos no llevan `min`, así que un `-5` se teclea.
-  ok((f.match(/Math\.max\(0,/g) || []).length >= 2,
-     'y las dos con suelo de cero',
-     'sin él, un -5 tecleado —los campos no tienen `min`— rompe el guardado ' +
-     'igual que un 2000, y por el otro lado');
-
-  // Ejecutado, no solo mirado.
-  const leer = new Function('v', 'return Math.min(' + rReps[1] +
-    ', Math.max(0, Number(v) || 0));');
+  // La función DE VERDAD, no una copia. Y las dos casillas pasan por ella.
+  ok((f.match(/deSerie\(ins\[[01]\]\.value\)/g) || []).length === 2, 'reps y peso pasan por `deSerie`',
+     'un 2000 o un -5 tumba el guardado de TODA la rutina, no solo el de esa serie');
+  const cab = APP.indexOf('function deSerie(v){');
+  const leer = new Function(APP.slice(cab, APP.indexOf('\n', cab)) + '; return deSerie;')();
+  ok(rReps[1] === rPeso[1], 'las dos comparten tope en la base');
   ok(leer('-5') === 0, 'un -5 se queda en cero');
   ok(leer('99999') === rReps[1], 'y un 99999 en el tope');
   ok(leer('10') === 10, 'y un 10 se queda en 10');

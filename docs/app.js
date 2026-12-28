@@ -645,6 +645,10 @@
   // Sí, mezcla unidades: suma repeticiones con kilos. Y da igual, porque
   // este número no se compara con el de nadie más — solo consigo mismo, de
   // una semana a la siguiente.
+  // Lo mismo que acepta la base. Sin esto la rutina guardaba 1.000 y el
+  // historial, que es de donde salen las gráficas, el dedazo entero.
+  function deSerie(v){ return Math.min(1000, Math.max(0, Number(v) || 0)); }
+
   function volumenDeSerie(reps, peso){
     return peso > 0 ? reps * peso : reps;
   }
@@ -654,8 +658,7 @@
     Array.from(card.querySelectorAll('.sets-table tr')).forEach(function(tr){
       var inputs = tr.querySelectorAll('.set-input');
       if(inputs.length < 2) return;
-      var reps = parseFloat(inputs[0].value) || 0;
-      var peso = parseFloat(inputs[1].value) || 0;
+      var reps = deSerie(inputs[0].value), peso = deSerie(inputs[1].value);
       vol += volumenDeSerie(reps, peso);
     });
 
@@ -1937,8 +1940,8 @@
           // un dedo torpe —o alguien apuntando en libras— manda 1500 y se
           // cae el guardado de TODA la rutina, no solo el de esa serie.
           // Mil kilos y mil repeticiones no le quedan cortos a nadie.
-          reps: Math.min(1000, Math.max(0, Number(ins[0].value) || 0)),
-          peso: Math.min(1000, Math.max(0, Number(ins[1].value) || 0)),
+          reps: deSerie(ins[0].value),
+          peso: deSerie(ins[1].value),
           hecho: !!tr.querySelector('.set-check.done')
         });
       });
@@ -5832,6 +5835,8 @@
     // apartar sobre un suelo inflado dejaría días por debajo de lo sano.
     var reserva = reservaDeHoy();
     var pisoDia = sueloDelDia(P, C, G);
+    // Lo que tocaba ANTES de apartar: dice si se pasó, o si es el evento.
+    var sePaso = calDe(metaHoy) < calDe({ P: P, C: C, G: G }) - 5;
     if(reserva > 0){
       var conEvento = apartarParaEvento(metaHoy, diasRestantes, reserva, pisoDia);
       metaHoy = { P: conEvento.P, C: conEvento.C, G: conEvento.G };
@@ -5860,6 +5865,7 @@
     return {
       meta: metaHoy,
       diasRestantes: diasRestantes,
+      sePaso: sePaso,
       pisoTocado: acotada.toco === 'suelo',
       techoTocado: acotada.toco === 'techo'
     };
@@ -5877,6 +5883,7 @@
     var comp = metaCompensada(P, C, G);
     var metaHoy = comp.meta;
     var diasRestantes = comp.diasRestantes;
+    var sePaso = comp.sePaso;
     var pisoTocado = comp.pisoTocado;
     var techoTocado = comp.techoTocado;
 
@@ -5953,9 +5960,10 @@
       // ajuste, es que la compensación se paró en el mínimo. Callarlo
       // dejaría a alguien pensando que hoy le tocan 1.200 porque sí.
       nota.className = 'ajuste-nota debe';
-      nota.textContent = 'Te pasaste bastante. Hoy te dejo en ' +
-        mil(calHoyMeta) + ' cal y no menos: recuperarlo de golpe no es sano ' +
-        'ni funciona. Lo que sobra se olvida.';
+      nota.textContent = (sePaso ? 'Te pasaste bastante. Hoy' : 'Por lo que aparto para tu evento, hoy') +
+        ' te dejo en ' + mil(calHoyMeta) + ' cal y no menos: ' +
+        (sePaso ? 'recuperarlo de golpe no es sano ni funciona. Lo que sobra se olvida.'
+                : 'bajar más no es sano.');
     } else if(!avisoAjustePendiente){
       // Ya se enseñó hoy: la nota no vuelve hasta mañana.
       nota.className = 'ajuste-nota';
@@ -5969,6 +5977,10 @@
         ? 'Último día: te sobran ' + mil(dif) + ' cal de la semana, van todas hoy.'
         : 'Te sobraron calorías de días anteriores: hoy puedes comer ' + mil(dif) +
           ' cal más, repartidas entre los ' + diasRestantes + ' días que faltan.';
+    } else if(!sePaso){
+      // Un lunes con boda el jueves decía «te pasaste en días anteriores».
+      nota.className = 'ajuste-nota';
+      nota.textContent = 'Hoy te tocan ' + mil(-dif) + ' cal menos: las aparto para tu evento.';
     } else {
       nota.className = 'ajuste-nota debe';
       nota.textContent = diasRestantes === 1
@@ -8562,9 +8574,21 @@
     return null;
   }
 
+  // Un dedazo («250» por «25») se quedaba en la ficha y volvía cada vez que
+  // se apuntaba. En 100 g no caben más de 100 g; los 5 son de las etiquetas.
+  function macrosImposibles(P, C, G, unidad){
+    if(P < 0 || C < 0 || G < 0) return 'Los gramos no pueden ser negativos.';
+    if(unidad === 'Gramos' && P + C + G > 105)
+      return 'Eso suma ' + mil(P + C + G) + ' g de macros en 100 g de alimento. Revisa los números.';
+    if(P + C + G > 1000) return 'Eso suma ' + mil(P + C + G) + ' g de macros. Revisa los números.';
+    return '';
+  }
+
   document.getElementById('nfSave').addEventListener('click', function(){
     var nombre = document.getElementById('nfName').value.trim();
     if(!nombre){ document.getElementById('nfName').focus(); return; }
+    var pero = macrosImposibles(Number(nfP.value)||0, Number(nfC.value)||0, Number(nfG.value)||0, unidadActual);
+    if(pero){ toast('toastGuardados', pero); nfP.focus(); return; }
 
     // Editando: se cambia la ficha que ya existe en vez de crear otra.
     if(alimentoGuardadoEditando){
@@ -9086,7 +9110,7 @@
       Array.from(c.querySelectorAll('.sets-table tr')).forEach(function(tr){
         var ins = tr.querySelectorAll('.set-input');
         if(ins.length < 2) return;
-        var reps = Number(ins[0].value) || 0, peso = Number(ins[1].value) || 0;
+        var reps = deSerie(ins[0].value), peso = deSerie(ins[1].value);
         vol += volumenDeSerie(reps, peso);
         series.push({ reps: reps, peso: peso, hecho: !!tr.querySelector('.set-check.done') });
       });
@@ -9683,7 +9707,7 @@
       function(p){
         return RANGO === 'anio'
           ? MESES[p.d.getMonth()]
-          : String(p.d.getMonth()+1).padStart(2,'0')+'-'+String(p.d.getDate()).padStart(2,'0');
+          : diaYMes(p.d);
       });
   }
 
@@ -16229,9 +16253,10 @@
     return '<div class="plan-desfase' + (sobra ? ' sobra' : '') + '">' +
       '<b>Hoy te tocan ' + mil(toca) + ' cal y este plan trae ' + mil(trae) + '</b>' +
       '<span>' + (sobra
-        ? 'Son ' + mil(trae - toca) + ' de más: vienes compensando algo de ' +
-          'esta semana y el plan se escribió antes. Deja algo del ' +
-          'carbohidrato — la proteína no.'
+        ? 'Son ' + mil(trae - toca) + ' de más: ' + (comp.sePaso
+            ? 'vienes compensando algo de esta semana'
+            : 'aparto calorías para tu evento') +
+          ' y el plan se escribió antes. Deja algo del carbohidrato — la proteína no.'
         : 'Son ' + mil(toca - trae) + ' de menos: esta semana vas por debajo ' +
           'de tu meta, así que puedes comer un poco más de lo que pone.') +
       '</span></div>';

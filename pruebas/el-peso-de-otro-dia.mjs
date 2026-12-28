@@ -39,6 +39,7 @@ function monta({ pesos = {}, cinturas = [], cola = [], red = 'bien' } = {}) {
     var sesion = { user: { id: 'yo' } }, COLA = inicial.cola, perfil = 0;
     function haceDias(n){ var d = new Date(HOY); d.setDate(d.getDate() - n); return d; }
     function fmtFecha(d){ return d.getDate() + ' ' + MESES[d.getMonth()]; }
+    function diaYMes(d){ return fmtFecha(d); }
     function sinConexion(e){ return e.message === 'sin red'; }
     function traducirError(m){ return m; } function apuntarFallo(){} function colaGuardar(){} function pintarPendientes(){}
     function encolar(x){ x.dueno = 'yo'; COLA = COLA.filter(function(y){ return y.clave !== x.clave; }); COLA.push(x); }

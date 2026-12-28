@@ -118,6 +118,7 @@ function montar(tarjetas, comoContesta) {
     var dayContent = {}, NOTAS = {}, pendingNewTab = null;
     function activeTab(){ return tab; }
     function idNuevo(){ return 'propio'; }
+    function deSerie(v){ return Math.min(1000, Math.max(0, Number(v) || 0)); }
     function guardarCopiaRutina(){}
     function subirRutina(){}
     function pintarPendientes(){}

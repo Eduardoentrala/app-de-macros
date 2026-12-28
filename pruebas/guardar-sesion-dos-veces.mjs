@@ -109,7 +109,7 @@ function montar({ filasQueYaHay = [], fallaLaConsulta = false,
     HOY: new Date('2026-08-25T12:00:00'),
     iso: (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
                 '-' + String(d.getDate()).padStart(2, '0'),
-    volumenDeSerie: (reps, peso) => reps * peso,
+    deSerie: (v) => Math.min(1000, Math.max(0, Number(v) || 0)), volumenDeSerie: (reps, peso) => reps * peso,
     activeTab: () => ({ dataset: { id: 'dia-empuje' }, textContent: 'Empuje' }),
     saveCurrentDay: () => {},
     pintarEjercicio: () => {},
