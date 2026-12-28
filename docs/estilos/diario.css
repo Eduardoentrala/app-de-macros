@@ -509,6 +509,7 @@
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .src-pills button:active{background:var(--pill-bg);}
+@media (max-width:350px){ .src-pills{gap:4px;} .src-pills button{font-size:11px;padding-left:2px;padding-right:2px;} }
 .empty-search{
   margin:14px 16px;padding:30px 16px;background:var(--card-bg);border-radius:16px;
   text-align:center;font:500 14px/1 sans-serif;color:var(--ink-faint);box-shadow:var(--shadow);
