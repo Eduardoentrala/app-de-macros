@@ -73,7 +73,7 @@ console.log('\n— Si la cuenta se creó, se entra —');
   check('se entra igual, que es lo cierto', /goto\('diario', false\);/.test(cat));
   check('y se dice qué es lo único que falta', /Tu cuenta está lista, pero no pude guardar tus datos/.test(cat));
   check('mandando a completarlo en Perfil', /Complétalos en Perfil/.test(cat));
-  check('y se cargan los datos igual', /return cargarDatos\(\);/.test(cat));
+  check('y se cargan los datos igual', /return cargarLoSuyo\(\);/.test(cat));
 
   // El catch general se queda para lo que SÍ es del correo: correo repetido,
   // contraseña corta, sin conexión.

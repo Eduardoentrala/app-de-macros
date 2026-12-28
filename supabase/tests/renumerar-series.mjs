@@ -169,10 +169,10 @@ console.log('\nY los reps y el peso no se salen de lo que acepta la base');
   const i = APP.indexOf('function fotoDeRutina') >= 0
     ? APP.indexOf('function fotoDeRutina') : APP.indexOf('var series = [];');
   const f = APP.slice(i, i + 1200);
-  check('los reps se acotan por arriba', /Math\.min\(1000/.test(f),
+  check('los reps se acotan por arriba', /reps: deSerie\(/.test(f) && /function deSerie\(v\)\{ return Math\.min\(1000, Math\.max\(0,/.test(APP),
         'sin tope, un 2000 rompe el guardado de toda la rutina, no solo de ' +
         'esa serie');
-  check('y el peso también', (f.match(/Math\.min\(1000/g) || []).length >= 2,
+  check('y el peso también', /peso: deSerie\(/.test(f),
         'mismo caso: `weight_kg between 0 and 1000`');
 
   const r = await intentar(

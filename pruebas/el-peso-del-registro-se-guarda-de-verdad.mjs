@@ -201,7 +201,7 @@ console.log('\nY el alta lo llama, antes de la carga');
     const orden = [];
     const armar = new Function(
       'sbRegistrar', 'campoNombre', 'guardarSesion', 'aplicarRegistro', 'guardarCuenta',
-      'sbGuardarPerfil', 'goto', 'primerPesaje', 'cargarDatos', 'ocupado', 'btnEmpezar',
+      'sbGuardarPerfil', 'goto', 'primerPesaje', 'cargarLoSuyo', 'ocupado', 'btnEmpezar',
       'toast', 'traducirError', 'marcarError', 'campoCorreo', 'avisoCorreo',
       'logCorreo', 'avisarLogin',
       fn('function crearLaCuenta(correo, pass){') + '; return crearLaCuenta;'
@@ -213,7 +213,7 @@ console.log('\nY el alta lo llama, antes de la carga');
       () => perfilFalla ? Promise.reject(new Error('no pude')) : Promise.resolve(),
       () => {},
       () => { orden.push('primerPesaje'); return Promise.resolve(); },
-      () => { orden.push('cargarDatos'); return Promise.resolve(); },
+      () => { orden.push('cargarLoSuyo'); return Promise.resolve(); },
       () => {}, {}, () => {}, (m) => m, () => {}, {}, {}, { value: '' }, () => {}
     );
     return { orden, hecho: crearLaCuenta('edu@ejemplo.com', 'x') };
@@ -225,7 +225,7 @@ console.log('\nY el alta lo llama, antes de la carga');
      'el alta normal guarda el primer pesaje',
      'salió ' + JSON.stringify(bien.orden) + '. Una función que nadie llama no ' +
      'arregla nada');
-  ok(bien.orden.indexOf('primerPesaje') < bien.orden.indexOf('cargarDatos'),
+  ok(bien.orden.indexOf('primerPesaje') < bien.orden.indexOf('cargarLoSuyo'),
      'y lo hace ANTES de la carga',
      'salió ' + JSON.stringify(bien.orden) + ': detrás de la carga, el pesaje ' +
      'no vuelve en ella y el primer día la gráfica sigue vacía hasta la ' +
@@ -239,7 +239,7 @@ console.log('\nY el alta lo llama, antes de la carga');
   ok(malo.orden.indexOf('primerPesaje') >= 0,
      'y aunque el perfil no se haya podido guardar, el pesaje también va',
      'salió ' + JSON.stringify(malo.orden));
-  ok(malo.orden.indexOf('primerPesaje') < malo.orden.indexOf('cargarDatos'),
+  ok(malo.orden.indexOf('primerPesaje') < malo.orden.indexOf('cargarLoSuyo'),
      '  y también antes de la carga', JSON.stringify(malo.orden));
 }
 

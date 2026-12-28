@@ -9407,7 +9407,9 @@
     var campo = document.getElementById('regPeso');
     if(!campo) return;
     var antes = Number(campo.value) || 0;
-    if(Math.abs(antes - kg) < 0.05) return;    // ya estaba puesto
+    // Ya estaba puesto. Pero el campo trae 84 de relleno: a quien pesa eso y
+    // no lo tiene en su perfil, hay que guardárselo.
+    if(Math.abs(antes - kg) < 0.05 && !(MI_PERFIL && MI_PERFIL.weight_kg == null)) return;
     campo.value = kg;
     var el = document.getElementById('profPeso');
     if(el) el.innerHTML = kg.toFixed(1) + ' kg<i>›</i>';
@@ -9689,7 +9691,7 @@
         juntos + (juntos === 1 ? ' día' : ' días') + ': todavía no hay tendencia.';
     } else {
       var difKg = t.dif;
-      delta.textContent = (t.pct > 0 ? '+' : '') + t.pct + '% ' + lapso(t.dias);
+      delta.textContent = (t.pct > 0 ? '+' : '') + String(t.pct).replace('-', '−') + '% ' + lapso(t.dias);
       delta.className = 'chart-delta ' + (difKg > 0 ? 'sube' : difKg < 0 ? 'baja' : '');
       // El último pesaje va en crudo, sin pasar por la recta: es el número que
       // esa persona vio en la báscula y el que espera reconocer aquí.
@@ -12598,7 +12600,7 @@
         return sbGuardarPerfil()
           .then(function(){
             goto('diario', false);
-            return primerPesaje().then(function(){ return cargarDatos(); });
+            return primerPesaje().then(function(){ return cargarLoSuyo(); });
           })
           ['catch'](function(e){
             // AQUÍ LA CUENTA YA EXISTE Y LA SESIÓN ESTÁ ACTIVA. Si esto
@@ -12615,7 +12617,7 @@
                   traducirError(e.message) + ' Complétalos en Perfil.');
             // El pesaje va igual: es otra tabla y otra petición. Que el
             // perfil no se guardara no es razón para perder también esto.
-            return primerPesaje().then(function(){ return cargarDatos(); });
+            return primerPesaje().then(function(){ return cargarLoSuyo(); });
           });
       })
       ['catch'](function(e){ marcarError(campoCorreo, avisoCorreo, traducirError(e.message)); })
@@ -12650,6 +12652,17 @@
   logCorreo.addEventListener('input', function(){ avisarLogin(''); });
   logPass.addEventListener('input', function(){ avisarLogin(''); });
 
+  // Entra alguien distinto del último que usó la app sin cerrarla: se empieza
+  // de cero. Limpiar dato por dato dejaba alguno, y le enseñaba a uno el
+  // gasto medido —y el consejo de calorías— del otro.
+  function cargarLoSuyo(){
+    if(ULTIMO_DUENO && sesion && sesion.user && ULTIMO_DUENO !== sesion.user.id){
+      location.reload();
+      return new Promise(function(){});     // la página se va: que nadie siga
+    }
+    return cargarDatos();
+  }
+
   function entrar(){
     var correo = logCorreo.value.trim(), pass = logPass.value;
     if(!correoValido(correo)){ avisarLogin('Ese correo no se ve bien. Revísalo.'); return; }
@@ -12662,7 +12675,7 @@
         logPass.value = '';
         avisarLogin('');
         goto('diario', false);
-        return cargarDatos();
+        return cargarLoSuyo();
       })
       ['catch'](function(e){ avisarLogin(traducirError(e.message)); })
       .then(function(){ ocupado(btnEntrar, false); });
@@ -18808,7 +18821,7 @@
     if(!pts.length) return tarjetaVacia(titulo, vacia);
 
     var t = tendenciaDePeso(pts);
-    var chip = t ? (t.pct > 0 ? '+' : '') + t.pct + '% ' + lapso(t.dias) : '—';
+    var chip = t ? (t.pct > 0 ? '+' : '') + String(t.pct).replace('-', '−') + '% ' + lapso(t.dias) : '—';
     var clase = !t ? '' : (t.dif > 0 ? 'sube' : t.dif < 0 ? 'baja' : '');
     var resumen = !t
       ? (pts.length === 1
@@ -20087,7 +20100,7 @@
         var viejo = Number(pesos[pesos.length - 1].weight_kg);
         var dif = hoy - viejo;
         linea = hoy.toFixed(1) + ' kg · ' + (dif === 0 ? 'sin cambio'
-              : (dif > 0 ? '+' : '') + dif.toFixed(1) + ' kg en ' + pesos.length + ' registros');
+              : (dif > 0 ? '+' : '') + dif.toFixed(1).replace('-', '−') + ' kg en ' + pesos.length + ' registros');
       } else {
         linea = 'sin registros de peso';
       }
@@ -20820,10 +20833,8 @@
           if(p.goal) reg.objetivo = p.goal;
           // El peso lleva flecha, así que se escribe con ella dentro y no
           // con `textContent`, que se la comería.
-          if(p.weight_kg != null){
-            document.getElementById('profPeso').innerHTML =
-              Number(p.weight_kg).toFixed(1) + ' kg<i>›</i>';
-          }
+          document.getElementById('profPeso').innerHTML =
+            (p.weight_kg != null ? Number(p.weight_kg).toFixed(1) + ' kg' : 'Sin poner') + '<i>›</i>';
           // La edad ya no tiene fila propia: va con el cumpleaños, que la
           // calcula de la fecha. Ver `pintarCumplePerfil`.
           pintarObjetivoPerfil();

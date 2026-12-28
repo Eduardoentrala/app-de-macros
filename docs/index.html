@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '07b71cbf6f';
+    var SELLO = '4ff20dbac0';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -2297,7 +2297,7 @@
                  no hacía nada. -->
             <button class="info-row info-btn" id="profPesoBtn">
               <span>Peso</span>
-              <span class="v" id="profPeso">84.0 kg<i>›</i></span>
+              <span class="v" id="profPeso">—<i>›</i></span>
             </button>
             <!-- Y ALTURA ABRE LA HOJA de nombre, sexo y altura. Antes había
                  que encontrarla detrás de «Tus datos»; ahora se toca el dato
@@ -3172,7 +3172,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '07b71cbf6f';
+    var SELLO = '4ff20dbac0';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que
