@@ -85,8 +85,7 @@ const SIN_ALCOHOL = [
   // --- EDITAR UNA FICHA GUARDADA. El formulario tiene tres campos y el
   // alcohol no se toca, así que el respaldo para deshacer tampoco lo
   // necesita: lo que no cambia no hay que reponerlo.
-  { trozo: 'var antes = { n:ed.n', por: 'el respaldo al editar una ficha guardada' },
-  { trozo: 'var antes = { P:g.P, C:g.C, G:g.G }', por: 'el respaldo al corregir sus macros' }
+  { trozo: 'var antes = { n:ed.n', por: 'el respaldo al editar una ficha guardada' }
 ];
 
 // ------------------------------------------------------------------

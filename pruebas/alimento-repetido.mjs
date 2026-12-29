@@ -139,8 +139,8 @@ console.log('\nY desde la estrella de una comida ya apuntada');
 // ------------------------------------------------------------------
 console.log('\nActualizar no puede dejar la pantalla mintiendo');
 {
-  const f = sacar('  function actualizarGuardado(g, P, C, G){', '\n  }');
-  ok(!!f && /var antes = \{ P:g\.P, C:g\.C, G:g\.G \};/.test(f),
+  const f = sacar('  function actualizarGuardado(g, P, C, G, A){', '\n  }');
+  ok(!!f && /var antes = \{ P:g\.P, C:g\.C, G:g\.G, A:g\.A \};/.test(f),
      'se guarda cómo estaba antes');
   ok(!!f && /g\.P = antes\.P; g\.C = antes\.C; g\.G = antes\.G;/.test(f),
      'y si la base dice que no, se deshace');

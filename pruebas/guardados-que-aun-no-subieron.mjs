@@ -139,7 +139,7 @@ console.log('\nY editarle los macros retoca la cola en vez de mandar un PATCH');
 {
   const ctx = montar({ cola: [enCola('id-1')] });
   const g = { id: 'id-1', n: 'Pechuga', u: 'Gramos', P: 23, C: 0, G: 2 };
-  conFuente(ctx, ['function actualizarGuardado(g, P, C, G){'],
+  conFuente(ctx, ['function actualizarGuardado(g, P, C, G, A){'],
             'actualizarGuardado(sujeto, 30, 1, 3);', { sujeto: g });
   await esperar();
 
@@ -156,7 +156,7 @@ console.log('\nY si ya subió, el PATCH sale como siempre');
 {
   const ctx = montar({ cola: [] });
   const g = { id: 'id-9', n: 'Pechuga', u: 'Gramos', P: 23, C: 0, G: 2 };
-  conFuente(ctx, ['function actualizarGuardado(g, P, C, G){'],
+  conFuente(ctx, ['function actualizarGuardado(g, P, C, G, A){'],
             'actualizarGuardado(sujeto, 30, 1, 3);', { sujeto: g });
   await esperar();
   const p = ctx.peticiones[0];
@@ -190,7 +190,7 @@ console.log('\nY el retoque distingue la tabla');
                    op: { method: 'POST', body: JSON.stringify({ id: 'id-1', quantity: 100 }) } };
   const ctx = montar({ cola: [comida, enCola('id-1')] });
   const g = { id: 'id-1', n: 'Pechuga', u: 'Gramos', P: 23, C: 0, G: 2 };
-  conFuente(ctx, ['function actualizarGuardado(g, P, C, G){'],
+  conFuente(ctx, ['function actualizarGuardado(g, P, C, G, A){'],
             'actualizarGuardado(sujeto, 30, 1, 3);', { sujeto: g });
   await esperar();
 

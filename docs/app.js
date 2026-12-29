@@ -7028,7 +7028,7 @@
         '. ¿Le cambio los macros a los de este?',
         'Sí, cambiarlos'
       ).then(function(cambiar){
-        if(cambiar) actualizarGuardado(yaEsta, nueva.P, nueva.C, nueva.G);
+        if(cambiar) actualizarGuardado(yaEsta, nueva.P, nueva.C, nueva.G, nueva.A);
         a.guardado = true; a.id_guardado = yaEsta.id;
         pintarComida();
       });
@@ -7066,7 +7066,7 @@
         A: a.porBase ? (a.porBase.A || 0) : (a.A || 0),
         veces: 0
       });
-      if(typeof pintarListas === 'function') pintarListas();
+      listasYCopia();
       toast('toastComida', a.n + ' guardado ★');
     })['catch'](function(err){
       a.guardado = false; pintarComida();
@@ -8847,9 +8847,14 @@
   // Cambiarle los macros a una ficha que ya existe. En pantalla al momento y
   // en la base después; si la base dice que no, se deshace y se avisa —una
   // ficha que dice 300 cal y guarda 200 es peor que un error.
-  function actualizarGuardado(g, P, C, G){
-    var antes = { P:g.P, C:g.C, G:g.G };
+  // `A` solo cuando se sabe: el formulario no lo pregunta, y ahí se queda el
+  // que tenía. Desde la estrella sí viene, y sin guardarlo volvía a preguntar
+  // lo mismo cada vez.
+  function actualizarGuardado(g, P, C, G, A){
+    var antes = { P:g.P, C:g.C, G:g.G, A:g.A };
+    var campos = { protein_g:P, carbs_g:C, fat_g:G };
     g.P = P; g.C = C; g.G = G;
+    if(A !== undefined){ g.A = A; campos.alcohol_g = Math.round((Number(A) || 0) * 10) / 10; }
     seguirCodigo(g, g);
     listasYCopia();
     toast('toastComida', '«' + g.n + '» actualizado');
@@ -8858,14 +8863,13 @@
 
     // Si su alta sigue en la cola, se retoca ahí: el PATCH no encontraría la
     // fila, contestaria que si, y despues la cola subiria los macros VIEJOS.
-    if(retocarEnCola(g.id, { protein_g:P, carbs_g:C, fat_g:G },
-                     '/saved_foods')) return;
+    if(retocarEnCola(g.id, campos, '/saved_foods')) return;
 
     sbFetch('/rest/v1/saved_foods?id=eq.' + g.id, {
       method:'PATCH', headers:{ 'Prefer':'return=minimal' },
-      body: JSON.stringify({ protein_g:P, carbs_g:C, fat_g:G })
+      body: JSON.stringify(campos)
     })['catch'](function(e){
-      g.P = antes.P; g.C = antes.C; g.G = antes.G;
+      g.P = antes.P; g.C = antes.C; g.G = antes.G; g.A = antes.A;
       seguirCodigo(g, g);
       listasYCopia();
       toast('toastComida', 'No se pudo actualizar: ' + traducirError(e.message));

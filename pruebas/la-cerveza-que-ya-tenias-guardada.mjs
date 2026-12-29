@@ -170,13 +170,24 @@ console.log('\nY el alcohol sale de la ficha que ya tenías');
 // ------------------------------------------------------------------
 console.log('\nY lo que ya funcionaba sigue funcionando');
 {
-  // `actualizarGuardado` NO toca el alcohol a propósito: el PATCH manda
-  // los tres macros tecleados y `alcohol_g` se queda como estaba. Que
-  // siga sin mandarlo es la conducta correcta, no un olvido.
-  const act = fn('function actualizarGuardado(g, P, C, G){');
-  ok(act && !/alcohol_g/.test(act),
-     'corregir los macros de una ficha no le pisa el alcohol',
-     'el formulario no puede saber el alcohol: mandar un cero lo borraría');
+  // El formulario no pregunta el alcohol, así que no puede mandarlo: un cero
+  // se lo borraría. La estrella sí lo sabe, y sin mandarlo volvía a preguntar
+  // «¿le cambio los macros?» cada vez.
+  const act = fn('function actualizarGuardado(g, P, C, G, A){');
+  const mandar = (...macros) => {
+    let cuerpo = null;
+    const ficha = { id: 'f1', n: 'Cerveza', P: 1, C: 10, G: 0, A: 14 };
+    new Function('ficha', 'macros', 'seguirCodigo', 'listasYCopia', 'toast', 'sesion', 'retocarEnCola', 'sbFetch', 'traducirError',
+      act + '\n actualizarGuardado.apply(null, [ficha].concat(macros));')(
+      ficha, macros, () => {}, () => {}, () => {}, {}, () => false,
+      (_, op) => { cuerpo = JSON.parse(op.body); return Promise.resolve(); }, String);
+    return { ficha, cuerpo };
+  };
+  const formulario = mandar(2, 11, 0), estrella = mandar(2, 11, 0, 13.6);
+  ok(!('alcohol_g' in formulario.cuerpo) && formulario.ficha.A === 14,
+     'corregir los macros en el formulario no le pisa el alcohol', JSON.stringify(formulario));
+  ok(estrella.cuerpo.alcohol_g === 13.6 && estrella.ficha.A === 13.6,
+     'desde la estrella sí se guarda', JSON.stringify(estrella));
 
   // Y el aviso sigue comparando las dos cosas con los cuatro macros.
   ok(/A: a\.porBase \? \(a\.porBase\.A \|\| 0\) : \(a\.A \|\| 0\) \};/.test(APP),
