@@ -552,3 +552,7 @@ table.week-table tr.today td{font-weight:800;}
     que en esta app ya significa «esto es para ti, cuando puedas». */
 .desvio-metas{border-left:3px solid var(--rec-peso-ink);}
 .desvio-metas .calc-line b{color:var(--rec-peso-ink);}
+
+/* Se dibujan chicos, pero se tocan con el dedo: la zona crece, el dibujo no. */
+.evento-chip button, .ex-toca{position:relative;}
+.evento-chip button::after, .ex-toca::after{ content:'';position:absolute;inset:-11px -10px; }

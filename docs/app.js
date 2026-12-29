@@ -2588,9 +2588,11 @@
   // progresión. Son historial: se leen, no se editan.
   function sbCargarSesiones(){
     if(!sesion || !sesion.user) return Promise.resolve();
-    return sbFetch('/rest/v1/workout_sessions?select=session_date,exercises,total_volume,routine_day_id' +
+    // Paginado: van de la más vieja a la más nueva, y el servidor corta en mil.
+    // Al llegar ahí se perdían las de ahora.
+    return sbPaginado('/rest/v1/workout_sessions?select=session_date,exercises,total_volume,routine_day_id' +
                    '&user_id=eq.' + sesion.user.id +
-                   '&order=session_date.asc')
+                   '&order=session_date.asc,id.asc')
       .then(function(ss){
         llenarSesiones(ss || []);
         escribirCopia(SESIONES_KEY, { filas: FILAS_SESION });
