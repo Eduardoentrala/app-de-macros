@@ -12571,6 +12571,10 @@
     if(m.indexOf('email_send_rate') >= 0 || m.indexOf('email rate limit') >= 0 ||
        m.indexOf('only request this after') >= 0)
       return 'Acabas de pedir uno. Espera un minuto y vuelve a intentarlo.';
+    // El freno de las contraseñas falladas, que no es el tope del asistente:
+    // se quita en unos minutos y decía «vuelve mañana».
+    if(m.indexOf('request rate limit') >= 0 || m.indexOf('over_request_rate') >= 0)
+      return 'Demasiados intentos seguidos. Espera unos minutos y vuelve a probar.';
     if(m.indexOf('should be different') >= 0)
       return 'Esa es la que ya tenías. Elige una distinta.';
     if(m.indexOf('same_password') >= 0)
@@ -12857,6 +12861,7 @@
   }
 
   function entrar(){
+    if(btnEntrar.disabled) return;       // Enter dos veces eran dos intentos
     var correo = logCorreo.value.trim(), pass = logPass.value;
     if(!correoValido(correo)){ avisarLogin('Ese correo no se ve bien. Revísalo.'); return; }
     if(!pass){ avisarLogin('Escribe tu contraseña.'); return; }
