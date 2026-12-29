@@ -203,16 +203,16 @@ console.log('\n— El análisis se guarda para no volver a pagarlo —');
   // perdía todo lo que venía detrás —la cintura, la comida, el entreno—.
   // `metricasParaLaIa` cambia las series por su tendencia, que además es
   // mejor entrada para el modelo que noventa pares de números.
-  check('y se le mandan las métricas', /metricas: metricasParaLaIa\(METRICAS\)/.test(a));
+  check('y se le mandan las métricas', /susDatos = METRICAS/.test(a) && /metricas: metricasParaLaIa\(susDatos\)/.test(a));
   // El servidor comprueba con este id que quien pide puede ver a esa
   // persona. Sin mandarlo, la funcion responde 400 y el boton no hace nada.
-  check('y el id de quien es', /cliente: fichaDe\.id/.test(a),
+  check('y el id de quien es', /suyo = fichaDe/.test(a) && /cliente: suyo\.id/.test(a),
     'el servidor lo exige para comprobar el permiso');
   // Un analisis cuesta una consulta del tope; con veinte clientes, abrir
   // cada ficha se comeria el tope antes de acabar la lista.
   check('se guarda al momento', /analisis_cliente\?on_conflict=cliente_id/.test(a));
   check('pisando el anterior, no acumulando', /merge-duplicates/.test(a));
-  check('con los números que lo generaron', /datos: METRICAS/.test(a));
+  check('con los números que lo generaron', /datos: susDatos/.test(a));
   // El texto ya esta en pantalla: que no se guarde solo significa que la
   // proxima costara otra consulta, no que se haya perdido.
   check('si no se puede guardar, se dice sin borrarlo',

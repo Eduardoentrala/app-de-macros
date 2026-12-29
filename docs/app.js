@@ -178,6 +178,9 @@
     show(stack[stack.length-1]);
     animarVista('izq');
   }
+  // Tras guardar, que tarda: solo si sigue en esa pantalla. Si ya se fue a
+  // otra, regresar la sacaba de ahí.
+  function salirDe(vista){ if(stack[stack.length-1] === vista) back(); }
   // Regresar cuando lo pide la persona. El editor del plan vive solo en la
   // pantalla: salir sin guardar perdía una semana recién armada, con sus
   // consultas ya gastadas, y sin decir nada.
@@ -14487,6 +14490,10 @@
   function cargarCatalogo(){
     if(catCargando) return;
     catCargando = true;
+    var buscado = catFiltro;
+    // Si se siguió tecleando mientras llegaba, se busca lo que hay ahora: la
+    // lista se quedaba en lo de a medio escribir.
+    var otraVez = function(){ if(catFiltro !== buscado) cargarCatalogo(); };
     // Aquí sí se lee la tabla directa y no buscar_catalogo(): el super
     // admin necesita ver los campos que la función no devuelve (fdc_id,
     // el nombre de USDA, si está activo) y su política se lo permite.
@@ -14518,8 +14525,10 @@
         var nuevo = document.getElementById('catBuscar');
         if(nuevo){ nuevo.focus(); nuevo.setSelectionRange(pos, pos); }
       }
+      otraVez();
     })['catch'](function(e){
       catCargando = false;
+      otraVez();
       toast('toastAdmin', 'No se pudo cargar: ' + traducirError(e.message));
     });
   }
@@ -18094,10 +18103,11 @@
           method:'POST', headers:{ 'Prefer':'return=minimal' },
           body: JSON.stringify(Object.assign({ creado_por: sesion.user.id }, cuerpo)) });
 
+    var suFicha = planEditando;
     boton.disabled = true;           // dos toques serían dos planes activos
     p.then(function(){
       toast('toastPlan', 'Plan guardado');
-      back();
+      if(planEditando === suFicha) salirDe('planedit');
       return cargarPlan();
     })['catch'](function(e){
       toast('toastPlan', 'No se pudo guardar: ' + traducirError(e.message));
@@ -18755,15 +18765,23 @@
       return;
     }
     if(!planEditando.plan){ back(); return; }
-    // No se borra de verdad: la 0007 lo archiva y se puede recuperar
-    sbFetch('/rest/v1/planes?id=eq.' + planEditando.plan.id, { method:'DELETE' })
-      .then(function(){
-        toast('toastPlan', 'Plan quitado');
-        back();
-        return cargarPlan();
-      })['catch'](function(e){
-        toast('toastPlan', 'No se pudo quitar: ' + traducirError(e.message));
-      });
+    var suFicha = planEditando;
+    if(suFicha.armando){ toast('toastPlan', 'Espera a que termine de armarse.'); return; }
+    // SE PREGUNTA. No se borra de verdad —la 0007 lo archiva— pero desde la
+    // app no hay forma de traerlo de vuelta, y era un solo toque.
+    preguntar('¿Quitar el plan de ' + suFicha.nombre + '?',
+      'Deja de verse en su pantalla, y desde aquí no se puede recuperar.',
+      'Quitar el plan', true).then(function(si){
+      if(!si) return;
+      return sbFetch('/rest/v1/planes?id=eq.' + suFicha.plan.id, { method:'DELETE' })
+        .then(function(){
+          toast('toastPlan', 'Plan quitado');
+          if(planEditando === suFicha) salirDe('planedit');
+          return cargarPlan();
+        })['catch'](function(e){
+          toast('toastPlan', 'No se pudo quitar: ' + traducirError(e.message));
+        });
+    });
   });
 
   // ================= CÓMO VA CADA PERSONA =================
@@ -19486,10 +19504,12 @@
     // gramos porque no se pudo leer una columna es peor que moverlos sin
     // el aviso.
     CAL_CONDS = [];
+    var deEste = CAL_DE;
     sbFetch('/rest/v1/profiles?select=condiciones&id=eq.' + fichaDe.id)
       .then(function(f){
+        if(CAL_DE !== deEste) return;      // ya se abrió otra: serían las de esta
         CAL_CONDS = (f && f[0] && f[0].condiciones) || [];
-        if(CAL_DE && CAL_DE.id === fichaDe.id) pintarGramos();
+        pintarGramos();
       })
       // CALLA A PROPÓSITO. Esto solo sirve para poder avisar de un tope;
       // sin ello la pantalla funciona igual, solo que sin el aviso. Un
@@ -19902,7 +19922,7 @@
         // Primero salir y DESPUÉS avisar. Al revés, el aviso sale en una
         // pantalla que se está cerrando y no se llega a leer; así cae en la
         // ficha, que es donde se ve el cambio.
-        back();
+        salirDe('calorias');
         toast('toastCliente', 'Ahora come ' + mil(r.cal) + ' calorías');
         return sbMetricas(quien).then(function(m){
           if(!fichaDe || fichaDe.id !== quien) return;
@@ -19936,22 +19956,25 @@
     var btn = this, antes = btn.textContent;
     btn.disabled = true; textoDeBoton(btn, 'Pensando…');
 
+    // DE QUIÉN ES, decidido aquí. Pensar tarda, y si mientras se abría la ficha
+    // de otra persona, el resumen de una se guardaba en la de la otra.
+    var suyo = fichaDe, susDatos = METRICAS;
     // El id va aparte de los numeros: el servidor comprueba con el que
     // quien pide el analisis puede ver a esa persona. Fiarse solo de los
     // numeros del cuerpo dejaria pedir un "analisis" de cualquiera.
-    iaLlamar({ accion: 'cliente', cliente: fichaDe.id,
-               nombre: fichaDe.nombre, metricas: metricasParaLaIa(METRICAS) })
+    iaLlamar({ accion: 'cliente', cliente: suyo.id,
+               nombre: suyo.nombre, metricas: metricasParaLaIa(susDatos) })
       .then(function(r){
-        if(!fichaDe) return;
+        if(!sesion) return;
         var msg = (r && r.mensaje) || '';
         if(!msg) throw new Error('No devolvió nada.');
         // Se guarda al momento: la gracia de que cueste una consulta es no
         // volver a pagarla al reabrir la ficha.
         var cuerpo = {
-          cliente_id: fichaDe.id, pedido_por: sesion.user.id,
-          mensaje: msg, datos: METRICAS
+          cliente_id: suyo.id, pedido_por: sesion.user.id,
+          mensaje: msg, datos: susDatos
         };
-        pintarAnalisisCliente({ mensaje: msg, creado_en: new Date().toISOString() });
+        if(fichaDe && fichaDe.id === suyo.id) pintarAnalisisCliente({ mensaje: msg, creado_en: new Date().toISOString() });
         return sbFetch('/rest/v1/analisis_cliente?on_conflict=cliente_id', {
           method:'POST',
           headers:{ 'Prefer':'resolution=merge-duplicates,return=minimal' },
