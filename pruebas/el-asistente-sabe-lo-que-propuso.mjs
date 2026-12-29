@@ -37,7 +37,7 @@ function montar({ responde, plan = null, llaves = null, nivel = 'plus' } = {}) {
   const m = { pedidos: [], avisos: [], diario: [], cola: [], red: true, usadas: 4, falla: null, evento: [], n: 0 };
   const el = {};
   const api = new Function('m', 'document', 'responde', `
-    var IA_MSGS = [], IA_FOTOS = [], iaOcupado = false, iaQuedanNum = null, MI_NIVEL_IA = '${nivel}', MIS_LLAVES = m.llaves;
+    var IA_MSGS = [], IA_FOTOS = [], TOPE_FOTOS_IA = 4, iaOcupado = false, iaQuedanNum = null, MI_NIVEL_IA = '${nivel}', MIS_LLAVES = m.llaves;
     var sesion = { user: { id: 'u1' } }, avisoEsperandoRespuesta = null, HOY = new Date(2026, 2, 18), diaOtro = false;
     var iaTexto = { value: '', style: {} }, COLA = [], EVENTOS = {}, MI_PLAN = m.plan;
     var COMIDAS = { Desayuno: [], Comida: [], Cena: [], Snack: [] }, IA_TOPES = { normal: 3, plus: 15 };

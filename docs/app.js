@@ -22326,7 +22326,7 @@
       //
       // El texto no se repone a propósito: sigue a la vista en la burbuja
       // de la propia persona, así que no se ha perdido.
-      if(fotosEnvio.length){ IA_FOTOS = fotosEnvio; pintarFotoIA(); }
+      if(fotosEnvio.length){ IA_FOTOS = fotosEnvio.concat(IA_FOTOS).slice(0, TOPE_FOTOS_IA); pintarFotoIA(); }
 
       pintarChat();
     }).then(function(){
