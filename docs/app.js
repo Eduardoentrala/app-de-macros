@@ -3101,7 +3101,9 @@
   // `callado` es para cuando esto no lo ha pulsado nadie: al recuperar un
   // descanso que ya venía de antes, el tono de arranque diría que acaba de
   // empezar, y lo que pasó es justo lo contrario.
+  var restQuien = '';      // de qué serie es; al terminar, el letrero lo tapa
   function startRest(secs, label, callado){
+    restQuien = label;
     stopTick();
     finRest = Date.now() + secs * 1000;
     total = secs; remaining = secs; paused = false;
@@ -3224,7 +3226,7 @@
     remaining += 30; total = Math.max(total, remaining);
     finRest = Date.now() + remaining * 1000;   // +30 s de verdad, no solo en pantalla
     restBar.classList.remove('done');
-    if(!ticking) startRest(remaining, restWho.textContent);
+    if(!ticking) startRest(remaining, restQuien);
     paintRest();
     guardarDescanso();
   });
@@ -17246,6 +17248,7 @@
       return f ? PLAN_FILAS[Number(f.dataset.planCli)] : null;
     }
     function empezar(e){
+      salioLarga = false;       // aquí y no más abajo: tu propia fila sale antes
       var c = quien(e); if(!c) return;
       // Del propio no te puedes dar de baja: no estás inscrito a ti mismo,
       // y el menú ofrecería algo que la base rechazaría.
