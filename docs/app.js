@@ -8909,8 +8909,13 @@
     if(e.target === sesionQuitarSheet) cerrarSesionQuitar();
   });
 
+  var diaDeLaHoja = '';
   function abrirSesionesDe(fechaIso){
     if(!sesion || !sesion.user) return;
+    // De qué día es la hoja: lo que llegue de otro no se pinta aquí, que
+    // desde aquí se borra.
+    diaDeLaHoja = fechaIso;
+    sesionesDelDia = [];
     var cuando = fmtFecha(new Date(fechaIso + 'T12:00:00'));
     document.getElementById('sesionQuitarDia').textContent = cuando;
     document.getElementById('sesionQuitarLista').innerHTML =
@@ -8921,12 +8926,14 @@
             '&user_id=eq.' + sesion.user.id +
             '&session_date=eq.' + fechaIso + '&order=created_at.asc')
       .then(function(filas){
+        if(diaDeLaHoja !== fechaIso) return;
         sesionesDelDia = (filas || []).map(function(f){
           return { id: f.id, dia: f.day_name, vol: Number(f.total_volume) || 0,
                    rutina: f.routine_day_id || '', fecha: fechaIso };
         });
         pintarSesionesDelDia();
       })['catch'](function(e){
+        if(diaDeLaHoja !== fechaIso) return;
         document.getElementById('sesionQuitarLista').innerHTML =
           '<p class="calc-note">' + escapar('No pude traerlas: ' + traducirError(e.message)) + '</p>';
       });
@@ -25192,7 +25199,9 @@
     ]).then(function(x){
       var d = { comidas: x[0], sesiones: x[1], desde: r.desde, hasta: r.hasta,
                 desdeAntes: isoDe(antes) };
-      if(!enCurso) CACHE_SEMANA[iso] = d;
+      // Lo que falló no se recuerda: abierta una vez sin señal, esa semana se
+      // quedaba sin sus datos hasta cerrar la app.
+      if(!enCurso && x[0] && x[1]) CACHE_SEMANA[iso] = d;
       return d;
     });
   }
@@ -25599,9 +25608,11 @@
       cuerpo + prog + tuyo + coach;
   }
 
+  var SEMANA_VISTA = null;
   function abrirSemana(i){
     var f = SEMANAS[i];
     if(!f) return;
+    SEMANA_VISTA = f;
     var hoja = document.getElementById('semanaSheet');
     var caja = document.getElementById('tarjetaSem');
     if(!hoja || !caja) return;
@@ -25611,7 +25622,7 @@
     hoja.classList.add('open');
     crudosDeSemana(semanaQueJuzga(f)).then(function(crudos){
       // Si mientras tanto se cerró o se abrió otra, no se pisa.
-      if(!hoja.classList.contains('open') || SEMANAS[i] !== f) return;
+      if(!hoja.classList.contains('open') || SEMANA_VISTA !== f) return;
       caja.innerHTML = tarjetaDeSemana(f, armarSemana(f, crudos));
     })['catch'](function(){
       // Se calla A PROPÓSITO, y es el único sitio de la tarjeta donde vale
