@@ -3451,7 +3451,7 @@
   recuperarDescanso();
 
   document.getElementById('timerSave').addEventListener('click', function(){
-    var v = Math.min(DESCANSO_MAX, Math.max(DESCANSO_MIN, Number(customSecs.value) || 180));
+    var v = Math.min(DESCANSO_MAX, Math.max(DESCANSO_MIN, Math.round(Number(customSecs.value)) || 180));
     ponerDescanso(v);
     timerSheet.classList.remove('open');
     // SE AVISA CUANDO ESTÁ ARRIBA, no al pulsar. La pantalla ya cambió
@@ -9868,7 +9868,9 @@
     cont.innerHTML = svgDeSerie(
       pts.map(function(p){ return { d: p.d, v: p.w, m: promedioHasta(p.d) }; }),
       function(p){
-        return RANGO === 'anio'
+        // Con menos de unos cuatro meses, los rótulos caen en el mismo mes y
+        // el eje decía «dic · dic · dic».
+        return RANGO === 'anio' && pts[pts.length - 1].d - pts[0].d > 120 * 86400000
           ? MESES[p.d.getMonth()]
           : diaYMes(p.d);
       });
