@@ -241,6 +241,50 @@
     }, {passive:true});
   })();
 
+  // ---- EL BOTÓN «ATRÁS» DE ANDROID ----
+  //
+  //  Sin entradas en el historial, ese botón CIERRA la app desde cualquier
+  //  pantalla, con lo que estuviera a medio escribir. Se guarda una entrada
+  //  por cada cosa abierta, y cada «atrás» cierra una.
+  //
+  //  Se ponen al tocar y no después: Chrome se salta las que no nacen de un
+  //  toque. Solo en Android: el iPhone no tiene ese botón.
+  function hojasAbiertas(){
+    return Array.from(document.querySelectorAll('.sheet-backdrop.open'));
+  }
+  function cosasAbiertas(){
+    return stack.length - 1 + hojasAbiertas().length +
+           (document.getElementById('visor').hidden ? 0 : 1);
+  }
+  function cerrarLoDeArriba(){
+    if(!document.getElementById('visor').hidden){ document.getElementById('visorCerrar').click(); return; }
+    var hojas = hojasAbiertas();
+    if(hojas.length){
+      // Como si se tocara fuera: cada hoja sabe cerrarse, y la que no deja, no.
+      var p = document.getElementById('preguntaSheet');
+      (hojas.indexOf(p) >= 0 ? p : hojas[hojas.length - 1]).click();
+      return;
+    }
+    if(stack.length > 1){ volverAHoyElApunte(); regresar(); }
+  }
+  (function atrasDeAndroid(){
+    if(!/Android/i.test(navigator.userAgent) || !window.history || !history.pushState) return;
+    var puestas = Number(history.state && history.state.macros) || 0, recogiendo = false;
+    document.addEventListener('click', function(){
+      setTimeout(function(){
+        for(var n = cosasAbiertas(); puestas < n;) history.pushState({ macros: ++puestas }, '');
+      }, 0);
+    });
+    window.addEventListener('popstate', function(e){
+      puestas = Number(e.state && e.state.macros) || 0;
+      if(recogiendo){ recogiendo = false; return; }
+      cerrarLoDeArriba();
+      // Las que sobran de haber vuelto con los botones de la app.
+      var sobran = puestas - cosasAbiertas();
+      if(sobran > 0){ recogiendo = true; history.go(-sobran); }
+    });
+  })();
+
   document.getElementById('phoneScreen').addEventListener('click', function(e){
     var push = e.target.closest('[data-push]');
     if(push){
