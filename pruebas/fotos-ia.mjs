@@ -246,7 +246,7 @@ console.log('\n— El permiso se pide bien y se puede retirar —');
     }
     const correr = (guardadoVa, si = true, habia = null) => {
       const pintadas = [], dichos = [];
-      let permiso = 'intacto';
+      let permiso = 'intacto', pedidos = 0;
       const api = new Function(
         'PERMISO_FOTOS', 'permisoSheet', 'pintarPermisoPerfil',
         'sbActualizarPerfil', 'apuntarFallo', 'toast', 'revisarAnalisisDeFotos', 'avisos',
@@ -256,11 +256,11 @@ console.log('\n— El permiso se pide bien y se puede retirar —');
         { classList: { remove() {} } },
         function () { pintadas.push(this === undefined ? 1 : 1); },
         () => (guardadoVa ? Promise.resolve() : Promise.reject(new Error('sin red'))),
-        () => {}, (id, m) => { dichos.push(m); }, () => {}, []);
+        () => {}, (id, m) => { dichos.push(m); }, () => { pedidos++; }, []);
       api.correr(si);
-      const alMomento = dichos.length;
+      const alMomento = dichos.length, pedidoYa = pedidos;
       return new Promise((res) => setTimeout(() => res({
-        pintadas: pintadas.length, permiso: api.leer(), dichos, alMomento,
+        pintadas: pintadas.length, permiso: api.leer(), dichos, alMomento, pedidoYa, pedidos,
       }), 5));
     };
     const bien = await correr(true);
@@ -270,6 +270,9 @@ console.log('\n— El permiso se pide bien y se puede retirar —');
       quita.alMomento === 0 && quita.permiso === false && /ya no se analizan/.test(quita.dichos.join()), quita.dichos.join());
     check('y si no se pudo retirar, sigue en sí y se dice',
       noQuita.permiso === true && /sigue encendido/.test(noQuita.dichos.join()), String(noQuita.permiso) + noQuita.dichos.join());
+    check('el análisis se pide con el permiso ya guardado, y solo entonces',
+      bien.pedidoYa === 0 && bien.pedidos === 1 && mal_.pedidos === 0 && quita.pedidos === 0,
+      JSON.stringify([bien.pedidoYa, bien.pedidos, mal_.pedidos, quita.pedidos]));
     check('si el guardado va, el permiso queda en si', bien.permiso === true,
       'quedo en ' + String(bien.permiso));
     check('y si no va, vuelve a null', mal_.permiso === null,

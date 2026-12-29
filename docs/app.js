@@ -13909,6 +13909,9 @@
     sbActualizarPerfil({ fotos_ia_ok: si, fotos_ia_fecha: new Date().toISOString() })
       .then(function(){
         if(era === true && !si) toast('toastPerfil', 'Tus fotos ya no se analizan.');
+        // DESPUÉS de guardado: el servidor mira el permiso en la base, y
+        // pedirlo antes se lo negaba y ya no lo volvía a intentar.
+        if(si) revisarAnalisisDeFotos();
       })['catch'](function(e){
         // Si no se pudo guardar, se vuelve a preguntar la próxima vez. Dar
         // por bueno un sí que no llegó a la base sería mandar fotos con un
@@ -13927,7 +13930,6 @@
           ? 'No se pudo guardar: el análisis de tus fotos sigue encendido. Prueba otra vez.'
           : 'No se pudo guardar tu respuesta. Te lo pregunto otra vez.');
       });
-    if(si) revisarAnalisisDeFotos();
   }
 
   (function(){
