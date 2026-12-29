@@ -14917,35 +14917,37 @@
     var pero = macrosImposibles(cuerpo.proteina, cuerpo.carbos, cuerpo.grasas, unidad);
     if(pero){ toast('toastAdmin', pero); return; }
 
-    var p = catEditando
+    var cual = catEditando, boton = this;
+    boton.disabled = true;
+    var p = cual
       ? sbFetch('/rest/v1/alimentos_catalogo?id=eq.' + catEditando.id, {
           method:'PATCH', headers:{ 'Prefer':'return=minimal' }, body: JSON.stringify(cuerpo) })
       : sbFetch('/rest/v1/alimentos_catalogo', {
           method:'POST', headers:{ 'Prefer':'return=minimal' }, body: JSON.stringify(cuerpo) });
 
     p.then(function(){
-      toast('toastAdmin', catEditando ? 'Alimento actualizado' : 'Alimento agregado');
-      cerrarCatalogo();
+      toast('toastAdmin', cual ? 'Alimento actualizado' : 'Alimento agregado');
+      if(catEditando === cual) cerrarCatalogo();     // puede haber otra abierta
       cargarCatalogo();
     })['catch'](function(e){
       var m = e.message || '';
       toast('toastAdmin', /duplicate|unique/.test(m)
         ? 'Ya existe ese alimento en ese estado'
         : 'No se pudo guardar: ' + traducirError(m));
-    });
+    }).then(function(){ boton.disabled = false; });
   });
 
   // Ocultar en vez de borrar: si alguien ya lo tiene apuntado en su
   // diario, borrarlo del catálogo no debe hacer desaparecer su comida.
   document.getElementById('catOcultar').addEventListener('click', function(){
     if(!catEditando) return;
-    var mostrar = !catEditando.activo;
+    var cual = catEditando, mostrar = !cual.activo;
     sbFetch('/rest/v1/alimentos_catalogo?id=eq.' + catEditando.id, {
       method:'PATCH', headers:{ 'Prefer':'return=minimal' },
       body: JSON.stringify({ activo: mostrar })
     }).then(function(){
       toast('toastAdmin', mostrar ? 'Vuelve a aparecer al buscar' : 'Ya no aparece al buscar');
-      cerrarCatalogo();
+      if(catEditando === cual) cerrarCatalogo();
       cargarCatalogo();
     })['catch'](function(e){
       toast('toastAdmin', 'No se pudo: ' + traducirError(e.message));
@@ -20597,7 +20599,7 @@
     return sbPaginado('/rest/v1/diary_entries' +
       '?select=id,entry_date,meal,food_name,unit,quantity,protein_g,carbs_g,fat_g,alcohol_g' +
       '&user_id=eq.' + sesion.user.id +
-      '&entry_date=gte.' + desde + '&order=created_at.asc');
+      '&entry_date=gte.' + desde + '&order=created_at.asc,id.asc');
   }
   function sbAgregarAlimento(a, comida){
     // El id y la hora se ponen AQUÍ y no en la base.
