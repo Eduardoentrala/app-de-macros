@@ -21,22 +21,23 @@ const monta = ({ filas = [], falla = {} } = {}) => {
     var sesion = { user: { id: 'u' } }, REGISTRO = {}, FILAS_DIARIO = [], DIAS_SUELTOS = {}, n = 0, confirmarCantidad;
     var COMIDAS = { Desayuno: [], Comida: [], Cena: [], Snack: [] };
     function escapar(t){ return String(t); } function ajustarApuntado(){} function pintarFilasComidas(){} function pintarSelectorDia(){}
-    function toast(_, t){ r.avisos.push(t); } function traducirError(m){ return m; } function sinConexion(){ return false; } function actualizarSemana(){} function volverA(){}
+    function toast(_, t){ r.avisos.push(t); } function traducirError(m){ return m; } function sinConexion(e){ return !!e && e.message === 'red'; } function esperaMejorMomento(){ return false; } function actualizarSemana(){} function volverA(){}
     function actualizarMetas(){} function pintarRacha(){} function desencolar(){ return false; } function idNuevo(){ return 'n' + (++n); }
+    var COLA = [], DIARIO_LLEGO = true, vezDelDia = 0;
     function lineaComida(){ return ''; } function abrirCantidad(){} function soltarDelPlan(){ return null; }
     function sbFetch(ruta, op){
       op = op || {}; var id = (/id=eq\\.(\\w+)$/.exec(ruta) || [])[1];
       return new Promise(function(si, no){ setTimeout(function(){
-        if(falla[op.method || 'GET']) return no(new Error('no'));
+        if(falla[op.method || 'GET']) return no(new Error(falla.red ? 'red' : 'no'));
         if(op.method === 'POST'){ var f = JSON.parse(op.body); r.base.push(f); return si([f]); }
         if(op.method === 'DELETE'){ r.base = r.base.filter(function(f){ return f.id !== id; }); return si(null); }
         var d = /entry_date=eq\\.([\\d-]+)/.exec(ruta)[1]; si(r.base.filter(function(f){ return f.entry_date === d; }));
       }, 1); });
     }
-    ${['isoDe', 'mil', 'un', 'calAlim', 'baseDeUnidad', 'prepararAlimento', 'aplicarCantidad', 'cantidadDeLaFila', 'fmtFecha', 'diaDeApunte', 'apuntandoEnHoy', 'pintarComida', 'cargarComidasDelDia', 'agregarAlimento', 'sumarAlRegistro', 'sbAgregarAlimento', 'quitarFila', 'sbQuitarAlimento', 'llenarDiario'].map(saca).join('\n')}
+    ${['isoDe', 'mil', 'un', 'calAlim', 'baseDeUnidad', 'prepararAlimento', 'aplicarCantidad', 'cantidadDeLaFila', 'fmtFecha', 'diaDeApunte', 'apuntandoEnHoy', 'pintarComida', 'fijarDia', 'borradosEnCola', 'sinRepetir', 'filasEnCola', 'cargarComidasDelDia', 'agregarAlimento', 'sumarAlRegistro', 'sbAgregarAlimento', 'quitarFila', 'sbQuitarAlimento', 'llenarDiario'].map(saca).join('\n')}
     ${APP.slice(APP.indexOf('// -- repetir ('), APP.indexOf('// -- fin repetir --'))}
     ${CLIC}
-    return { COMIDAS: function(){ return COMIDAS; }, REG: function(){ return REGISTRO; }, llenarDiario, pintarComida, repetirComida, deshacerQuitar, textoDeLoQueQueda, cerrarDeshacer,
+    return { COLA: COLA, llego: function(x){ DIARIO_LLEGO = x; }, COMIDAS: function(){ return COMIDAS; }, REG: function(){ return REGISTRO; }, llenarDiario, pintarComida, repetirComida, deshacerQuitar, textoDeLoQueQueda, cerrarDeshacer,
       comida: function(c){ comidaActual = c; cerrarDeshacer(); pintarComida(); },
       dia: function(d){ DIA_APUNTE = d ? new Date(d + 'T00:00:00') : null; return cargarComidasDelDia(diaDeApunte()); },
       agregar: function(a){ agregarAlimento(a, { calla: true }); } };`)({ getElementById: nodo }, r, falla);
@@ -54,6 +55,36 @@ ok(nombres(m.app.COMIDAS().Snack) === 'Nueces', 'el snack de hoy no sale en ayer
 await m.app.dia(null);
 ok(nombres(m.app.COMIDAS().Snack) === 'Manzana', 'ni repetido al volver');
 m.app.llenarDiario(m.r.base); ok(m.app.COMIDAS().Snack.length === 1, 'ni al cargar dos veces');
+{
+  const p = [m.app.dia('2027-03-09'), m.app.dia(null), m.app.dia('2027-03-09')]; await Promise.all(p);
+  ok(nombres(m.app.COMIDAS().Snack) === 'Nueces', 'ir, volver y volver a ir deprisa no lo repite', nombres(m.app.COMIDAS().Snack));
+  // Sin señal: lo que ya se había traído, y lo que espera en la cola.
+  m.falla.GET = m.falla.red = true; const antes = m.r.avisos.length;
+  await m.app.dia(null);
+  ok(nombres(m.app.COMIDAS().Snack) === 'Manzana' && m.r.avisos.length === antes, 'sin señal, volver a hoy no vacía la lista', nombres(m.app.COMIDAS().Snack));
+  m.app.llego(false);
+  m.app.COLA.push({ tipo: 'comida', dueno: 'u', op: { method: 'POST', body: JSON.stringify(fila('q', '2027-03-09', 'Snack', 'Cacahuates')) } });
+  await m.app.dia('2027-03-09');
+  ok(nombres(m.app.COMIDAS().Snack) === 'Cacahuates' && m.r.avisos.length === antes + 1, 'si nunca llegó el diario se ve lo de la cola, y se avisa', nombres(m.app.COMIDAS().Snack));
+  m.falla.GET = false;
+  await m.app.dia('2027-03-09');
+  ok(nombres(m.app.COMIDAS().Snack) === 'Nueces,Cacahuates', 'con señal, lo del servidor y lo de la cola', nombres(m.app.COMIDAS().Snack));
+  m.r.base.push(fila('q', '2027-03-09', 'Snack', 'Cacahuates'));
+  m.app.COLA.push({ tipo: 'comida', dueno: 'u', ruta: '/rest/v1/diary_entries?id=eq.b', op: { method: 'DELETE' } });
+  await m.app.dia('2027-03-09');
+  ok(nombres(m.app.COMIDAS().Snack) === 'Cacahuates', 'lo que subió y sigue en la cola sale una vez, y lo borrado sin señal no reaparece', nombres(m.app.COMIDAS().Snack));
+  m.app.llenarDiario(m.r.base.concat([fila('q', '2027-03-09', 'Snack', 'Cacahuates')]));
+  ok(Math.round(m.app.REG()['2027-03-09'].P) === Math.round(Number(fila('q', '', '', '').protein_g)), 'ni cuenta dos veces al abrir la app', JSON.stringify(m.app.REG()['2027-03-09']));
+}
+
+{
+  // Se borra algo de hoy, se pasa a ayer y el borrado falla.
+  const x = monta({ filas: [fila('a', '2027-03-10', 'Desayuno', 'Pan'), fila('b', '2027-03-09', 'Desayuno', 'Avena')], falla: { DELETE: true } });
+  const hoyP = x.app.REG()['2027-03-10'].P, ayerP = x.app.REG()['2027-03-09'].P;
+  x.quitar(0); await x.app.dia('2027-03-09'); await espera(); await espera();
+  ok(nombres(x.app.COMIDAS().Desayuno) === 'Avena', 'un borrado que falla no mete lo de hoy en ayer', nombres(x.app.COMIDAS().Desayuno));
+  ok(x.app.REG()['2027-03-10'].P === hoyP && x.app.REG()['2027-03-09'].P === ayerP, 'y los números vuelven a su día', JSON.stringify(x.app.REG()));
+}
 
 console.log('\nEl alcohol');
 m = monta({ filas: [fila('c', '2027-03-10', 'Desayuno', 'Cerveza', { alcohol_g: 14 })] });

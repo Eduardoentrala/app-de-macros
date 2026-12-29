@@ -3952,6 +3952,7 @@
   var REGISTRO = {};
   // Las filas de los últimos dos meses, para «Repetir» una comida.
   var FILAS_DIARIO = [];
+  var DIARIO_LLEGO = false;      // si vinieron del servidor o solo de la cola
 
   // ---- En qué día se está apuntando ----
   // Normalmente hoy. Pero "ayer comí esto y no lo registré" es de las cosas
@@ -6593,7 +6594,9 @@
   //
   // Se pide solo ese día y no se guarda todo el historial en memoria: son
   // tres o cuatro filas y se consultan cuando hacen falta.
+  var vezDelDia = 0;
   function cargarComidasDelDia(fecha){
+    var vez = ++vezDelDia;
     // TODAS, recorriéndolas. Escritas a mano faltaba Snack, que llegó
     // después: el de hoy salía también en ayer, y al volver, repetido.
     Object.keys(COMIDAS).forEach(function(k){ COMIDAS[k] = []; });
@@ -6609,10 +6612,39 @@
         '&user_id=eq.' + sesion.user.id +
         '&entry_date=eq.' + isoDe(fecha) + '&order=created_at.asc')
       .then(function(filas){
+        ponerFilas((filas || []).concat(filasEnCola().filter(deEseDia)));
+      })['catch'](function(e){
+        if(vez !== vezDelDia) return;
+        // Sin señal, lo que ya se había traído. La lista de hoy se quedaba
+        // vacía con solo mirar ayer y volver.
+        if(DIARIO_LLEGO && (sinConexion(e) || esperaMejorMomento(e))){
+          ponerFilas(FILAS_DIARIO.filter(deEseDia));
+          return;
+        }
+        // Lo que espera en la cola sí se sabe.
+        ponerFilas(filasEnCola().filter(deEseDia), true);
+        // Aquí NO se puede callar. Una lista vacía significa "ese día no
+        // comiste nada", y si en realidad es "no pude leerlo", la persona
+        // vuelve a apuntar lo que ya estaba y acaba con el día duplicado.
+        // Mejor decirlo y que no se fíe de lo que ve.
+        toast('toastComida', 'No pude leer ese día: ' + traducirError(e.message));
+      });
+
+    function deEseDia(f){ return f.entry_date === isoDe(fecha); }
+    function ponerFilas(filas, sinLeer){
         // Si mientras llegaba se cambió de día otra vez, esta respuesta ya
         // no vale: pintarla dejaría la lista de un día con el rótulo de otro.
         if(isoDe(diaDeApunte()) !== isoDe(fecha)) return;
-        (filas || []).forEach(function(f){
+        // Y si se fue y se volvió, hay dos respuestas del mismo día: las dos
+        // se sumaban y la comida salía repetida.
+        if(vez !== vezDelDia) return;
+        // Lo apuntado mientras llegaba ya está puesto.
+        var puestos = {};
+        Object.keys(COMIDAS).forEach(function(k){
+          COMIDAS[k].forEach(function(a){ if(a.id) puestos[a.id] = true; });
+        });
+        sinRepetir(filas).forEach(function(f){
+          if(puestos[f.id]) return;
           // Un momento que esta versión no conozca —renombrado, o de una
           // versión más nueva— se salta en vez de reventar al pintar.
           if(!COMIDAS[f.meal]) return;
@@ -6627,15 +6659,9 @@
             A: Number(f.alcohol_g) || 0
           }));
         });
-        DIA_SIN_LEER = false;
+        DIA_SIN_LEER = !!sinLeer;
         pintarComida();
-      })['catch'](function(e){
-        // Aquí NO se puede callar. Una lista vacía significa "ese día no
-        // comiste nada", y si en realidad es "no pude leerlo", la persona
-        // vuelve a apuntar lo que ya estaba y acaba con el día duplicado.
-        // Mejor decirlo y que no se fíe de lo que ve.
-        toast('toastComida', 'No pude leer ese día: ' + traducirError(e.message));
-      });
+    }
   }
 
   (function(){
@@ -7042,6 +7068,7 @@
     // CON LA `A`: esto es lo que se repone si el servidor dice que no, y
     // reponer sin el alcohol dejaria el apunte contando de menos.
     var antes = { cant:a.cant, P:a.P, C:a.C, G:a.G, A:a.A || 0 };
+    var suDia = fijarDia();         // si falla, se devuelve a ESTE día
 
     // El día lleva la cuenta de lo consumido, así que hay que restar lo
     // viejo antes de sumar lo nuevo o el anillo se descuadra.
@@ -7069,10 +7096,14 @@
         body: JSON.stringify({ quantity: a.cant, protein_g: a.P, carbs_g: a.C,
                                fat_g: a.G, alcohol_g: a.A || 0 })
       })['catch'](function(e){
-        sumarAlRegistro(a, -1);
+        suDia.en(function(){ sumarAlRegistro(a, -1); });
         a.cant = antes.cant; a.P = antes.P; a.C = antes.C; a.G = antes.G;
         a.A = antes.A || 0;
-        sumarAlRegistro(a, +1);
+        suDia.en(function(){ sumarAlRegistro(a, +1); });
+        FILAS_DIARIO.forEach(function(f){
+          if(f.id !== a.id) return;
+          f.quantity = a.cant; f.protein_g = a.P; f.carbs_g = a.C; f.fat_g = a.G; f.alcohol_g = a.A;
+        });
         pintarComida();
         toast('toastComida', 'No se pudo guardar: ' + traducirError(e.message));
       });
@@ -7090,7 +7121,7 @@
     }
     var b = e.target.closest('[data-quitar]');
     if(!b) return;
-    var comida = comidaActual;
+    var comida = comidaActual, suDia = fijarDia();
     var dondeEstaba = Number(b.dataset.quitar);
     var quitado = COMIDAS[comida].splice(dondeEstaba, 1)[0];
     if(quitado && typeof sumarAlRegistro === 'function') sumarAlRegistro(quitado, -1);
@@ -7110,8 +7141,10 @@
         // A su sitio, no al final. Con `push`, borrar el primero de tres y
         // que fallara lo devolvía el tercero: la lista queda distinta de
         // como estaba y parece que pasó algo más.
-        COMIDAS[comida].splice(dondeEstaba, 0, quitado);
-        sumarAlRegistro(quitado, +1);
+        // Y solo si se sigue viendo su día: en otro sería una comida ajena.
+        if(suDia.seVe() && COMIDAS[comida].every(function(x){ return !x.id || x.id !== quitado.id; }))
+          COMIDAS[comida].splice(dondeEstaba, 0, quitado);
+        suDia.en(function(){ sumarAlRegistro(quitado, +1); });
         pintarComida();
         cerrarDeshacer();
         toast('toastComida', 'No se pudo borrar: ' + traducirError(e.message));
@@ -11188,7 +11221,7 @@
     marcarUno('regSexo', 'h'); marcarUno('regObjetivo', 'mantener'); marcarUno('regDias', 3);
     marcarEn(cajaCond, []);
     CONSENTIMIENTO_SALUD = null;
-    MI_PERFIL = null; PERFIL_DE = null;
+    MI_PERFIL = null; PERFIL_DE = null; DIARIO_LLEGO = false;
     METAS_HIST = []; METAS_HIST_DE = null;
     metasVigentes = leerMetas();
     ['profNombre', 'profEmail', 'saludoNombre'].forEach(function(id){
@@ -20786,17 +20819,33 @@
   // Los borrados de la cola se aplican aquí también: si alguien apuntó algo
   // sin señal y luego lo quitó cuando el alta ya se había mandado, la fila
   // sigue en el servidor y volvería a aparecer al recargar. Se descuenta.
+  function borradosEnCola(){
+    var yo = sesion && sesion.user && sesion.user.id, borrados = {};
+    COLA.forEach(function(x){
+      if((x.dueno && x.dueno !== yo) || x.tipo !== 'comida' || !x.op || x.op.method !== 'DELETE') return;
+      var m = /id=eq\.([^&]+)/.exec(x.ruta || '');
+      if(m) borrados[m[1]] = true;
+    });
+    return borrados;
+  }
+  // Lo del servidor junto con la cola. Una fila puede venir por los dos lados
+  // -subió, y la respuesta se perdió- y contaba dos veces; y lo que se borró
+  // sin señal sigue allá hasta que suba el borrado, y reaparecía.
+  function sinRepetir(filas){
+    var fuera = borradosEnCola(), vistas = {};
+    return filas.filter(function(f){
+      if(f.id && (fuera[f.id] || vistas[f.id])) return false;
+      vistas[f.id] = true;
+      return true;
+    });
+  }
   function filasEnCola(){
     var yo = sesion && sesion.user && sesion.user.id;
-    var altas = [], borrados = {};
+    var altas = [], borrados = borradosEnCola();
     COLA.forEach(function(x){
       if(x.dueno && x.dueno !== yo) return;
       if(x.tipo !== 'comida') return;
-      if(x.op && x.op.method === 'DELETE'){
-        var m = /id=eq\.([^&]+)/.exec(x.ruta || '');
-        if(m) borrados[m[1]] = true;
-        return;
-      }
+      if(x.op && x.op.method === 'DELETE') return;
       try{ altas.push(JSON.parse(x.op.body)); }catch(e){}
     });
     return altas.filter(function(f){ return !borrados[f.id]; });
@@ -20818,6 +20867,7 @@
     // antes en este teléfono.
     DIAS_SUELTOS = {};
     Object.keys(COMIDAS).forEach(function(k){ COMIDAS[k] = []; });
+    filas = sinRepetir(filas);
     FILAS_DIARIO = filas.slice();
     var hoy = isoDe(HOY);
 
@@ -21132,6 +21182,7 @@
         // las cantidades viejas, los momentos desconocidos, todo— en vez
         // de tener una copia aparte de esta lógica que se iría desviando.
         llenarDiario(filas.concat(filasEnCola()));
+        DIARIO_LLEGO = true;
 
         // ---- Peso ----
         // Se sustituye la serie de ejemplo entera, no se mezcla con ella.
@@ -21268,6 +21319,7 @@
         var pendientes = filasEnCola();
         if(pendientes.length){
           llenarDiario(pendientes);
+          DIARIO_LLEGO = false;
           actualizarMetas();
           actualizarSemana();
           pintarComida();

@@ -55,7 +55,7 @@ console.log('\n— Solo la semana que va corriendo —');
 console.log('\n— Al elegir un día se ve lo de ESE día —');
 {
   const i = APP.indexOf('function cargarComidasDelDia(');
-  const trozo = i > 0 ? APP.slice(i, i + 2400) : '';
+  const trozo = i > 0 ? APP.slice(i, i + 4200) : '';
   check('existe la carga por día', i > 0);
   check('pide solo ese día', /entry_date=eq\.' \+ isoDe\(fecha\)/.test(trozo));
   check('y solo lo suyo', /user_id=eq\.' \+ sesion\.user\.id/.test(trozo));
