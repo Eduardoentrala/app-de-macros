@@ -2575,8 +2575,19 @@
     });
   }
   window.addEventListener('online', subirRutina);
+  // Y SI ESTUVO UN RATO FUERA, SE VUELVE A TRAER. Con la cuenta abierta en
+  // dos aparatos, el que se quedó con la rutina de hace horas la guardaba
+  // entera al primer toque, y borraba lo agregado en el otro. Lo que aquí
+  // falte por subir se respeta: de eso se encarga `juntarRutina`.
+  var RATO_FUERA = 5 * 60000, salioA = 0;
+  function rutinaAlVolver(){
+    var fuera = salioA ? Date.now() - salioA : 0;
+    salioA = 0;
+    if(fuera >= RATO_FUERA && RUTINA_CARGADA && sesion && sesion.user && !elDiaCambio()) sbCargarRutina();
+    else subirRutina();
+  }
   document.addEventListener('visibilitychange', function(){
-    if(!document.hidden) subirRutina();
+    if(document.hidden) salioA = Date.now(); else rutinaAlVolver();
   });
 
   // ---- EN QUÉ DÍA SE ABRE ----
