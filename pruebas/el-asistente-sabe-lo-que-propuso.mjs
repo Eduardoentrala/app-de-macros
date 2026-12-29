@@ -42,7 +42,7 @@ function montar({ responde, plan = null, llaves = null, nivel = 'plus' } = {}) {
     var iaTexto = { value: '', style: {} }, COLA = [], EVENTOS = {}, MI_PLAN = m.plan;
     var COMIDAS = { Desayuno: [], Comida: [], Cena: [], Snack: [] }, IA_TOPES = { normal: 3, plus: 15 };
     function isoDe(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-    function diaDeApunte(){ return HOY; } function apuntandoEnHoy(){ return !diaOtro; } function diaDeHoy(){ return m.dia || 'Miércoles'; }
+    var DIA_APUNTE = null, DIA_LISTA = null; function diaDeApunte(){ return HOY; } function apuntandoEnHoy(){ return !diaOtro; } function diaDeHoy(){ return m.dia || 'Miércoles'; }
     var DIAS_SEMANA = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
     function tengoPlan(){ return !!MI_PLAN; } function conCambio(c){ return c.momento === 'Cena' ? { texto: 'cena cambiada' } : c; }
     function baseDeUnidad(u){ return u === 'Gramos' ? 100 : 1; } function abreviarUnidad(u){ return u; }

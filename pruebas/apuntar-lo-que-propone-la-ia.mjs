@@ -77,6 +77,7 @@ function montar({ fallaEn = -1 } = {}) {
       return Promise.resolve({ id: 'fila-' + ctx.guardados.length });
     },
     redOk: false,
+    dia: {},
   };
   return ctx;
 }
@@ -84,6 +85,10 @@ function montar({ fallaEn = -1 } = {}) {
 function correr(ctx) {
   const nombres = Object.keys(ctx);
   return new Function(...nombres,
+    'var HOY = "hoy", DIA_APUNTE = null, DIA_LISTA = null;' +
+    'function diaDeApunte(){ return DIA_APUNTE || HOY; } function isoDe(d){ return d; }' +
+    'dia.mirar = function(d){ DIA_APUNTE = d; DIA_LISTA = d; COMIDAS = { Desayuno: [], Comida: [], Cena: [] }; dia.lista = COMIDAS; };' +
+    'dia.cual = function(){ return diaDeApunte(); };' +
     sacar('function apuntarPropuesta(idx, comida){') + '; apuntarPropuesta(0, "Comida");')(
       ...nombres.map((k) => ctx[k]));
 }
@@ -100,6 +105,24 @@ console.log('\nCon todo bien, entran los tres una vez');
      ctx.guardados.join(','));
   ok(ctx.COMIDAS.Comida.length === 3, 'y los tres en la comida');
   ok(ctx.sumado.length === 3, 'y sumados una vez cada uno', ctx.sumado.join(' '));
+}
+
+console.log('\nSi a media tanda se mira otro día, todos van al día en que se tocó');
+{
+  const ctx = montar(), dias = [];
+  const guarda = ctx.sbAgregarAlimento;
+  ctx.sbAgregarAlimento = (a) => {
+    dias.push(ctx.dia.cual());
+    if (dias.length === 1) setTimeout(() => ctx.dia.mirar('ayer'), 0);
+    return new Promise((r) => setTimeout(() => r(guarda(a)), 5));
+  };
+  ctx.sumarAlRegistro = () => ctx.sumado.push(ctx.dia.cual());
+  correr(ctx);
+  await esperar(80);
+  ok(dias.join() === 'hoy,hoy,hoy', 'los tres se guardan en hoy', dias.join());
+  ok(ctx.sumado.join() === 'hoy,hoy,hoy', 'y suman en hoy', ctx.sumado.join());
+  ok(ctx.dia.lista.Comida.length === 0, 'y no aparecen en la lista del otro día');
+  ok(ctx.dia.cual() === 'ayer', 'y se sigue mirando el día que se eligió');
 }
 
 console.log('\nY tocar dos veces no los duplica');

@@ -74,7 +74,7 @@ console.log('\n— La propuesta que entró a medias y siguió en otra comida —
     function sbAgregarAlimento(a){ return poner(a) ? Promise.resolve({ id: 'f' + (++n) }) : Promise.reject(new Error('500')); }
     function sbQuitarAlimento(id){ quitados.push(id); return Promise.resolve(); }
     function sumarAlRegistro(){} function pintarChat(){} function pintarFilasComidas(){} function pintarComida(){}
-    function soltarDelPlan(){} function diaDeApunte(){ return HOY; } function apuntandoEnHoy(){ return true; }
+    function soltarDelPlan(){} var DIA_APUNTE = null, DIA_LISTA = null; function diaDeApunte(){ return HOY; } function apuntandoEnHoy(){ return true; }
     ${['apuntarPropuesta', 'sePuedeDeshacer', 'deshacerPropuesta'].map(saca).join('\n')}
     return { msgs: IA_MSGS, COMIDAS: COMIDAS, apuntar: apuntarPropuesta, deshacer: deshacerPropuesta };`)(
     [], (a) => !(falla && a.n === 'frijoles'));

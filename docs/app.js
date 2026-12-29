@@ -11933,7 +11933,8 @@
 
   function colaCargar(){
     try{ COLA = JSON.parse(localStorage.getItem(COLA_KEY) || '[]'); }catch(e){ COLA = []; }
-    if(!Array.isArray(COLA)) COLA = [];
+    // Uno estropeado dejaba la app a medio arrancar, y recargar no lo curaba.
+    COLA = soloObjetos(COLA);
   }
   // Devuelve CUÁNTOS APUNTES HUBO QUE TIRAR para que cupiera, que casi
   // siempre son cero. Quien llama decide si eso se dice.
@@ -12257,15 +12258,18 @@
   // Se llama ANTES de pedir nada al servidor: si hay señal, lo de la red
   // llegará un segundo después y lo sustituirá; si no la hay, esto es todo
   // lo que va a haber y es mucho mejor que nada.
+  function soloObjetos(l){
+    return (Array.isArray(l) ? l : []).filter(function(x){ return x && typeof x === 'object'; });
+  }
   function cargarDespensa(){
     if(!sesion || !sesion.user) return false;
     var d = null;
     try{ d = JSON.parse(localStorage.getItem(DESPENSA_KEY) || 'null'); }catch(e){}
     if(!d || d.dueno !== sesion.user.id) return false;
     MIS_ALIMENTOS.length = 0;
-    (d.alimentos || []).forEach(function(a){ MIS_ALIMENTOS.push(a); });
+    soloObjetos(d.alimentos).forEach(function(a){ MIS_ALIMENTOS.push(a); });
     RECETAS.length = 0;
-    (d.recetas || []).forEach(function(r){ RECETAS.push(r); });
+    soloObjetos(d.recetas).forEach(function(r){ RECETAS.push(r); });
     if(typeof recalcularFrecuentes === 'function') recalcularFrecuentes();
     if(typeof pintarListas === 'function') pintarListas();
     return true;
@@ -26174,7 +26178,7 @@
   //  catálogo sí lo pone cuando la fila lo tiene.
   function alimentosDeRespuesta(r){
     return ((r && r.alimentos) || []).map(function(x){
-      return prepararAlimento({
+      var a = {
         n: x.nombre, u: x.unidad || 'Gramos',
         cant: Number(x.cantidad) || 1,
         P: Number(x.proteina) || 0,
@@ -26182,7 +26186,10 @@
         G: Number(x.grasas)   || 0,
         A: Number(x.alcohol)  || 0,
         seguridad: x.seguridad || 'media'
-      });
+      };
+      // La base no acepta negativos: uno solo dejaba el plato sin apuntar.
+      ['cant', 'P', 'C', 'G', 'A'].forEach(function(k){ a[k] = Math.abs(a[k]); });
+      return prepararAlimento(a);
     });
   }
 
@@ -26206,13 +26213,21 @@
     //  Se apunta por dónde iba y se reanuda ahí.
     var desde = m.yaFueron || 0;
     var pendientes = m.alimentos.slice(desde);
+    // TODOS AL DÍA EN QUE SE TOCÓ EL BOTÓN. Van de uno en uno, y con mala
+    // señal da tiempo a mirar otro día: los que faltaban caían en ese.
+    var suDia = diaDeApunte(), suIso = isoDe(suDia);
+    var enSuDia = function(f){
+      var era = DIA_APUNTE;
+      DIA_APUNTE = suIso === isoDe(HOY) ? null : suDia;
+      try{ return f(); } finally{ DIA_APUNTE = era; }
+    };
 
     var cadena = pendientes.reduce(function(prev, a){
       return prev.then(function(){
-        return sbAgregarAlimento(a, comida).then(function(fila){
+        return enSuDia(function(){ return sbAgregarAlimento(a, comida); }).then(function(fila){
           if(fila) a.id = fila.id;
-          COMIDAS[comida].push(a);
-          sumarAlRegistro(a, 1);
+          if((DIA_LISTA || isoDe(HOY)) === suIso) COMIDAS[comida].push(a);
+          enSuDia(function(){ sumarAlRegistro(a, 1); });
           (m.ids = m.ids || []).push(a.id);
           // Uno más confirmado. Va aquí dentro y no al final: si el
           // siguiente revienta, esto ya quedó apuntado.
@@ -26222,7 +26237,7 @@
     }, Promise.resolve());
 
     cadena.then(function(){
-      m.apuntados = true; m.dia = isoDe(diaDeApunte());
+      m.apuntados = true; m.dia = suIso;
       pintarChat();
       pintarFilasComidas();
       pintarComida();
