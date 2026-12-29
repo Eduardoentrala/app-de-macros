@@ -23307,7 +23307,11 @@
       });
   }
 
+  // Una vez confirmado no hay marcha atrás: «Cancelar» cerraba la hoja y la
+  // cuenta se borraba igual. Mientras dura, la hoja no se cierra.
+  var borrandoCuenta = false;
   function cerrarBorrado(){
+    if(borrandoCuenta){ toast('toastPerfil', 'Ya se está eliminando: no se puede parar.'); return; }
     borrarSheet.classList.remove('open');
     borrarConfirma.value = '';
     borrarConfirmar.disabled = true;
@@ -23332,6 +23336,12 @@
     if(this.disabled) return;
     this.disabled = true;
     this.textContent = 'Eliminando…';
+    borrandoCuenta = true;
+    document.getElementById('borrarCancelar').disabled = true;
+    var soltar = function(){
+      borrandoCuenta = false;
+      document.getElementById('borrarCancelar').disabled = false;
+    };
     // Las fotos primero, y desde aquí. Borrar la fila de `storage.objects`
     // en SQL suelta la referencia pero NO borra el archivo del bucket: se
     // queda ahí, accesible con su ruta, después de que la persona pidiera
@@ -23341,6 +23351,7 @@
     borrarMisFotosDelBucket()
       .then(function(fotosFuera){
         if(!fotosFuera && !borrarSinFotos){
+          soltar();
           borrarSinFotos = true;
           document.getElementById('borrarFotosAviso').hidden = false;
           borrarConfirmar.disabled = false;
@@ -23357,6 +23368,7 @@
         try{ localStorage.clear(); }catch(e){}
         location.reload();
       })['catch'](function(err){
+        soltar();
         borrarConfirmar.disabled = false;
         borrarConfirmar.textContent = 'Eliminar mi cuenta';
         toast('toastPerfil', 'No se pudo eliminar: ' + traducirError(err.message));
@@ -25510,17 +25522,18 @@
     //  EL PESO ES LA MEDIA DE LA SEMANA, no el del día que se pesó. Medio
     //  kilo de agua y sal entra y sale en un día; una media contra otra media
     //  es lo único que dice algo en siete días.
-    var mediaPesoDe = function(desde, hasta){
+    //  `menos`: el día que ya es de la otra semana y no cuenta en esta.
+    var mediaPesoDe = function(desde, hasta, menos){
       var v = [];
       Object.keys(PESOS || {}).forEach(function(k){
-        if(k >= desde && k <= hasta && PESOS[k] != null) v.push(Number(PESOS[k]));
+        if(k >= desde && k <= hasta && k !== menos && PESOS[k] != null) v.push(Number(PESOS[k]));
       });
       if(!v.length) return null;
       return Math.round(v.reduce(function(a, b){ return a + b; }, 0) / v.length * 10) / 10;
     };
     if(crudos){
       if(m.peso == null)      m.peso      = mediaPesoDe(crudos.desde, crudos.hasta);
-      if(m.pesoAntes == null) m.pesoAntes = mediaPesoDe(crudos.desdeAntes, crudos.desde);
+      if(m.pesoAntes == null) m.pesoAntes = mediaPesoDe(crudos.desdeAntes, crudos.desde, crudos.desde);
 
       //  LA CINTURA NO SE PROMEDIA: se mide cada cuatro semanas, así que la de
       //  la semana es la última que caiga dentro, y la de comparación es la

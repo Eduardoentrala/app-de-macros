@@ -216,10 +216,10 @@ console.log('\nEl archivo de tus datos');
 console.log('\nEliminar la cuenta no calla las fotos que se quedan');
 {
   const correr = async (fotos) => {
-    const el = { borrarFotosAviso: { hidden: true } }, h = []; let toque;
+    const el = { borrarFotosAviso: { hidden: true }, borrarCancelar: {} }, h = []; let toque;
     const boton = { disabled: false, textContent: 'Eliminar mi cuenta', addEventListener: (_e, f) => { toque = f; } };
     new Function('document', 'borrarConfirmar', 'borrarMisFotosDelBucket', 'sbRpc', 'localStorage', 'location', 'toast', 'traducirError',
-      'var borrarSinFotos = false;' + sacar("borrarConfirmar.addEventListener('click', function(){") + ');')(
+      'var borrarSinFotos = false, borrandoCuenta = false;' + sacar("borrarConfirmar.addEventListener('click', function(){") + ');')(
       { getElementById: (i) => el[i] }, boton, () => Promise.resolve(fotos), (n) => { h.push(n); return Promise.resolve(); },
       { clear: () => h.push('limpia') }, { reload: () => h.push('recarga') }, (_i, t) => h.push(t), String);
     toque.call(boton); await tras();
