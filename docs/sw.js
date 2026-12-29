@@ -195,6 +195,12 @@ self.addEventListener('fetch', (e) => {
             const copia = r.clone();
             caches.open(CACHE).then((c) => c.put(req, copia)).catch(() => {});
           }
+          // Servidor caído, o el 404 de unos segundos al publicar: vale más la app de ayer que
+          // la página de error de GitHub.
+          if (r && r.status >= 400) {
+            indexGuardado(req).then((c) => contestar(c || r), () => contestar(r));
+            return;
+          }
           contestar(r);
         })
         .catch(() => {

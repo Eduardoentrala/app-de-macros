@@ -221,6 +221,16 @@ console.log('\nY lo que no se debe tocar, no se toca');
 }
 
 // ------------------------------------------------------------------
+console.log('\nCon el servidor caído se abre la copia guardada, no la página de error');
+for (const status of [503, 404]) {
+  const m = montar({ red: () => Promise.resolve(respuesta({ status, cuerpo: 'error' })) });
+  const vacia = await m.pedir(ORIGEN + '/index.html', 'navigate').contestado;
+  ok(vacia && vacia.status === status, status + ' sin copia: se ve lo que hay');
+  m.guardado.set(ORIGEN + '/index.html', respuesta({ cuerpo: 'la buena' }));
+  const r = await m.pedir(ORIGEN + '/index.html', 'navigate').contestado;
+  ok(r && r.cuerpo === 'la buena', status + ' con copia: se abre la copia', JSON.stringify(r));
+}
+
 console.log('\nY el JavaScript con sello sale de la caché');
 {
   const m = montar({ red: () => Promise.resolve(respuesta({ url: ORIGEN + '/app.js?v=abc', cuerpo: 'nuevo' })) });

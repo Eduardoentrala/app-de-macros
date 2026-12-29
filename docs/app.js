@@ -18597,6 +18597,8 @@
     // El día que se pidió, no el que esté en pantalla cuando llegue: tarda un
     // minuto y mientras tanto se mira otra pestaña.
     var elDia = planDia;
+    // La nota, ANTES de esperar nada: luego puede estar abierta la de otra persona.
+    var gustos = document.getElementById('peNota').value.trim();
 
     var btn = document.getElementById(semana ? 'peGenerarSemana' : 'peGenerar');
     var textoOriginal = btn.textContent;
@@ -18629,7 +18631,7 @@
           // pueden salir con el doble de grasa uno que otro.
           carbos: p.goal_carbs_g,
           grasas: p.goal_fat_g,
-          gustos: document.getElementById('peNota').value.trim()
+          gustos: gustos
         };
 
         // LO QUE SE LE PIDE A LA IA, APUNTADO. Aquí arriba y no abajo: el
@@ -23026,7 +23028,7 @@
     //  barrido se la lleve. Equivocarse hacia «se vuelve a bajar» es
     //  gratis; hacia «se queda el texto viejo», no.
     fetch('legal.md?v=' + (window.SELLO_APP || 'sin-sello'), { cache: 'no-cache' })
-      .then(function(r){ return r.text(); })
+      .then(function(r){ if(!r.ok) throw new Error('legal ' + r.status); return r.text(); })
       .then(function(md){
         document.getElementById('textoLegal').innerHTML = comoHtml(md);
         legalCargado = true;
