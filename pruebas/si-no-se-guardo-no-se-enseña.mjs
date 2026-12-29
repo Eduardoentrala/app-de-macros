@@ -56,7 +56,9 @@ function cancelar(falla) {
   const fn = new Function(
     'EVENTOS', 'actualizarSemana', 'toast', 'sesion', 'sbFetch',
     'traducirError', 'pintarEventos', 'apuntarFallo', 'Promise', 'Date', 'JSON',
-    'function quitarDeLaCola(){} ' + FUENTE + '; return cancelarEvento;')(
+    'var COLA = [{ clave: "evento:2026-12-24" }]; function encolar(x){ COLA.push(x); EVENTOS.enCola = COLA.length; } ' +
+    'function quitarDeLaCola(c){ COLA = COLA.filter(function(x){ return x.clave !== c; }); } ' +
+    FUENTE + '; return cancelarEvento;')(
     EVENTOS,
     () => { visto.semanas++; },
     (_, t) => visto.avisos.push(t),
@@ -96,6 +98,9 @@ console.log('\nY SI NO, VUELVE');
      JSON.stringify(EVENTOS['2026-12-24']));
   ok(EVENTOS['2026-12-24'] && EVENTOS['2026-12-24'].calorias === 1200,
      'con sus calorías, que son las que reparten la semana');
+
+  ok(EVENTOS.enCola === 1, 'y si esperaba señal, vuelve a la cola',
+     'si no, al recargar habría desaparecido aunque el aviso diga que sigue');
 
   ok(visto.semanas >= 2, 'y la semana se rehace otra vez, con él dentro',
      'sin esto las calorías de la semana se quedan repartidas como si la ' +

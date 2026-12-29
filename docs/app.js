@@ -7552,10 +7552,11 @@
     if(campoG){
       campoG.addEventListener('input', function(){
         var peso = pesoDeReceta(recetaAbierta);
+        // El mismo tope que al apuntar un alimento: repetir plato cabe de
+        // sobra, y un dedazo no apunta cien kilos.
+        if(Number(this.value) > 9999) this.value = '9999';
         var g = Number(this.value);
         if(!peso || !(g > 0)) return;
-        // Sin tope por arriba a propósito: repetir una receta es normal
-        // —dos platos— y bloquearlo obligaría a apuntarla dos veces.
         factorReceta = g / peso;
         pintarPorcionReceta();
       });
@@ -12424,6 +12425,9 @@
       return 'El asistente está caído. No es cosa tuya y no perdiste nada: ' +
              'lo que apuntaste sigue guardado. Inténtalo en un rato.';
 
+    if(m.indexOf('statement timeout') >= 0)
+      return 'Algo falló. Inténtalo otra vez en un momento.';
+
     // El servidor tardó más de lo que aguanta la petición. Con foto pasa:
     // la imagen viaja, se analiza y a veces no llega a tiempo.
     if(m.indexOf('timeout') >= 0 || m.indexOf('timed out') >= 0 || m.indexOf('504') >= 0)
@@ -12862,7 +12866,7 @@
         // suena a que la contraseña no se guardó, cuando sí se guardó.
         if(!correo){
           goto('login', false);
-          avisarLogin('Tu contraseña ya está cambiada. Entra con ella.');
+          decirLogin('Tu contraseña ya está cambiada. Entra con ella.');
           return;
         }
 
@@ -12877,10 +12881,15 @@
             // mentir y dejar a la persona probando la vieja.
             logCorreo.value = correo;
             goto('login', false);
-            avisarLogin('Tu contraseña ya está cambiada. Entra con ella.');
+            decirLogin('Tu contraseña ya está cambiada. Entra con ella.');
           });
       })
-      ['catch'](function(e){ avisarClave(traducirError(e.message)); })
+      ['catch'](function(e){
+        // Aquí el pase es el del enlace, no la sesión de nadie.
+        avisarClave(e.status === 401 || e.status === 403
+          ? 'Este enlace ya no vale. Pide otro desde «Olvidé mi contraseña».'
+          : traducirError(e.message));
+      })
       .then(function(){ ocupado(btnClave, false); });
   });
 
@@ -17744,12 +17753,18 @@
   //  una pantalla que se revisa y un botón de guardar.
   function copiarPlanA(destino){
     if(!destino || !planEditando || !sesion) return;
+    if(planEditando.armando){ toast('toastPlan', 'Espera a que termine de armarse.'); return; }
     var comidas = leerEditorPlan();
     if(!comidas.length){
       toast('toastPlan', 'Escribe o arma el plan antes de copiarlo');
       return;
     }
     var origen = planEditando.nombre;
+    // SOLO MIENTRAS SIGA ABIERTO EL EDITOR EN QUE SE PIDIÓ, igual que al armar.
+    // Son dos viajes largos: si entre tanto se abría el plan de otra persona,
+    // lo que faltaba caía en el suyo y «Guardar» se lo guardaba.
+    var ficha = planEditando;
+    ficha.armando = true;
     // Y LA NOTA VIAJA CON LAS COMIDAS. Es donde está escrito lo que no
     // cabe en un menú —«sencillo, que no cocina», «sin pescado»— y
     // copiar se la dejaba atrás: el plan de origen salía sencillo y la
@@ -17760,7 +17775,10 @@
     var btn = document.getElementById('peCopiar');
     var antes = btn ? btn.textContent : '';
     if(btn){ btn.disabled = true; textoDeBoton(btn, 'Copiando…'); }
-    var soltar = function(){ if(btn){ btn.disabled = false; textoDeBoton(btn, antes); } };
+    var soltar = function(){
+      ficha.armando = false;
+      if(btn){ btn.disabled = false; textoDeBoton(btn, antes); }
+    };
 
     // LA COPIA TAMBIÉN VA A TROZOS.
     //
@@ -17802,6 +17820,7 @@
       var yaPuesto = {};
 
       var siguiente = function(){
+        if(planEditando !== ficha) return Promise.resolve('cancelado');
         if(paso >= trozos.length) return Promise.resolve();
         var dias = trozos[paso++];
         if(btn && trozos.length > 1){
@@ -17819,6 +17838,7 @@
             return dias.indexOf(c.dia || DIAS_SEMANA[0]) >= 0;
           })
         }).then(function(r){
+          if(planEditando !== ficha) return 'cancelado';
           var crudas = (r && r.comidas) || [];
           if(!crudas.length) throw new Error('No devolvió comidas.');
 
@@ -17827,7 +17847,10 @@
           // borraría lo que acaba de traer el primero.
           if(paso === 1){
             // Ya con su ficha delante: título, sus metas y su plan de antes.
+            ficha.armando = false;
             prepararEditorPlan({ id: destino.id, nombre: destino.nombre, metas: metas });
+            ficha = planEditando;
+            ficha.armando = true;
             planComidas = [];
             planKcal = {};
             document.getElementById('peNombre').value =
@@ -17841,6 +17864,7 @@
           })).filter(function(c){ return !yaPuesto[clavePlan(c.dia, c.momento)]; });
           juntadas.forEach(function(c){ yaPuesto[clavePlan(c.dia, c.momento)] = true; });
 
+          if(paso > 1) volcarDiaActual();    // lo tecleado mientras llegaba
           planComidas = planComidas.concat(juntadas.map(comidaConCuenta));
           juntadas.forEach(function(c){
             if(c.kcal != null) planKcal[clavePlan(c.dia, c.momento)] = Number(c.kcal) || 0;
@@ -17876,7 +17900,8 @@
         }
         throw e;
       });
-    }).then(function(){
+    }).then(function(r){
+      if(r === 'cancelado') return;
       // Y SE DICE EN LA PANTALLA, NO SOLO EN UN AVISO QUE SE VA.
       //
       //  «Copiar» suena a que ya está copiado, y no lo está: esto deja
@@ -18122,6 +18147,8 @@
     // otra — y `peGuardar` guarda con el `planEditando` DE AHORA, asi que
     // se guardaria de verdad, diciendo «Plan guardado».
     if(!planEditando || planEditando.userId !== quien) return [];
+    // Lo tecleado en el día que se está mirando: al repintar se perdía.
+    volcarDiaActual();
 
     // Se vuelca en los campos, no se guarda: quien firma el plan es
     // el entrenador, y tiene que poder corregirlo antes.
@@ -18205,7 +18232,7 @@
     //  trozo de viernes a domingo la borraría el filtro de abajo.
     var respaldo = (dias && dias.length) ? dias[0] : DIAS_SEMANA[0];
     var juntadas = juntarPorMomento(crudas.map(function(c){
-      return { dia: (semana ? diaCanonico(c.dia) : planDia) || respaldo,
+      return { dia: (semana ? diaCanonico(c.dia) : (dias && dias[0]) || planDia) || respaldo,
                momento: c.momento, texto: c.texto, kcal: c.kcal };
     }));
     // Y LA CUENTA NO VIAJA CON LA COMIDA. `planComidas` se manda tal
@@ -18408,7 +18435,11 @@
     var quien = planEditando.userId;
     var suNombre = planEditando.nombre;
     var ficha = planEditando;
+    if(ficha.armando){ toast('toastPlan', 'Espera a que termine de armarse.'); return; }
     ficha.armando = true;
+    // El día que se pidió, no el que esté en pantalla cuando llegue: tarda un
+    // minuto y mientras tanto se mira otra pestaña.
+    var elDia = planDia;
 
     var btn = document.getElementById(semana ? 'peGenerarSemana' : 'peGenerar');
     var textoOriginal = btn.textContent;
@@ -18449,8 +18480,8 @@
         planCalArmada = base.calorias;
 
         if(!semana) return iaLlamar(base).then(function(r){
-          volcarPlan(r, quien, semana, null);
-          if(ficha.faltan) ficha.faltan = ficha.faltan.filter(function(d){ return d !== planDia; });
+          volcarPlan(r, quien, semana, elDia ? [elDia] : null);
+          if(ficha.faltan) ficha.faltan = ficha.faltan.filter(function(d){ return d !== elDia; });
         });
 
         // ---- QUÉ DÍAS SE ARMAN, Y CON CUÁNTAS CALORÍAS ----
@@ -22506,6 +22537,7 @@
     var titulo = EVENTOS[fecha].titulo;
     // Guardado para poder reponerlo si el servidor no se entera.
     var comoEstaba = EVENTOS[fecha];
+    var enCola = COLA.filter(function(x){ return x.clave === 'evento:' + fecha; })[0];
     delete EVENTOS[fecha];
     quitarDeLaCola('evento:' + fecha);  // que no vuelva solo al haber señal
     actualizarSemana();                 // la meta de hoy vuelve al momento
@@ -22528,6 +22560,7 @@
       // Reponerlo es lo único que hace que el aviso y lo que se ve digan
       // lo mismo: sigue ahí, porque de verdad sigue ahí.
       EVENTOS[fecha] = comoEstaba;
+      if(enCola) encolar(enCola);       // o al recargar ya no estaría
       actualizarSemana();
       if(typeof pintarEventos === 'function') pintarEventos();
       toast('toastDiario', 'No se pudo quitar: ' + traducirError(e.message) +

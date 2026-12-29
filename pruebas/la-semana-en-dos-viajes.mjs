@@ -61,6 +61,7 @@ function volcar(partida, r, dias, semana = true) {
     'var planDia = planDiaInicial;' +
     'function pintarEditorComidas(){ estado.pintado++; }' +
     'function clavePlan(d, m){ return d + "|" + m; }' +
+    'function volcarDiaActual(){}' +
     sinC(fn('function juntarPorMomento(')) + ';' +
     // `diaCanonico` va de verdad: es quien traduce el «lunes» del modelo
     // al «Lunes» de la app. Sin ella, el filtro de días no reconoce la
@@ -183,6 +184,7 @@ function armar(contesta) {
     'var planDia = null;' +
     'function pintarEditorComidas(){ visto.comidas = planComidas.slice(); }' +
     'function clavePlan(d, m){ return d + "|" + m; }' +
+    'function volcarDiaActual(){}' +
     'function toast(d, t){ visto.toasts.push(t); }' +
     'function traducirError(m){ return "Traducido: " + m; }' +
     'function apuntarFallo(d, e){ visto.fallos.push(d + " / " + e.message + (e.detalle ? " " + e.detalle : "")); }' +
@@ -453,12 +455,14 @@ function copiar(fuente, contesta) {
     'function pintarEditorComidas(){ visto.comidas = planComidas.slice(); }' +
     'function prepararEditorPlan(){ visto.preparado++; }' +
     'function clavePlan(d, m){ return d + "|" + m; }' +
+    'function volcarDiaActual(){}' +
     'function escapar(t){ return t; }' +
     'function toast(d, t){ visto.toasts.push(t); }' +
     'function traducirError(m){ return "Traducido: " + m; }' +
     'function apuntarFallo(d, e){ visto.fallos.push(d + " / " + e.message + (e.detalle ? " " + e.detalle : "")); }' +
     'function sbMetricas(){ return Promise.resolve({ meta_p: 150, meta_c: 200, meta_g: 60 }); }' +
     'function iaLlamar(c){ visto.viajes.push(c);' +
+    ' c.otraPersona = function(){ planEditando = { userId: 99 }; planComidas = []; visto.comidas = []; };' +
     '  visto.rotulos.push(document.getElementById("peCopiar").textContent);' +
     '  return contesta(c, visto.viajes.length); }' +
     sinC(fn('function juntarPorMomento(')) + ';' +
@@ -506,6 +510,19 @@ pruebas.push(
        'y el botón va diciendo por dónde va',
        'salió: ' + v.rotulos.join(' | '));
     ok(/Copiado de Papá/.test(v.toasts.join()), 'y se avisa al terminar');
+  })
+);
+
+console.log('\nSi a media copia se abre el plan de otra persona, ahí no cae nada');
+pruebas.push(
+  copiar(semanaEntera, (c, n) => {
+    if (n === 2) c.otraPersona();
+    return Promise.resolve(loQueLlegue(c));
+  }).then((v) => {
+    ok(v.comidas.length === 0, 'el editor de la otra persona queda como estaba',
+       JSON.stringify(v.comidas));
+    ok(v.toasts.length === 0, 'y no se anuncia una copia que no se terminó', v.toasts.join());
+    ok(v.btn.disabled === false, 'y el botón vuelve');
   })
 );
 

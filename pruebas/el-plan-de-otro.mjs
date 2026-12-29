@@ -82,6 +82,7 @@ function preparar(ctx, { tardaLaIA = 0 } = {}) {
     'var planKcal = {};\n' +
     "var DIAS_SEMANA = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];\n" +
     'function clavePlan(d, m){ return d + "|" + m; }\n' +
+    'function volcarDiaActual(){}\n' +
     // LAS DOS, y no solo `generarPlan`: desde que la semana se arma en
     // dos viajes, el volcado al editor vive aparte en `volcarPlan` y se
     // llama una vez por viaje. Sacando solo la primera, la prueba
@@ -110,6 +111,7 @@ function preparar(ctx, { tardaLaIA = 0 } = {}) {
     '  verComidas: function(){ return planComidas; },\n' +
     '  verKcal: function(){ return planKcal; },\n' +
     '  cambiarA: function(e){ planEditando = e; },\n' +
+    '  cambiarDia: function(d){ planDia = d; },\n' +
     '};';
 
   const sbFetch = (ruta) => {
@@ -344,6 +346,21 @@ console.log('\nY si te vas a otra persona mientras llega, NO se escribe encima')
      'ser de la misma persona');
   ok(c && c.calorias === 2315, 'y con SUS calorías, no las de la otra',
      'salió ' + (c || {}).calorias + ' (Ana 2315, Beto 1940)');
+}
+
+console.log('\nY armar UN DÍA cae en el día que se pidió, no en el que se mira al llegar');
+{
+  const ctx = montar();
+  ctx.dia = 'Jueves';
+  const api = preparar(ctx, { tardaLaIA: 20 });
+  api.generar(false);
+  api.generar(false);                    // dos toques: uno solo se cobra
+  api.cambiarDia('Viernes');
+  await esperar(80);
+  ok(api.verComidas().length === 1 && api.verComidas()[0].dia === 'Jueves',
+     'se miró el viernes mientras tanto y lo del jueves sigue en el jueves',
+     JSON.stringify(api.verComidas()));
+  ok(ctx.llamadas.length === 1, 'y el segundo toque no gasta otra consulta');
 }
 
 console.log('\nY si se cierra el editor del todo, tampoco');
