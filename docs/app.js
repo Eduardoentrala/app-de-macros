@@ -1808,6 +1808,11 @@
         (filas || []).forEach(function(f){
           if(f.body && f.body.trim()) NOTAS[f.exercise_name] = f.body;
         });
+        // Y encima, las escritas sin señal que aún no suben.
+        COLA.forEach(function(x){
+          if(x.tipo !== 'nota' || x.dueno !== sesion.user.id) return;
+          if(x.texto) NOTAS[x.nombre] = x.texto; else delete NOTAS[x.nombre];
+        });
         marcarTodasLasNotas();
       })['catch'](function(){
         // Sin ruido: quedarse sin notas no debe impedir entrenar. Lo que no
@@ -1816,6 +1821,17 @@
       });
   }
 
+  function notaEnEspera(nombre, texto){
+    var suya = '/rest/v1/exercise_notes';
+    return { tipo: 'nota', clave: 'nota:' + nombre, nombre: nombre, texto: texto,
+      ruta: texto ? suya + '?on_conflict=user_id,exercise_name'
+                  : suya + '?user_id=eq.' + sesion.user.id +
+                    '&exercise_name=eq.' + encodeURIComponent(nombre),
+      op: texto
+        ? { method: 'POST', headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+            body: JSON.stringify({ user_id: sesion.user.id, exercise_name: nombre, body: texto }) }
+        : { method: 'DELETE' } };
+  }
   function guardarNota(nombre, texto){
     if(!sesion || !sesion.user) return Promise.resolve();
     // Uno por persona y ejercicio: la tabla tiene unique(user_id,
@@ -1889,8 +1905,18 @@
     document.getElementById('notasSheet').classList.remove('open');
     toast('toastRutina', texto ? 'Nota guardada' : 'Nota borrada');
 
+    // La que esperaba señal ya no vale: la buena es esta.
+    quitarDeLaCola('nota:' + nombre);
     var p = texto ? guardarNota(nombre, texto) : borrarNota(nombre);
     p['catch'](function(e){
+      // SIN SEÑAL ESPERA, como todo lo demás. Se escriben en el gimnasio, que
+      // es donde no la hay, y se perdían.
+      if(sinConexion(e) || esperaMejorMomento(e)){
+        encolar(notaEnEspera(nombre, texto));
+        guardarCopiaRutina();
+        toast('toastRutina', avisoDeEspera(e));
+        return;
+      }
       if(antes === undefined) delete NOTAS[nombre]; else NOTAS[nombre] = antes;
       if(card) marcaNotas(card, nombre);
       toast('toastRutina', 'No se pudo guardar la nota: ' + traducirError(e.message));
@@ -14939,10 +14965,17 @@
   function cargarGasto(){
     if(gastoCargando) return;
     gastoCargando = true;
-    sbRpc('ia_gasto_resumen', { p_dias: gastoDias })
+    var pedidos = gastoDias;
+    sbRpc('ia_gasto_resumen', { p_dias: pedidos })
       .then(function(r){ GASTO = r || []; })
       ['catch'](function(){ GASTO = 'error'; })
-      .then(function(){ gastoCargando = false; if(admVista === 'gasto') pintarAdmin(); });
+      .then(function(){
+        gastoCargando = false;
+        // Se cambió de 30 a 7 días mientras llegaba: esto es de los 30 y
+        // salía con el rótulo de 7.
+        if(gastoDias !== pedidos){ GASTO = null; cargarGasto(); return; }
+        if(admVista === 'gasto') pintarAdmin();
+      });
   }
 
   function pintarGasto(){
@@ -15120,6 +15153,8 @@
       // un clic en el <i> de dentro llega igual. Y mover uno que no
       // enciende nada escribiría en la base un «sí» que no significa nada.
       if(!f || f.listo === false) return;
+      if(f.k === 'modo_mantenimiento' && !f.on && !confirm('¿Encender el mantenimiento?\n\n' +
+          'Nadie salvo tú podrá usar la app hasta que lo apagues.')) return;
       f.on = !f.on;
       pintarAdmin();
       toast('toastAdmin', f.t + (f.on ? ': encendido' : ': apagado'));

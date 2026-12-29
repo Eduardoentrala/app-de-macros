@@ -110,7 +110,7 @@ console.log('\n— Un alimento borrado vuelve a SU sitio —');
 console.log('\n— Los otros sitios que ya lo hacían bien —');
 {
   // Se fijan para que no se rompan: son la misma clase de codigo.
-  const nota = APP.slice(APP.indexOf('function aplicarNota('), APP.indexOf('function aplicarNota(') + 900);
+  const nota = APP.slice(APP.indexOf('function aplicarNota('), APP.indexOf('function aplicarNota(') + 1500);
   check('una nota vuelve si no se guarda',
     /if\(antes === undefined\) delete NOTAS\[nombre\]; else NOTAS\[nombre\] = antes;/.test(nota));
   check('y se repinta su marca', /marcaNotas\(card, nombre\);/.test(nota));

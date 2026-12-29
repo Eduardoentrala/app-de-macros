@@ -92,7 +92,7 @@ console.log('\n— Y se borran de verdad —');
   // reaparecer al recargar, sin que ninguna prueba se enterara.
   const iAplicar = APP.indexOf('function aplicarNota(');
   check('y aplicarNota borra en la base cuando el texto va vacío',
-    /var p = texto \? guardarNota\(nombre, texto\) : borrarNota\(nombre\);/.test(APP.slice(iAplicar, iAplicar + 800)),
+    /var p = texto \? guardarNota\(nombre, texto\) : borrarNota\(nombre\);/.test(APP.slice(iAplicar, iAplicar + 1000)),
     'el camino de borrado no llama a borrarNota()');
   // Guardar con el campo vacío también borra: es lo que espera quien
   // selecciona todo y le da a suprimir.
@@ -104,7 +104,7 @@ console.log('\n— Y se borran de verdad —');
 console.log('\n— Si falla el guardado, se deshace —');
 {
   const i = APP.indexOf('function aplicarNota(');
-  const trozo = APP.slice(i, i + 1000);
+  const trozo = APP.slice(i, i + 1700);
   check('existe el deshacer', i > 0);
   check('se acuerda de lo que había', /var antes = NOTAS\[nombre\];/.test(trozo));
   // Enseñar como guardada una nota que no está es peor que no guardarla:
