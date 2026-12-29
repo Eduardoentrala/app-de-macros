@@ -244,26 +244,32 @@ console.log('\n— El permiso se pide bien y se puede retirar —');
       if (APP[j] === '{') n++;
       else if (APP[j] === '}') { n--; if (!n) { fin = j + 1; break; } }
     }
-    const correr = (guardadoVa) => {
-      const pintadas = [];
+    const correr = (guardadoVa, si = true, habia = null) => {
+      const pintadas = [], dichos = [];
       let permiso = 'intacto';
       const api = new Function(
         'PERMISO_FOTOS', 'permisoSheet', 'pintarPermisoPerfil',
         'sbActualizarPerfil', 'apuntarFallo', 'toast', 'revisarAnalisisDeFotos', 'avisos',
         APP.slice(i, fin) +
         '; return { correr: guardarPermisoFotos, leer: function(){ return PERMISO_FOTOS; } };')(
-        null,
+        habia,
         { classList: { remove() {} } },
         function () { pintadas.push(this === undefined ? 1 : 1); },
         () => (guardadoVa ? Promise.resolve() : Promise.reject(new Error('sin red'))),
-        () => {}, (id, m) => {}, () => {}, []);
-      api.correr(true);
+        () => {}, (id, m) => { dichos.push(m); }, () => {}, []);
+      api.correr(si);
+      const alMomento = dichos.length;
       return new Promise((res) => setTimeout(() => res({
-        pintadas: pintadas.length, permiso: api.leer(),
-      }), 0));
+        pintadas: pintadas.length, permiso: api.leer(), dichos, alMomento,
+      }), 5));
     };
     const bien = await correr(true);
     const mal_ = await correr(false);
+    const quita = await correr(true, false, true), noQuita = await correr(false, false, true);
+    check('al retirarlo se dice cuando está hecho, no antes',
+      quita.alMomento === 0 && quita.permiso === false && /ya no se analizan/.test(quita.dichos.join()), quita.dichos.join());
+    check('y si no se pudo retirar, sigue en sí y se dice',
+      noQuita.permiso === true && /sigue encendido/.test(noQuita.dichos.join()), String(noQuita.permiso) + noQuita.dichos.join());
     check('si el guardado va, el permiso queda en si', bien.permiso === true,
       'quedo en ' + String(bien.permiso));
     check('y si no va, vuelve a null', mal_.permiso === null,

@@ -3457,7 +3457,10 @@
     // El reloj del aviso anterior no apaga este: dos seguidos dejaban el
     // segundo, que suele ser el error, una fracción de segundo.
     clearTimeout(el.relojAviso);
-    el.relojAviso = setTimeout(function(){ el.classList.remove('show'); }, 1600);
+    // Lo que tarda en leerse: con 1,6 s fijos, uno de dos renglones -que
+    // suelen ser los errores- se iba a la mitad.
+    var dura = Math.max(1600, Math.min(6000, 700 + el.textContent.length * 50));
+    el.relojAviso = setTimeout(function(){ el.classList.remove('show'); }, dura);
   }
   // Aquí había dos manejadores de relleno, uno para "Guardar sesión" y otro
   // para "Guardar peso", que solo mostraban un aviso. Los de verdad están
@@ -13841,15 +13844,19 @@
   }
 
   function guardarPermisoFotos(si){
+    var era = PERMISO_FOTOS;
     PERMISO_FOTOS = si;
     permisoSheet.classList.remove('open');
     pintarPermisoPerfil();
     sbActualizarPerfil({ fotos_ia_ok: si, fotos_ia_fecha: new Date().toISOString() })
-      ['catch'](function(e){
+      .then(function(){
+        if(era === true && !si) toast('toastPerfil', 'Tus fotos ya no se analizan.');
+      })['catch'](function(e){
         // Si no se pudo guardar, se vuelve a preguntar la próxima vez. Dar
         // por bueno un sí que no llegó a la base sería mandar fotos con un
         // permiso que no consta en ninguna parte.
-        PERMISO_FOTOS = null;
+        // Y si lo que falló fue quitarlo, sigue dado: se enseña como está.
+        PERMISO_FOTOS = era === true ? true : null;
         // Y SE REPINTA, que es lo que faltaba. Sin esta línea la fila del
         // Perfil se quedaba enseñando el «Sí» de hace un segundo mientras
         // la app ya había vuelto a «nadie ha contestado»: la pantalla
@@ -13858,7 +13865,9 @@
         // justo lo malo, porque mientras tanto no hay forma de saberlo.
         pintarPermisoPerfil();
         apuntarFallo('permiso_fotos', e);
-        toast('toastFotos', 'No se pudo guardar tu respuesta. Te lo pregunto otra vez.');
+        toast('toastFotos', era === true && !si
+          ? 'No se pudo guardar: el análisis de tus fotos sigue encendido. Prueba otra vez.'
+          : 'No se pudo guardar tu respuesta. Te lo pregunto otra vez.');
       });
     if(si) revisarAnalisisDeFotos();
   }
@@ -13889,8 +13898,7 @@
       // permiso es la forma educada de no dejar retirarlo. Volver a darlo sí
       // vuelve a enseñar la pantalla con lo que se acepta.
       if(PERMISO_FOTOS === true){
-        guardarPermisoFotos(false);
-        toast('toastPeso', 'Tus fotos ya no se analizan.');
+        guardarPermisoFotos(false);        // lo dice cuando está hecho
       }else{
         pedirPermisoFotos();
       }

@@ -72,7 +72,9 @@ console.log('\n— Un aviso que no se ve es un aviso perdido —');
     'doce vistas no tienen toast; sin esto seguirían mudas');
   // Cuando el pedido SÍ se ve —que es lo normal— no puede cambiar nada.
   check('el camino normal sigue igual', /var el = document\.getElementById\(id\);/.test(fn));
-  check('y sigue quitándose solo', /classList\.remove\('show'\); \}, 1600\)/.test(fn));
+  check('y sigue quitándose solo', /classList\.remove\('show'\); \}, dura\)/.test(fn));
+  check('y dura lo que tarda en leerse, entre 1,6 y 6 segundos',
+    /Math\.max\(1600, Math\.min\(6000, 700 \+ el\.textContent\.length \* 50\)\)/.test(fn));
 }
 
 console.log('\n— El editor ya no manda avisos a otra pantalla —');

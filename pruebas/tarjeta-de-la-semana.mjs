@@ -476,7 +476,7 @@ console.log('\nY la semana en curso no se queda cacheada');
   ok(/enCurso/.test(f), 'se distingue la semana en curso');
   ok(/if\(!enCurso && CACHE_SEMANA\[iso\]\)/.test(f),
      'y solo se sirve de la caché lo que ya no puede cambiar');
-  ok(/if\(!enCurso\) CACHE_SEMANA\[iso\] = d;/.test(f),
+  ok(/if\(!enCurso && x\[0\] && x\[1\]\) CACHE_SEMANA\[iso\] = d;/.test(f),
      'y solo se guarda en ella lo que ya no puede cambiar');
 }
 
