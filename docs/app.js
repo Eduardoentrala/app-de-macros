@@ -7096,11 +7096,20 @@
                              carbs_g: a.C, fat_g: a.G })) return;
 
     {
-      sbFetch('/rest/v1/diary_entries?id=eq.' + a.id, {
+      var ruta = '/rest/v1/diary_entries?id=eq.' + a.id, op = {
         method:'PATCH', headers:{ 'Prefer':'return=minimal' },
         body: JSON.stringify({ quantity: a.cant, protein_g: a.P, carbs_g: a.C,
                                fat_g: a.G, alcohol_g: a.A || 0 })
-      })['catch'](function(e){
+      };
+      // El cambio que esperaba señal ya no vale: el bueno es este.
+      quitarDeLaCola('cant:' + a.id);
+      sbFetch(ruta, op)['catch'](function(e){
+        // Sin señal espera, igual que apuntar y que borrar.
+        if(sinConexion(e) || esperaMejorMomento(e)){
+          encolar({ ruta: ruta, op: op, tipo:'comida', clave:'cant:' + a.id });
+          toast('toastComida', avisoDeEspera(e));
+          return;
+        }
         suDia.en(function(){ sumarAlRegistro(a, -1); });
         a.cant = antes.cant; a.P = antes.P; a.C = antes.C; a.G = antes.G;
         a.A = antes.A || 0;
@@ -20662,6 +20671,7 @@
     // DELETE de una fila que el servidor no ha visto nunca no borraría nada
     // y encima dejaría un error en la cola.
     if(desencolar(id)) return Promise.resolve();
+    quitarDeLaCola('cant:' + id);
     var op = { method:'DELETE' };
     return sbFetch('/rest/v1/diary_entries?id=eq.' + id, op)
       ['catch'](function(e){
@@ -20850,13 +20860,19 @@
   // Lo del servidor junto con la cola. Una fila puede venir por los dos lados
   // -subió, y la respuesta se perdió- y contaba dos veces; y lo que se borró
   // sin señal sigue allá hasta que suba el borrado, y reaparecía.
+  // Y una cantidad cambiada sin señal se ve ya cambiada.
   function sinRepetir(filas){
-    var fuera = borradosEnCola(), vistas = {};
+    var fuera = borradosEnCola(), vistas = {}, cambios = {};
+    var yo = sesion && sesion.user && sesion.user.id;
+    COLA.forEach(function(x){
+      if(!/^cant:/.test(x.clave || '') || (x.dueno && x.dueno !== yo)) return;
+      try{ cambios[x.clave.slice(5)] = JSON.parse(x.op.body); }catch(e){}
+    });
     return filas.filter(function(f){
       if(f.id && (fuera[f.id] || vistas[f.id])) return false;
       vistas[f.id] = true;
       return true;
-    });
+    }).map(function(f){ return cambios[f.id] ? Object.assign({}, f, cambios[f.id]) : f; });
   }
   function filasEnCola(){
     var yo = sesion && sesion.user && sesion.user.id;
@@ -20864,7 +20880,7 @@
     COLA.forEach(function(x){
       if(x.dueno && x.dueno !== yo) return;
       if(x.tipo !== 'comida') return;
-      if(x.op && x.op.method === 'DELETE') return;
+      if(x.op && x.op.method !== 'POST') return;
       try{ altas.push(JSON.parse(x.op.body)); }catch(e){}
     });
     return altas.filter(function(f){ return !borrados[f.id]; });

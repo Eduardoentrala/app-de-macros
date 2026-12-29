@@ -22,7 +22,7 @@ const monta = ({ filas = [], falla = {} } = {}) => {
     var COMIDAS = { Desayuno: [], Comida: [], Cena: [], Snack: [] };
     function escapar(t){ return String(t); } function ajustarApuntado(){} function pintarFilasComidas(){} function pintarSelectorDia(){}
     function toast(_, t){ r.avisos.push(t); } function traducirError(m){ return m; } function sinConexion(e){ return !!e && e.message === 'red'; } function esperaMejorMomento(){ return false; } function actualizarSemana(){} function volverA(){}
-    function actualizarMetas(){} function pintarRacha(){} function desencolar(){ return false; } function idNuevo(){ return 'n' + (++n); }
+    function actualizarMetas(){} function pintarRacha(){} function desencolar(){ return false; } function quitarDeLaCola(){} function idNuevo(){ return 'n' + (++n); }
     var COLA = [], DIARIO_LLEGO = true, vezDelDia = 0;
     function lineaComida(){ return ''; } function abrirCantidad(){} function soltarDelPlan(){ return null; }
     function sbFetch(ruta, op){
@@ -73,6 +73,10 @@ m.app.llenarDiario(m.r.base); ok(m.app.COMIDAS().Snack.length === 1, 'ni al carg
   m.app.COLA.push({ tipo: 'comida', dueno: 'u', ruta: '/rest/v1/diary_entries?id=eq.b', op: { method: 'DELETE' } });
   await m.app.dia('2027-03-09');
   ok(nombres(m.app.COMIDAS().Snack) === 'Cacahuates', 'lo que subió y sigue en la cola sale una vez, y lo borrado sin señal no reaparece', nombres(m.app.COMIDAS().Snack));
+  m.app.COLA.push({ tipo: 'comida', dueno: 'u', clave: 'cant:q', op: { method: 'PATCH', body: JSON.stringify({ quantity: 250, protein_g: 25 }) } });
+  await m.app.dia('2027-03-09');
+  ok(m.app.COMIDAS().Snack.length === 1 && m.app.COMIDAS().Snack[0].cant === 250, 'una cantidad cambiada sin señal se ve ya cambiada', JSON.stringify(m.app.COMIDAS().Snack));
+  m.app.COLA.pop();
   m.app.llenarDiario(m.r.base.concat([fila('q', '2027-03-09', 'Snack', 'Cacahuates')]));
   ok(Math.round(m.app.REG()['2027-03-09'].P) === Math.round(Number(fila('q', '', '', '').protein_g)), 'ni cuenta dos veces al abrir la app', JSON.stringify(m.app.REG()['2027-03-09']));
 }

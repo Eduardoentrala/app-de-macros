@@ -69,6 +69,10 @@ function montar({ cola = [] } = {}) {
     peticiones: [],
     avisos: [],
     colaGuardar: () => { ctx.guardado = true; },
+    quitarDeLaCola: (c) => { ctx.COLA = ctx.COLA.filter((x) => x.clave !== c); },
+    encolar: (x) => { ctx.enEspera = x; },
+    sinConexion: (e) => e.message === 'red', esperaMejorMomento: () => false,
+    avisoDeEspera: () => 'espera',
     detrasDelQueVa: () => false,
     pintarPendientes: () => {},
     sesion: { user: { id: 'u1' } },
@@ -90,7 +94,7 @@ function montar({ cola = [] } = {}) {
     sbFetch: (ruta, op) => {
       ctx.peticiones.push({ ruta, metodo: (op && op.method) || 'GET',
                             cuerpo: op && op.body ? JSON.parse(op.body) : null });
-      return Promise.resolve(null);
+      return ctx.falla ? Promise.reject(new Error(ctx.falla)) : Promise.resolve(null);
     },
   };
   return ctx;
@@ -205,6 +209,20 @@ console.log('\nY no se toca el apunte de OTRA comida que también espera');
      'quedó en ' + otra.quantity + ': se retocó la primera que había en la ' +
      'cola en vez de la suya');
   ok(suya.quantity === 150, 'y la suya cambia');
+}
+
+console.log('\nYa subido y sin señal: espera, como apuntar y borrar');
+{
+  const ctx = montar(); ctx.falla = 'red';
+  const a = { id: 'id-7', n: 'Arroz', u: 'Gramos', cant: 100, P: 5, C: 40, G: 1 };
+  correr(ctx, a); await new Promise((r) => setTimeout(r, 5));
+  const e = ctx.enEspera;
+  ok(e && e.clave === 'cant:id-7' && e.op.method === 'PATCH' && JSON.parse(e.op.body).quantity === 150 && a.cant === 150,
+     'el cambio se queda puesto y va a la cola', JSON.stringify([e, a]));
+  const otro = montar(); otro.falla = 'violates check';
+  const b = { id: 'id-8', n: 'Arroz', u: 'Gramos', cant: 100, P: 5, C: 40, G: 1 };
+  correr(otro, b); await new Promise((r) => setTimeout(r, 5));
+  ok(!otro.enEspera && b.cant === 100, 'pero un no del servidor sí lo deshace');
 }
 
 console.log('\nY sin id no se toca nada de la cola');
