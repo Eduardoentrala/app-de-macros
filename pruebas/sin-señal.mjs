@@ -443,19 +443,21 @@ console.log('\n— Buscar sin señal no miente —');
   const bus = APP.slice(APP.indexOf('function pintarSugerencias('),
                         APP.indexOf('function normalizarBusqueda('));
   check('el pintado sabe si fue falta de red', /function pintarSugerencias\(lista, texto, sinRed\)/.test(bus));
-  check('y lo dice en vez de «no encontré»', /Sin conexión: ahora solo puedo buscar/.test(bus));
+  check('y lo dice en vez de «no encontré»', /'Sin conexión'\) \+\s*': ahora solo puedo buscar/.test(bus));
   check('sin red no se sugiere que no existe', /sinRed[\s\S]{0,400}No encontré/.test(bus),
     'las dos redacciones tienen que convivir, una por caso');
   // Con resultados propios también se avisa: ver dos donde salen doce hace
   // pensar que el catálogo se quedó corto, no que no se consultó.
   check('y también avisa cuando sí hay resultados tuyos',
-    /Sin conexión: solo tus[\s\S]{0,120}alimentos guardados/.test(bus));
+    /'Sin conexión'\) \+\s*': solo tus alimentos guardados/.test(bus));
 
   const fn = APP.slice(APP.indexOf('function buscarSugerencias('),
                        APP.indexOf('function pintarSugerencias(') > APP.indexOf('function buscarSugerencias(')
                          ? APP.indexOf('function pintarSugerencias(')
                          : APP.indexOf('function normalizarBusqueda('));
   check('el fallo de red se distingue del vacío', /if\(sinConexion\(e\)\) sinRed = true;/.test(APP));
+  check('y un servidor caído tampoco es «no existe»', /else sinRed = sinRed \|\| 'servidor';/.test(APP) &&
+    (bus.match(/El catálogo no responde/g) || []).length === 2);
   check('y se le pasa al pintado', /pintarSugerencias\(SUGERIDOS, texto, sinRed\)/.test(APP));
 }
 

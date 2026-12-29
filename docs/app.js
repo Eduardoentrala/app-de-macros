@@ -7759,10 +7759,10 @@
     if(!lista.length && !hayReceta){
       mealSugeridos.innerHTML = '<p class="calc-note" style="padding:14px 20px 0;">' +
         (sinRed
-          ? 'Sin conexión: ahora solo puedo buscar entre tus alimentos guardados, ' +
+          ? (sinRed === 'servidor' ? 'El catálogo no responde' : 'Sin conexión') +
+            ': ahora solo puedo buscar entre tus alimentos guardados, ' +
             'y «' + escapar(texto) + '» no está ahí. Puedes crearlo en la pestaña ' +
-            '«Crear» y se subirá cuando vuelva la señal, o esperar a tener red ' +
-            'para buscarlo en el catálogo.'
+            '«Crear» y se subirá solo, o buscarlo otra vez en un momento.'
           : 'No encontré «' + escapar(texto) + '». Créalo en la pestaña «Crear»: ' +
             'quedará guardado para ti y, si otras personas lo registran también, ' +
             'empezará a sugerirse solo.') +
@@ -7774,8 +7774,9 @@
     // dos alimentos donde normalmente salen doce hace pensar que el
     // catálogo se quedó corto, no que no se ha consultado.
     var aviso = sinRed
-      ? '<p class="calc-note" style="padding:12px 20px 0;">Sin conexión: solo tus ' +
-        'alimentos guardados. El catálogo vuelve con la señal.</p>'
+      ? '<p class="calc-note" style="padding:12px 20px 0;">' +
+        (sinRed === 'servidor' ? 'El catálogo no responde' : 'Sin conexión') +
+        ': solo tus alimentos guardados.</p>'
       : '';
 
     // Cada procedencia con su franja. Antes los dos bloques se distinguían
@@ -7857,6 +7858,8 @@
     var sinRed = false;
     var falloBusqueda = function(e){
       if(sinConexion(e)) sinRed = true;
+      // El servidor caído tampoco es «no existe»: decía «créalo».
+      else sinRed = sinRed || 'servidor';
       return [];
     };
     Promise.all([
