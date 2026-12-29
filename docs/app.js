@@ -20024,11 +20024,13 @@
     caja.innerHTML = lista.map(function(a){
       var hay = a.cal_antes != null;
       var sube = hay && Number(a.cal_despues) > Number(a.cal_antes);
+      var igual = hay && Number(a.cal_despues) === Number(a.cal_antes);  // solo cambió el reparto
       return '<div class="cal-hist">' +
         // De cuánto a cuánto. Sin el «de cuánto» no se sabe si 1800 fue
         // subir o bajar, que es lo único que se quiere ver de un vistazo.
         '<div class="va">' + (hay ? escapar(mil(a.cal_antes)) + ' ' : '') +
-        '<i class="' + (sube ? 'sube' : 'baja') + '">' + (hay ? (sube ? '↑' : '↓') : '') + '</i> ' +
+        '<i class="' + (sube || igual ? 'sube' : 'baja') + '">' +
+        (hay ? (igual ? '=' : sube ? '↑' : '↓') : '') + '</i> ' +
         '<b>' + escapar(mil(a.cal_despues)) + '</b></div>' +
         '<div class="txt"><b>' + escapar(a.quien || 'alguien') + '</b>' +
         '<span>' + escapar(diaCorto(a.cuando)) +
@@ -20131,7 +20133,9 @@
 
     var btn = this, antes = btn.textContent;
     btn.disabled = true; btn.textContent = 'Guardando…';
-    var quien = CAL_DE.id;
+    // Mientras se guarda se puede abrir la de OTRA persona: ni se cierra esa
+    // pantalla ni se le toca el botón.
+    var suya = CAL_DE, quien = suya.id;
     var motivo = document.getElementById('acMotivo').value.trim() || null;
 
     (MODO_GRAMOS
@@ -20150,8 +20154,9 @@
         // Primero salir y DESPUÉS avisar. Al revés, el aviso sale en una
         // pantalla que se está cerrando y no se llega a leer; así cae en la
         // ficha, que es donde se ve el cambio.
-        salirDe('calorias');
-        toast('toastCliente', 'Ahora come ' + mil(r.cal) + ' calorías');
+        if(CAL_DE === suya) salirDe('calorias');
+        toast('toastCliente', (CAL_DE === suya ? 'Ahora come ' : suya.nombre + ' ahora come ') +
+                              mil(r.cal) + ' calorías');
         return sbMetricas(quien).then(function(m){
           if(!fichaDe || fichaDe.id !== quien) return;
           METRICAS = m;
@@ -20159,8 +20164,9 @@
         });
       })
       ['catch'](function(e){
-        btn.disabled = false; btn.textContent = antes;
-        toast('toastCal', 'No se pudo: ' + traducirError(e.message));
+        btn.textContent = antes;
+        if(CAL_DE === suya) btn.disabled = false;
+        toast('toastCal', (CAL_DE === suya ? 'No se pudo: ' : 'Lo de ' + suya.nombre + ' no se pudo: ') + traducirError(e.message));
       });
   });
 
