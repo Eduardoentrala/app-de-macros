@@ -8635,8 +8635,12 @@
   //  «eduardoentrala.github.io dice:» encima, que delata que esto es una
   //  pagina web. Los cuatro `confirm()` que quedan son de cosas que se hacen
   //  una vez al ano -suspender a alguien, borrar-; este se va a ver seguido.
+  // Si llega otra con una abierta, la primera queda en «no»: con las dos
+  // escuchando el mismo botón, un «Sí» contestaba también la que ya no se ve.
+  var dejarPregunta = null;
   function preguntar(titulo, texto, textoSi, rojo){
     return new Promise(function(listo){
+      if(dejarPregunta) dejarPregunta(false);
       var hoja = document.getElementById('preguntaSheet');
       var si = document.getElementById('preguntaSi');
       var no = document.getElementById('preguntaNo');
@@ -8671,7 +8675,8 @@
       // «Copiar el plan», que no borra nada.
       hoja.classList.toggle('rojo', !!rojo);
 
-      var cerrar = function(respuesta){
+      var cerrar = dejarPregunta = function(respuesta){
+        dejarPregunta = null;
         hoja.classList.remove('open');
         si.removeEventListener('click', alSi);
         no.removeEventListener('click', alNo);
@@ -8786,7 +8791,8 @@
     //  puede llevarse por delante eso.
     var yaLoTiene = guardadoIgual(nombre, unidadActual);
     if(yaLoTiene){
-      var cal = Math.round(P * 4 + C * 4 + G * 9);
+      // El alcohol no se teclea aquí y se conserva: va en las dos cuentas.
+      var cal = Math.round(P * 4 + C * 4 + G * 9 + alcoholDeFicha(yaLoTiene) * 7);
       var calAntes = Math.round(calAlim(yaLoTiene));
       preguntar(
         'Ya lo tienes guardado',

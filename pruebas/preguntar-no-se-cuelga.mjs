@@ -88,7 +88,7 @@ function montar({ pintada = true, falta = null } = {}) {
 }
 
 const preguntarCon = (ctx) => new Function('document', 'toast',
-  sacar('function preguntar(titulo, texto, textoSi, rojo){') + '; return preguntar;')(
+  'var dejarPregunta = null;' + sacar('function preguntar(titulo, texto, textoSi, rojo){') + '; return preguntar;')(
     ctx.document, ctx.toast);
 
 // Una carrera: o contesta la promesa, o se declara colgada.

@@ -73,8 +73,6 @@ const SIN_ALCOHOL = [
   // sumar. Si algún día se añade el campo, estas dos líneas caen aquí.
   { trozo: "document.getElementById('nfCal').textContent = mil(P*4 + C*4 + G*9);",
     por: 'la previa de «crear alimento», que no pide alcohol' },
-  { trozo: 'var cal = Math.round(P * 4 + C * 4 + G * 9);\n      var calAntes',
-    por: 'lo tecleado en «crear alimento», que no pide alcohol' },
 ];
 
 // ------------------------------------------------------------------
