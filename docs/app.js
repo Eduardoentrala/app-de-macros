@@ -12510,7 +12510,7 @@
     var m = calcularMacros();
     return patchPerfilTolerante({
         full_name:      document.getElementById('regNombre').value.trim(),
-        age:      Number(document.getElementById('regEdad').value)   || null,
+        age:      Math.round(Number(document.getElementById('regEdad').value)) || null,
         height_cm:Number(document.getElementById('regAltura').value) || null,
         weight_kg:Number(document.getElementById('regPeso').value)   || null,
         goal: reg.objetivo,                       // 'bajar' | 'mantener' | 'subir'
@@ -14936,7 +14936,8 @@
     if(!nombre){ toast('toastAdmin', 'Ponle nombre'); return; }
 
     var unidad = catUnidadActual;
-    var piezaG = Number(document.getElementById('catPiezaG').value) || 0;
+    // La base guarda gramos ENTEROS: un «12.5» rechazaba el alimento entero.
+    var piezaG = Math.round(Number(document.getElementById('catPiezaG').value)) || 0;
     // AQUÍ HABÍA UN AVISO DE «FALTA CUÁNTO PESA UNA PIEZA», y ya no hace
     // falta: los macros que se teclean son los de la cantidad que se teclea,
     // así que siempre hay algo que guardar. El peso pasó a ser un extra.
@@ -14969,7 +14970,7 @@
       carbos:   red(Number(document.getElementById('catC').value) || 0),
       grasas:   red(Number(document.getElementById('catG').value) || 0),
       porcion:   document.getElementById('catPorcion').value.trim() || null,
-      porcion_g: Number(document.getElementById('catPorcionG').value) || null,
+      porcion_g: Math.max(0, Math.round(Number(document.getElementById('catPorcionG').value))) || null,
       unidad:    unidad,
       macros_por: macrosPor,
       // En gramos se limpia a null en vez de dejar el número escrito: si
