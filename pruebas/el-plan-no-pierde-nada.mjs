@@ -24,6 +24,7 @@ const hoy = (disco = {}, fecha = '2027-03-08', plan = COMIDAS_PLAN) => {
   const app = new Function('document', 'r', 'localStorage', `${DIAS}
     var HOY = new Date('${fecha}T00:00:00'), sesion = { user: { id: 'u' } }, MI_PLAN = { diaVisto: 'Lunes', comidas: ${JSON.stringify(plan)} };
     var COMIDAS = { Desayuno: [], Comida: [], Cena: [], Snack: [] }, iaQuedanNum, MI_NIVEL_IA, n = Object.keys(r.disco).length * 100;
+    var DIA_APUNTE = null, DIA_LISTA = null; function diaDeApunte(){ return DIA_APUNTE || HOY; }
     function escapar(t){ return String(t); } function toast(_, t){ r.avisos.push(t); } function traducirError(m){ return m; }
     function pintarMiPlan(){} function pintarComida(){} function pintarFilasComidas(){} function pintarQuedanIA(){} function sumarAlRegistro(){} function macrosDeHoy(){} function zonaDelTelefono(){} function diaDeHoy(){ return 'Lunes'; }
     function iaLlamar(c){ r.ia++; r.textos.push(c.mensajes[0].texto); return Promise.resolve({ alimentos: [{ nombre: 'A', cantidad: 50, proteina: 10, carbos: 1, grasas: 2, alcohol: 3 }, { nombre: 'B', cantidad: 1, unidad: 'Pieza', proteina: 5 }] }); }

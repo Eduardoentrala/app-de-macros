@@ -7274,6 +7274,10 @@
     goto('crearalimento', true);
   }
 
+  // Lo que se ve y la copia del teléfono, a la vez. Sin la copia, al abrir
+  // sin señal reaparecía el alimento borrado y faltaba el recién creado.
+  function listasYCopia(){ pintarListas(); guardarDespensa(); }
+
   function borrarGuardado(a){
     if(!confirm('¿Borrar "' + a.n + '" de Guardados?')) return;
     var i = MIS_ALIMENTOS.indexOf(a);
@@ -7283,7 +7287,7 @@
     // andar buscando la posición: al ir ordenado por usos, el índice de
     // una lista no vale para la otra.
     recalcularFrecuentes();
-    pintarListas();
+    listasYCopia();
     toast('toastGuardados', a.n + ' borrado');
 
     if(!a.id || !sesion) return;
@@ -7301,7 +7305,7 @@
         ['catch'](function(e){
           MIS_ALIMENTOS.splice(i, 0, a);
           recalcularFrecuentes();
-          pintarListas();
+          listasYCopia();
           toast('toastGuardados', 'No se pudo borrar: ' + traducirError(e.message));
         });
     }
@@ -8639,7 +8643,7 @@
       ed.P = Number(nfP.value)||0; ed.C = Number(nfC.value)||0; ed.G = Number(nfG.value)||0;
       ed.u = unidadActual;
       seguirCodigo(antes, ed);
-      pintarListas();
+      listasYCopia();
       limpiarFormularioAlimento();
       back();
       toast('toastGuardados', nombre + ' actualizado');
@@ -8655,7 +8659,7 @@
           var fue = { n: ed.n, u: ed.u };
           ed.n = antes.n; ed.P = antes.P; ed.C = antes.C; ed.G = antes.G; ed.u = antes.u;
           seguirCodigo(fue, ed);
-          pintarListas();
+          listasYCopia();
           toast('toastGuardados', 'No se pudo guardar: ' + traducirError(e.message));
         });
       }
@@ -8713,15 +8717,15 @@
     var ficha = { n: nombre, u: unidadActual, P: P, C: C, G: G, A: 0 };
     MIS_ALIMENTOS.unshift(ficha);
     recordarCodigo(ficha);
-    pintarListas();
+    listasYCopia();
     apuntarYLimpiar(a);
 
     // Queda en tu despensa para volver a usarlo, no solo apuntado hoy.
     sbGuardarAlimento(ficha).then(function(f){
-      if(f) ficha.id = f.id;
+      if(f){ ficha.id = f.id; guardarDespensa(); }
     })['catch'](function(e){
       var i = MIS_ALIMENTOS.indexOf(ficha);
-      if(i >= 0){ MIS_ALIMENTOS.splice(i, 1); pintarListas(); }
+      if(i >= 0){ MIS_ALIMENTOS.splice(i, 1); listasYCopia(); }
       toast('toastComida', 'No se pudo guardar el alimento: ' + traducirError(e.message));
     });
   });
@@ -8742,7 +8746,7 @@
     var antes = { P:g.P, C:g.C, G:g.G };
     g.P = P; g.C = C; g.G = G;
     seguirCodigo(g, g);
-    pintarListas();
+    listasYCopia();
     toast('toastComida', '«' + g.n + '» actualizado');
 
     if(!g.id || !sesion) return;
@@ -8758,7 +8762,7 @@
     })['catch'](function(e){
       g.P = antes.P; g.C = antes.C; g.G = antes.G;
       seguirCodigo(g, g);
-      pintarListas();
+      listasYCopia();
       toast('toastComida', 'No se pudo actualizar: ' + traducirError(e.message));
     });
   }
@@ -16681,6 +16685,21 @@
            '">Me comí esto</button>';
   }
 
+  // EL DÍA EN QUE SE TOCÓ, para lo que tarda en apuntarse. `en` hace algo
+  // como si se estuviera en ese día, y `seVe` dice si es el de la pantalla.
+  function fijarDia(){
+    var dia = diaDeApunte(), iso = isoDe(dia);
+    return {
+      iso: iso,
+      en: function(f){
+        var era = DIA_APUNTE;
+        DIA_APUNTE = iso === isoDe(HOY) ? null : dia;
+        try{ return f(); } finally{ DIA_APUNTE = era; }
+      },
+      seVe: function(){ return (DIA_LISTA || isoDe(HOY)) === iso; }
+    };
+  }
+
   function apuntarComidaDelPlan(momento, btn){
     if(!sesion || !sesion.user || !COMIDAS[momento]) return;
     if(yaApuntado(momento)) return;
@@ -16699,6 +16718,9 @@
     // pantalla entera y devuelve un botón nuevo, habilitado.
     marcarApuntado(momento);
     if(btn){ btn.disabled = true; btn.textContent = 'Apuntando…'; }
+    // Y el día, ahora: en esos treinta segundos da tiempo a ir al Diario y
+    // ponerse a mirar ayer, y la comida caía ahí.
+    var suDia = fijarDia();
 
     // Ya leído otra vez: al momento, sin consulta y también sin señal.
     var leido = lecturaDe(c.texto);
@@ -16723,10 +16745,10 @@
       var hechos = 0;
       return lista.reduce(function(prev, a){
         return prev.then(function(){
-          return sbAgregarAlimento(a, momento).then(function(fila){
+          return suDia.en(function(){ return sbAgregarAlimento(a, momento); }).then(function(fila){
             if(fila) a.id = fila.id;
-            COMIDAS[momento].push(a);
-            sumarAlRegistro(a, 1);
+            if(suDia.seVe()) COMIDAS[momento].push(a);
+            suDia.en(function(){ sumarAlRegistro(a, 1); });
             anotarDelPlan(momento, a.id, c.texto);
             hechos++;
           });
@@ -16735,10 +16757,6 @@
         // El anillo y la racha los repinta `sumarAlRegistro`, que ya llama
         // a `actualizarMetas()` y `pintarRacha()` en cada alimento.
         //
-        // Y el día en que se escribe es `diaDeApunte()`, no HOY. Aquí son
-        // el mismo: llegar a esta pantalla por la barra de abajo pasa por
-        // `volverAHoyElApunte()`, que es justo la línea que existe porque
-        // al asistente le pasó lo contrario.
         pintarFilasComidas();
         pintarComida();
         pintarMiPlan();
@@ -26314,19 +26332,14 @@
     var pendientes = m.alimentos.slice(desde);
     // TODOS AL DÍA EN QUE SE TOCÓ EL BOTÓN. Van de uno en uno, y con mala
     // señal da tiempo a mirar otro día: los que faltaban caían en ese.
-    var suDia = diaDeApunte(), suIso = isoDe(suDia);
-    var enSuDia = function(f){
-      var era = DIA_APUNTE;
-      DIA_APUNTE = suIso === isoDe(HOY) ? null : suDia;
-      try{ return f(); } finally{ DIA_APUNTE = era; }
-    };
+    var suDia = fijarDia();
 
     var cadena = pendientes.reduce(function(prev, a){
       return prev.then(function(){
-        return enSuDia(function(){ return sbAgregarAlimento(a, comida); }).then(function(fila){
+        return suDia.en(function(){ return sbAgregarAlimento(a, comida); }).then(function(fila){
           if(fila) a.id = fila.id;
-          if((DIA_LISTA || isoDe(HOY)) === suIso) COMIDAS[comida].push(a);
-          enSuDia(function(){ sumarAlRegistro(a, 1); });
+          if(suDia.seVe()) COMIDAS[comida].push(a);
+          suDia.en(function(){ sumarAlRegistro(a, 1); });
           (m.ids = m.ids || []).push(a.id);
           // Uno más confirmado. Va aquí dentro y no al final: si el
           // siguiente revienta, esto ya quedó apuntado.
@@ -26336,7 +26349,7 @@
     }, Promise.resolve());
 
     cadena.then(function(){
-      m.apuntados = true; m.dia = suIso;
+      m.apuntados = true; m.dia = suDia.iso;
       pintarChat();
       pintarFilasComidas();
       pintarComida();
@@ -26365,11 +26378,14 @@
   function deshacerPropuesta(idx){
     var m = IA_MSGS[idx];
     if(!m || !sesion || !sePuedeDeshacer(m)) return Promise.resolve();
-    var ids = m.ids || [], fallaron = 0;
+    var ids = m.ids || [], fallaron = 0, suDia = fijarDia();
     m.apuntados = 'quitando';
     pintarChat();
     return ids.reduce(function(antes, id){
       return antes.then(function(){
+        // Se cambió de día a la mitad: aquí ya no están, pero tampoco se
+        // quitaron. Contarlos como hechos los dejaba apuntados.
+        if(!suDia.seVe()){ fallaron++; return; }
         // Se busca en todas: si falló a medias, la otra mitad pudo ir a otra.
         var de, a;
         Object.keys(COMIDAS).forEach(function(k){
@@ -26379,7 +26395,7 @@
         return sbQuitarAlimento(id).then(function(){
           var donde = COMIDAS[de].indexOf(a);
           if(donde >= 0) COMIDAS[de].splice(donde, 1);
-          sumarAlRegistro(a, -1);
+          suDia.en(function(){ sumarAlRegistro(a, -1); });
           soltarDelPlan(id);
           m.ids = m.ids.filter(function(x){ return x !== id; });
         })['catch'](function(e){ fallaron++; apuntarFallo('deshacer_propuesta', e); });

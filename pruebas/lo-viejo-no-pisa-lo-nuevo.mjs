@@ -75,7 +75,7 @@ console.log('\n— La propuesta que entró a medias y siguió en otra comida —
     function sbQuitarAlimento(id){ quitados.push(id); return Promise.resolve(); }
     function sumarAlRegistro(){} function pintarChat(){} function pintarFilasComidas(){} function pintarComida(){}
     function soltarDelPlan(){} var DIA_APUNTE = null, DIA_LISTA = null; function diaDeApunte(){ return HOY; } function apuntandoEnHoy(){ return true; }
-    ${['apuntarPropuesta', 'sePuedeDeshacer', 'deshacerPropuesta'].map(saca).join('\n')}
+    ${['fijarDia', 'apuntarPropuesta', 'sePuedeDeshacer', 'deshacerPropuesta'].map(saca).join('\n')}
     return { msgs: IA_MSGS, COMIDAS: COMIDAS, apuntar: apuntarPropuesta, deshacer: deshacerPropuesta };`)(
     [], (a) => !(falla && a.n === 'frijoles'));
   m.msgs.push({ rol: 'el', alimentos: [{ n: 'arroz' }, { n: 'frijoles' }] });
@@ -96,6 +96,7 @@ console.log('\n— «Me comí esto» sin señal, con un café ya apuntado —');
   const m = new Function('avisos', 'localStorage', 'hayRed', COMUN + `
     var PLANAP_KEY = 'p', COMIDAS = { Desayuno: [{ n: 'café' }] }, iaQuedanNum, MI_NIVEL_IA, n = 0;
     var MI_PLAN = { comidas: [{ momento: 'Desayuno', texto: 'Avena' }] };
+    var DIA_APUNTE = null, DIA_LISTA = null; function diaDeApunte(){ return HOY; }
     function diaDeHoy(){ return 'Lunes'; } function conCambio(c){ return c; } function lecturaDe(){ return null; }
     function guardarLectura(){} function macrosDeHoy(){} function zonaDelTelefono(){} function pintarQuedanIA(){}
     function iaLlamar(){ return hayRed() ? Promise.resolve({}) : Promise.reject(new Error('sin red')); }
@@ -103,7 +104,7 @@ console.log('\n— «Me comí esto» sin señal, con un café ya apuntado —');
     function sbAgregarAlimento(){ return Promise.resolve({ id: 'f' + (++n) }); }
     function sumarAlRegistro(){} function pintarFilasComidas(){} function pintarComida(){} function pintarMiPlan(){}
     ${['huellaTexto', 'marcasDeApuntado', 'claveApuntado', 'yaApuntado', 'marcarApuntado', 'anotarDelPlan',
-       'olvidarApuntado', 'apuntarComidaDelPlan'].map(saca).join('\n')}
+       'olvidarApuntado', 'fijarDia', 'apuntarComidaDelPlan'].map(saca).join('\n')}
     return { apuntar: apuntarComidaDelPlan, ya: yaApuntado };`)(
     [], { getItem: (k) => caja[k] ?? null, setItem: (k, v) => { caja[k] = v; } }, () => red);
   m.apuntar('Desayuno'); await espera();

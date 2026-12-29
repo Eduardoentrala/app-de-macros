@@ -89,7 +89,7 @@ function correr(ctx) {
     'function diaDeApunte(){ return DIA_APUNTE || HOY; } function isoDe(d){ return d; }' +
     'dia.mirar = function(d){ DIA_APUNTE = d; DIA_LISTA = d; COMIDAS = { Desayuno: [], Comida: [], Cena: [] }; dia.lista = COMIDAS; };' +
     'dia.cual = function(){ return diaDeApunte(); };' +
-    sacar('function apuntarPropuesta(idx, comida){') + '; apuntarPropuesta(0, "Comida");')(
+    sacar('function fijarDia(){') + sacar('function apuntarPropuesta(idx, comida){') + '; apuntarPropuesta(0, "Comida");')(
       ...nombres.map((k) => ctx[k]));
 }
 

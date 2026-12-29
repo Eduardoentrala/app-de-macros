@@ -62,7 +62,7 @@ function montar({ cola = [] } = {}) {
     detrasDelQueVa: () => false,
     pintarPendientes: () => {},
     recalcularFrecuentes: () => {},
-    pintarListas: () => {},
+    pintarListas: () => {}, listasYCopia: () => {},
     toast: (id, t) => ctx.avisos.push(t),
     traducirError: (m) => m,
     confirm: () => true,

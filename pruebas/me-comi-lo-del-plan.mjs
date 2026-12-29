@@ -58,7 +58,8 @@ function montar({ responde, falla = null, momentoPlan = 'Comida',
     const codigo =
       'var COMIDAS = { Desayuno: [], Comida: [], Cena: [] };\n' +
       'var HOY = new Date("2026-12-07T12:00:00");\n' +
-      'var iaQuedanNum = null, MI_NIVEL_IA = null;\n' +
+      'var iaQuedanNum = null, MI_NIVEL_IA = null, DIA_APUNTE = null, DIA_LISTA = null;\n' +
+      'function diaDeApunte(){ return DIA_APUNTE || HOY; }\n' + sinC(fn('function fijarDia(){')) + '\n' +
       sinC(fn('var PLANAP_KEY =') || "var PLANAP_KEY = 'macros.planapuntado';") +
       sinC(fn('function marcasDeApuntado(){')) + '\n' +
       sinC(fn('function claveApuntado(momento){')) + '\n' +
@@ -74,6 +75,8 @@ function montar({ responde, falla = null, momentoPlan = 'Comida',
       sinC(fn('function zonaDelTelefono(){')) + '\n' +
       sinC(fn('function apuntarComidaDelPlan(momento, btn){')) + '\n' +
       'return { apuntar: apuntarComidaDelPlan, boton: botonDeApuntar,' +
+      ' verAyer: function(){ DIA_APUNTE = new Date("2026-12-06T12:00:00"); DIA_LISTA = "2026-12-06"; },' +
+      ' dia: function(){ return isoDe(diaDeApunte()); },' +
       ' ya: yaApuntado, comidas: function(){ return COMIDAS; } };';
 
     const api = new Function(
@@ -117,7 +120,7 @@ function montar({ responde, falla = null, momentoPlan = 'Comida',
       // esta.
       (a, comida) => { if (falla === 'base' && guardados.length === 1)
                  return Promise.reject(new Error('se cayó'));
-               guardados.push({ ...a, _en: comida });
+               guardados.push({ ...a, _en: comida, _dia: api.dia() });
                return Promise.resolve({ id: 'f' + guardados.length }); },
       (a) => { registro.P += a.P || 0; registro.C += a.C || 0;
                registro.G += a.G || 0; registro.A += a.A || 0; },
@@ -135,6 +138,19 @@ const DOS = { alimentos: [
   { nombre: 'Pollo',  P: 40, C: 0,  G: 4, A: 0 },
   { nombre: 'Arroz',  P: 3,  C: 95, G: 1, A: 0 },
 ] };
+
+// ------------------------------------------------------------------
+console.log('\nCae en el día en que se tocó, aunque mientras se mire ayer');
+{
+  const t = montar({ responde: DOS });
+  t.api.apuntar('Comida');
+  t.api.verAyer();
+  await new Promise((r) => setTimeout(r, 20));
+  ok(t.guardados.length === 2 && t.guardados.every((g) => g._dia === '2026-12-07'),
+     'los dos se guardan hoy', JSON.stringify(t.guardados.map((g) => g._dia)));
+  ok(t.api.comidas().Comida.length === 0, 'y no aparecen en la lista de ayer');
+  ok(t.api.dia() === '2026-12-06', 'y se sigue mirando ayer');
+}
 
 // ------------------------------------------------------------------
 console.log('\nUn toque y la comida queda apuntada');

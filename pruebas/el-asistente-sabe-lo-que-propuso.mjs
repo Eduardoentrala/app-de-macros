@@ -29,7 +29,7 @@ function sacar(nombre, de = APP, pre = '  function ') {
 const espera = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 const FUNCIONES = ['atajoSirve', 'comidaPorHora', 'macrosDePropuesta', 'notaDePropuesta', 'turnoParaIA',
   'loDeHoyParaIA', 'pintarAlimentosPropuestos', 'alCambiarCantidad', 'reintentarIA', 'enviarIA',
-  'sePuedeDeshacer', 'deshacerPropuesta', 'apuntarPropuesta', 'alimentosDeRespuesta', 'mirarQuedanIA',
+  'sePuedeDeshacer', 'deshacerPropuesta', 'fijarDia', 'apuntarPropuesta', 'alimentosDeRespuesta', 'mirarQuedanIA',
   'guardarEventoSiEstaCompleto', 'eventosSinSubir', 'prepararAlimento', 'aplicarCantidad', 'calAlim', 'un',
   'esperaMejorMomento'].map((n) => sacar(n)).join('\n');
 
