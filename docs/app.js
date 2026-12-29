@@ -23417,7 +23417,11 @@
     chequeoSheet.classList.remove('open');
   });
 
+  // Mientras la IA revisa. Cerrar la hoja y volver a abrirla dejaba el botón
+  // vivo: dos consultas gastadas y las calorías ajustadas dos veces.
+  var chqRevisando = false;
   function abrirChequeo(){
+    if(chqRevisando){ chequeoSheet.classList.add('open'); return; }
     var caja = document.getElementById('chqRespuesta');
     caja.hidden = true; caja.textContent = '';
     document.getElementById('chqPlan').hidden = true;
@@ -24616,6 +24620,7 @@
     }
     btn.disabled = true;
     btn.textContent = 'Revisando…';
+    chqRevisando = true;
 
     var caja = document.getElementById('chqRespuesta');
     // Con FECHA. Antes iban ocho números sueltos: el modelo no podía saber
@@ -24730,7 +24735,17 @@
       btn.textContent = 'Entiendo';
       btn.dataset.modo = 'cerrar';
       document.getElementById('chqCerrar').hidden = true;
+      chqRevisando = false;
+      // Si la cerró mientras tanto se le enseña: el mensaje no sale en otro
+      // sitio y ya se pagó. Si está con otra hoja, no se le tapa.
+      if(!chequeoSheet.classList.contains('open')){
+        if(hojasAbiertas().length) toast('toastComida', 'Tu semana ya quedó revisada.');
+        else chequeoSheet.classList.add('open');
+      }
     })['catch'](function(e){
+      chqRevisando = false;
+      if(!chequeoSheet.classList.contains('open'))
+        toast('toastComida', 'No se pudo revisar tu semana: ' + traducirError(e.message));
       caja.hidden = false;
       caja.className = 'chq-respuesta';
       caja.textContent = traducirError(e.message);
