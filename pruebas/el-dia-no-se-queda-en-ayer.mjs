@@ -78,7 +78,7 @@ if (fallan) { console.log('\n' + pasan + ' bien, ' + fallan + ' mal'); process.e
 // texto no se distingue un `!==` de un `===` que casualmente no recarga
 // nunca.
 const Real = Date;
-function montar(diaDeCarga, ahoraDeVerdad) {
+function montar(diaDeCarga, ahoraDeVerdad, medias = {}) {
   const recargas = [];
   const aviso = { hidden: true, _click: null,
                   addEventListener(ev, f) { if (ev === 'click') this._click = f; } };
@@ -98,6 +98,9 @@ function montar(diaDeCarga, ahoraDeVerdad) {
     fn('function elDiaCambio('),
     linea('  var recargandoPorElDia = false;'),
     fn('function ponerseAlDia('),
+    `var FOTOS = _m.fotos || {}, iaOcupado = !!_m.ocupado, iaTexto = { value: _m.texto || '' }, IA_FOTOS = _m.adjuntas || [];`,
+    fn('function fotosSinSubir('),
+    linea('  function iaAMedias(){ return !!(iaOcupado || iaTexto.value.trim() || IA_FOTOS.length); }'),
     fn('function alVolverALaApp('),
     // Estas CUATRO salen del fichero y no se escriben aquí. Escritas a
     // mano, quitar el oyente de app.js dejaba el arnés registrándolo por
@@ -108,9 +111,27 @@ function montar(diaDeCarga, ahoraDeVerdad) {
               alVolverALaApp: alVolverALaApp, aviso: avisoDiaNuevo };`,
   ].join('\n');
 
-  const api = new Function('Date', '_HOY', 'document', 'window', 'location', 'setInterval', fuente)(
-    FalsoDate, HOY, doc, win, { reload: () => recargas.push(1) }, () => {});
+  const api = new Function('Date', '_HOY', 'document', 'window', 'location', 'setInterval', '_m', fuente)(
+    FalsoDate, HOY, doc, win, { reload: () => recargas.push(1) }, () => {}, medias);
   return { ...api, recargas, doc, win, aviso };
+}
+
+// ------------------------------------------------------------------
+console.log('\nLo que está a medias no se tira al cambiar el día');
+for (const [q, m] of Object.entries({
+  'una foto que no subió': { fotos: { '2026-W46': { frente: { fallo: true } } } },
+  'una foto subiendo': { fotos: { '2026-W46': { frente: { subiendo: true } } } },
+  'un mensaje a medio escribir': { texto: 'hola' },
+  'una foto lista para el asistente': { adjuntas: [1] },
+  'el asistente contestando': { ocupado: true } })) {
+  const a = montar('2026-11-12', '2026-11-13', m);
+  a.alVolverALaApp();
+  ok(a.recargas.length === 0 && a.aviso.hidden === false, 'con ' + q + ' sale el aviso y no se recarga');
+}
+{
+  const a = montar('2026-11-12', '2026-11-13', { fotos: { '2026-W46': { frente: { src: 'x' } } } });
+  a.alVolverALaApp();
+  ok(a.recargas.length === 1, 'con las fotos ya subidas sí se recarga');
 }
 
 // ------------------------------------------------------------------

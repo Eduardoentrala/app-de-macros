@@ -3824,6 +3824,9 @@
     if(!elDiaCambio()) return;
     // Con un plan a medio escribir no se recarga por debajo: sale el aviso.
     if(typeof planSinGuardar === 'function' && planSinGuardar()){ vigilarElDia(); return; }
+    // Ni con una foto que no subió, que puede no estar en ningún otro sitio,
+    // ni con algo a medias en el asistente.
+    if(fotosSinSubir() || iaAMedias()){ vigilarElDia(); return; }
     ponerseAlDia();
   }
   document.addEventListener('visibilitychange', alVolverALaApp);
@@ -3841,13 +3844,19 @@
   //  Solo desde el Diario o Plan, que no guardan nada a medio escribir, y sin
   //  nada entre manos. Ante la duda no se recarga: ya será la próxima vez.
   var seFue = 0, tocoAlVolver = false, ESPERA_VERSION = 60000;
+  function fotosSinSubir(){
+    return Object.keys(FOTOS || {}).some(function(k){
+      return Object.keys(FOTOS[k]).some(function(p){ return FOTOS[k][p].fallo || FOTOS[k][p].subiendo; });
+    });
+  }
+  function iaAMedias(){ return !!(iaOcupado || iaTexto.value.trim() || IA_FOTOS.length); }
   function sePuedeRecargar(){
     var v = document.querySelector('.app-view.active'), a = document.activeElement;
     return !!sesion && !document.hidden && !tocoAlVolver &&
       !!v && (v.dataset.view === 'diario' || v.dataset.view === 'plan') &&
       !document.querySelector('.sheet-backdrop.open') &&
       !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) &&
-      !iaOcupado && !iaTexto.value.trim() && !IA_FOTOS.length &&
+      !iaAMedias() && !fotosSinSubir() &&
       !guardandoSesion && !ticking && !hayRastroDeEntreno() &&
       !hayPendientes() && !rutinaEspera;
   }
@@ -13597,12 +13606,17 @@
       repintarFotos();
     });
   }
-  window.addEventListener('online', function(){
+  function reenviarFotos(){
     Object.keys(FOTOS).forEach(function(k){
       Object.keys(FOTOS[k]).forEach(function(p){ if(FOTOS[k][p].fallo) enviarFoto(k, p); });
     });
+  }
+  window.addEventListener('online', function(){
+    reenviarFotos();
     if(FOTOS_FALLO) traerFotos();
   });
+  // Y al volver a la app: el teléfono no siempre avisa de que hay señal.
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) reenviarFotos(); });
 
   document.getElementById('fotoPrev').addEventListener('click', function(){
     semanaFoto.setDate(semanaFoto.getDate() - 7); pintarFotos();

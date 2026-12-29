@@ -20,7 +20,7 @@ function montar(cambios = {}) {
     () => { s.pedidas++; return Promise.resolve({ ok: true, text: () => Promise.resolve(s.sello) }); }, 'viejo',
     { getItem: (k) => s.alma[k] ?? null, setItem: (k, v) => { s.alma[k] = v; }, removeItem: (k) => { delete s.alma[k]; } },
     { pathname: '/', hash: '', replace: (u) => s.recargas.push(u) }, { serviceWorker: s.sw }, (f) => { s.luego = f; });
-  new Function('s', 'document', 'window', 'Date', `var sesion = s.sesion, iaOcupado = s.iaOcupado, iaTexto = { value: s.texto }, IA_FOTOS = s.fotos,
+  new Function('s', 'document', 'window', 'Date', `var sesion = s.sesion, FOTOS = s.subidas || {}, iaOcupado = s.iaOcupado, iaTexto = { value: s.texto }, IA_FOTOS = s.fotos,
     guardandoSesion = s.guardando, ticking = s.ticking, rutinaEspera = s.rutina;
     function hayRastroDeEntreno(){ return s.rastro; } function hayPendientes(){ return s.cola; } function elDiaCambio(){ return s.dia; }
     ${codigo}`)(s, document, window, { now: () => s.ahora });
@@ -36,7 +36,7 @@ a = montar({ sello: 'viejo' }); await a.ir(120000); ok(a.pedidas === 1 && !a.rec
 a = montar(); await a.ir(5000); ok(!a.pedidas, 'salir un momento no cuenta');
 a = montar({ dia: true }); await a.ir(120000); ok(!a.pedidas, 'si cambió el día ya recarga lo otro');
 for (const [q, c] of Object.entries({ 'en la rutina': { vista: 'rutina' }, 'en el Asistente': { vista: 'asistente' }, 'en Perfil': { vista: 'perfil' }, 'con una hoja abierta': { hoja: true },
-  'escribiendo': { foco: 'INPUT' }, 'con un mensaje a medias': { texto: 'hola' }, 'con una foto lista': { fotos: [1] }, 'esperando al Asistente': { iaOcupado: true },
+  'escribiendo': { foco: 'INPUT' }, 'con un mensaje a medias': { texto: 'hola' }, 'con una foto lista': { fotos: [1] }, 'con una foto de progreso sin subir': { subidas: { w: { frente: { fallo: true } } } }, 'esperando al Asistente': { iaOcupado: true },
   'guardando el entreno': { guardando: true }, 'en un descanso': { ticking: true }, 'entrenando': { rastro: true }, 'con apuntes sin subir': { cola: 1 },
   'con la rutina sin subir': { rutina: true }, 'sin haber entrado': { sesion: null } })) {
   const b = montar(c); await b.ir(120000);
