@@ -15926,7 +15926,9 @@
   // -- fin super --
 
   // Lo que ya está en el carrito, solo en este teléfono. Se guarda con la
-  // CANTIDAD: si rearman el plan y ahora pide más, se desmarca solo. Y se
+  // CANTIDAD: si rearman el plan y ahora pide más, se desmarca solo. Si pide
+  // MENOS no: mañana «de hoy al domingo» tiene un día menos, y se desmarcaba
+  // la compra entera ya hecha. Y se
   // olvida a los cuatro días del último toque, no el lunes: quien compra el
   // domingo por la noche no puede perder la mitad de la lista a las doce.
   var SUPER_KEY = 'macros.super';
@@ -15945,6 +15947,13 @@
     try{ localStorage.setItem(SUPER_KEY, JSON.stringify({ dueno: sesion.user.id, cuando: Date.now(), marcas: m })); }catch(e){}
   }
 
+  function superHecha(marca, r){
+    return !!marca && !!marca.s && r.mudas <= marca.m && Object.keys(r.sumas).every(function(u){
+      return r.sumas[u] <= (marca.s[u] || 0) + 1e-6;
+    });
+  }
+
+  var SUPER_FILAS = {};
   function pintarSuper(){
     var caja = document.getElementById('superLista');
     var comidas = (MI_PLAN && MI_PLAN.comidas) || [];
@@ -15955,8 +15964,10 @@
       b.classList.toggle('active', b.dataset.desde === superDesde);
     });
     var pasillo = -1, h = '';
+    SUPER_FILAS = {};
     l.filas.forEach(function(r){
-      var k = r.k + '|' + r.cuanto + '|' + r.nota, si = !!marcas[k];
+      var k = r.k, si = superHecha(marcas[k], r);
+      SUPER_FILAS[k] = r;
       if(si) hechas++;
       if(r.pasillo !== pasillo){
         if(pasillo >= 0) h += '</div>';
@@ -15999,8 +16010,9 @@
   document.getElementById('superLista').addEventListener('click', function(e){
     var b = e.target.closest('[data-super]');
     if(!b) return;
-    var m = superMarcas(), k = b.dataset.super;
-    if(m[k]) delete m[k]; else m[k] = 1;
+    var m = superMarcas(), k = b.dataset.super, r = SUPER_FILAS[k];
+    if(!r) return;
+    if(superHecha(m[k], r)) delete m[k]; else m[k] = { s: r.sumas, m: r.mudas };
     guardarSuperMarcas(m);
     pintarSuper();
   });
@@ -19473,7 +19485,7 @@
   //  vez de grasa. La diferencia sale de carbohidratos y grasas, con un
   //  suelo para la grasa que pone el servidor.
   var CAL_DE = null;   // { id, nombre, p, c, g, cal }
-  var CAL_CONDS = [];  // sus condiciones de salud, para poder avisar
+  var CAL_CONDS = null; // sus condiciones de salud; null es que no se sabe
   // Cuál de los dos mandos se tocó al final: el de calorías, que reparte,
   // o los tres gramos, que no reparten nada. El botón de guardar es uno.
   var MODO_GRAMOS = false;
@@ -19518,6 +19530,16 @@
              cal: Math.round(t.P * 4 + t.C * 4 + t.G * 9) };
   }
 
+  function leerCondiciones(deEste){
+    return sbFetch('/rest/v1/profiles?select=condiciones&id=eq.' + deEste.id)
+      .then(function(f){
+        if(CAL_DE !== deEste) return;      // ya se abrió otra: serían las de esta
+        if(!f || !f[0]) throw new Error('sin ficha');
+        CAL_CONDS = f[0].condiciones || [];
+        pintarGramos();
+      });
+  }
+
   function abrirCalorias(){
     if(!fichaDe) return;
     if(!METRICAS || !METRICAS.meta_p){
@@ -19551,20 +19573,10 @@
     //
     // Y si falla, se sigue sin ellas: quedarse sin poder moverle los
     // gramos porque no se pudo leer una columna es peor que moverlos sin
-    // el aviso.
-    CAL_CONDS = [];
-    var deEste = CAL_DE;
-    sbFetch('/rest/v1/profiles?select=condiciones&id=eq.' + fichaDe.id)
-      .then(function(f){
-        if(CAL_DE !== deEste) return;      // ya se abrió otra: serían las de esta
-        CAL_CONDS = (f && f[0] && f[0].condiciones) || [];
-        pintarGramos();
-      })
-      // CALLA A PROPÓSITO. Esto solo sirve para poder avisar de un tope;
-      // sin ello la pantalla funciona igual, solo que sin el aviso. Un
-      // «no se pudo leer sus condiciones» encima de una pantalla que va
-      // bien es ruido que no lleva a ninguna parte.
-      ['catch'](function(){});
+    // el aviso. CALLA A PROPÓSITO; quien las necesita para calcular las
+    // vuelve a pedir (ver `proponerCalorias`).
+    CAL_CONDS = null;
+    leerCondiciones(CAL_DE)['catch'](function(){});
 
     pintarCaloriasNuevas();
     pintarGramos();
@@ -19658,6 +19670,20 @@
             '. Se pone en su teléfono, en Perfil.');
       return;
     }
+    // SIN SABER SUS ENFERMEDADES NO SE CALCULA. Con la lista vacía porque no
+    // se pudo leer, a alguien con diabetes le salían los gramos sin su tope
+    // y nada lo decía.
+    if(!CAL_CONDS){
+      var deEste = CAL_DE;
+      toast('toastCal', 'Leyendo sus condiciones de salud…');
+      leerCondiciones(deEste).then(function(){
+        if(CAL_DE === deEste) proponerCalorias();
+      }, function(){
+        if(CAL_DE === deEste) toast('toastCal', 'No pude leer sus condiciones de salud, ' +
+          'y sin ellas la cuenta puede salir mal. Prueba otra vez.');
+      });
+      return;
+    }
     var r = loQueLeSaldria(METRICAS, CAL_CONDS);
     if(!r){
       toast('toastCal', 'No me salen las cuentas con sus datos.');
@@ -19698,7 +19724,7 @@
       cal > 0 ? 'Son ' + mil(cal) + ' calorías al día.' : '';
 
     var ojo = document.getElementById('acGramosOjo');
-    var dichos = topesPasados(CAL_CONDS, {P:P, C:C, G:G, cal:cal});
+    var dichos = topesPasados(CAL_CONDS || [], {P:P, C:C, G:G, cal:cal});
     ojo.hidden = !dichos.length;
     ojo.textContent = dichos.join(' ');
 
@@ -20236,7 +20262,7 @@
       if(pesos.length){
         var hoy = Number(pesos[0].weight_kg);
         var viejo = Number(pesos[pesos.length - 1].weight_kg);
-        var dif = hoy - viejo;
+        var dif = Math.round((hoy - viejo) * 10) / 10;
         linea = hoy.toFixed(1) + ' kg · ' + (dif === 0 ? 'sin cambio'
               : (dif > 0 ? '+' : '') + dif.toFixed(1).replace('-', '−') + ' kg en ' + pesos.length + ' registros');
       } else {
@@ -20260,6 +20286,7 @@
                             : 'ninguna todavía') +
         '</div>';
     })['catch'](function(e){
+      if(usrActual !== u) return;
       document.getElementById('usrCuerpo').innerHTML =
         '<p class="cmp-aviso">No se pudo cargar: ' + traducirError(e.message) + '</p>';
     });
@@ -20326,7 +20353,7 @@
       ['catch'](function(err){
         u.nivel = antes;
         u.ia = era.ia; u.pausa = era.pausa; u.pidio = era.pidio;
-        pintarNivelIA(antes);
+        if(usrActual === u) pintarNivelIA(antes);
         pintarAdmin();
         toast('toastAdmin', 'No se pudo cambiar: ' + traducirError(err.message));
       });
@@ -20355,9 +20382,9 @@
       method: 'POST', body: JSON.stringify({ usuario: u.id })
     })
       .then(function(r){
-        var i = USUARIOS.indexOf(u);
-        if(i >= 0) USUARIOS.splice(i, 1);
-        cerrarFicha();
+        // Por id: si la lista se recargó mientras tanto, `u` ya no está en ella.
+        for(var i = USUARIOS.length - 1; i >= 0; i--) if(USUARIOS[i].id === u.id) USUARIOS.splice(i, 1);
+        if(usrActual === u) cerrarFicha();
         pintarAdmin();
 
         // UN SOLO AVISO, y por una razón. Antes eran dos seguidos y los dos
@@ -20398,7 +20425,7 @@
       .then(function(){ toast('toastAdmin', u.n + ' ahora es ' + (NOMBRE_ROL[nuevo] || nuevo)); })
       ['catch'](function(err){
         u.r = antes;
-        Array.from(document.querySelectorAll('#usrRoles button')).forEach(function(x){
+        if(usrActual === u) Array.from(document.querySelectorAll('#usrRoles button')).forEach(function(x){
           x.classList.toggle('active', x.dataset.rol === antes);
         });
         pintarAdmin();

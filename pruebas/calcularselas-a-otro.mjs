@@ -183,7 +183,7 @@ console.log('\nLo pone en la pantalla; pulsar sigue siendo suyo');
 
 // El botón, EJECUTADO. Mirar su código no basta: «escribe el porqué» se
 // cumple igual escribiendo una cadena vacía.
-function pulsar(m, conds) {
+function pulsar(m, conds, lee) {
   const els = {};
   ['acP', 'acC', 'acG', 'acMotivo'].forEach((id) => { els[id] = { value: '?' }; });
   els.acGramos = { open: false };
@@ -191,13 +191,14 @@ function pulsar(m, conds) {
 
   const api = new Function(
     'KCAL_POR_KG', 'document', 'reg', 'gastoMedidoDe', 'METRICAS', 'CAL_DE',
-    'CAL_CONDS', 'toast', 'mil', 'nombreCond', 'recortarTexto', 'dichos',
+    'CAL_CONDS', 'toast', 'mil', 'nombreCond', 'recortarTexto', 'dichos', 'lee',
     'var NOMBRE_OBJ = {bajar:"Bajar peso", mantener:"Mantener peso"};' +
     'var MODO_GRAMOS = false;' +
     'function pintarGramos(){ dichos.push("pintado"); }' +
     'function enPalabras(l){ return l.join(" y "); }' +
     FORMULA +
     sinC(fn('function porQueEsaCuenta(m, r, conds){')) + ';' +
+    'function sbFetch(){ return lee(); }' + sinC(fn('function leerCondiciones(')) + ';' +
     sinC(fn('function proponerCalorias(){')) + ';' +
     'return { pulsa: proponerCalorias, modo: function(){ return MODO_GRAMOS; } };'
   )(
@@ -207,7 +208,7 @@ function pulsar(m, conds) {
     (n) => String(n),
     (c) => ({ diabetes_2: 'Diabetes tipo 2', hipertension: 'Hipertensión' })[c] || c,
     (t, tope) => (t.length <= tope ? t : t.slice(0, tope - 1) + '…'),
-    dichos
+    dichos, lee
   );
   api.pulsa();
   return { els, dichos, modo: api.modo() };
@@ -254,6 +255,23 @@ function pulsar(m, conds) {
      'salió: ' + JSON.stringify(t.dichos));
   ok(t.dichos.some((d) => /Perfil/.test(String(d))),
      'y dónde se pone', JSON.stringify(t.dichos));
+}
+
+// ------------------------------------------------------------------
+console.log('\nSin saber sus enfermedades no calcula');
+{
+  const mal = pulsar(PAPA, null, () => Promise.reject(new Error('red')));
+  await new Promise((r) => setTimeout(r, 10));
+  ok(mal.els.acP.value === '?' && mal.dichos.some((d) => /No pude leer sus condiciones/.test(String(d))),
+     'si no se pudieron leer, no pone gramos y lo dice', JSON.stringify([mal.els.acP.value, mal.dichos]));
+  const nada = pulsar(PAPA, null, () => Promise.resolve([]));
+  await new Promise((r) => setTimeout(r, 10));
+  ok(nada.els.acP.value === '?', 'una respuesta vacía tampoco es «no tiene ninguna»');
+  const bien = pulsar(PAPA, null, () => Promise.resolve([{ condiciones: SUYAS }]));
+  await new Promise((r) => setTimeout(r, 10));
+  const r = motor().sale(PAPA, SUYAS);
+  ok(Number(bien.els.acC.value) === r.C && Number(bien.els.acP.value) === r.P,
+     'y si llegan, calcula con sus topes', JSON.stringify([bien.els.acP.value, bien.els.acC.value]));
 }
 
 // ------------------------------------------------------------------
