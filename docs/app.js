@@ -436,20 +436,6 @@
     var t = activeTab();
     if(vacio && t) emptyDayName.textContent = t.textContent.trim();
     if(t) document.getElementById('diaTitulo').textContent = t.textContent.trim();
-    pintarLetras();
-  }
-  // Si todos los días se llaman como los de la semana caben en una fila de
-  // letras. Con uno solo que no —«Pecho»—, se quedan los nombres enteros.
-  function pintarLetras(){
-    var tabs = delLugar(), letras = tabs.map(function(t){
-      var m = /^\s*(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s*$/i.exec(t.textContent);
-      return m ? m[1].charAt(0).toUpperCase() : '';
-    });
-    var caben = letras.every(Boolean);
-    tabs.forEach(function(t, i){
-      if(caben) t.dataset.letra = letras[i]; else delete t.dataset.letra;
-    });
-    dayTabs.classList.toggle('letras', caben);
   }
   // ---- LO QUE SE TECLEA NO ESTÁ EN `innerHTML` ----
   //

@@ -99,4 +99,6 @@
        blanca, y una franja gris ahí se ve como un fallo de pintado. */
     background:var(--card-bg);
   }
+  /* Salvo en Mi Rutina, que es gris hasta arriba: ahí la que desentona es la blanca. */
+  .phone-screen:has(.app-view.active[data-view="rutina"]){background:var(--app-bg);}
 }

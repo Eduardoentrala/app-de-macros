@@ -732,7 +732,6 @@
 .app-view[data-view="rutina"],[data-view="rutina"] .back-header,
 [data-view="rutina"] .scroller-bar,[data-view="rutina"] .day-tabs{background:var(--app-bg);}
 [data-view="rutina"] .scroller-bar{border-bottom:none;margin-bottom:8px;}
-[data-view="rutina"] .scroller-bar:has(.letras){padding:0 16px;}
 [data-view="rutina"] #lugarFila{margin:4px 16px 6px;flex:none;background:var(--line);}
 [data-view="rutina"] .day-tab:not(.active):not(.hecho):not(.add),[data-view="rutina"] #timerChip{background:var(--card-bg);}
 [data-view="rutina"] .sc-arrow{background:none;border:none;}
@@ -742,19 +741,6 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]) [data-view="rutina"] #lugarFila button.active{background:#4a4b50;}
 }
-/* Con nombres de la semana, una fila de letras; el nombre entero es el título. */
-.day-tabs.letras{gap:4px;justify-content:space-between;}
-.letras .day-tab{flex:0 1 42px;min-width:0;height:auto;aspect-ratio:1;padding:0;border-radius:50%;font-size:0;position:relative;
-  display:flex;align-items:center;justify-content:center;}
-.letras .day-tab[hidden]{display:none;}
-.scroller-bar:has(.letras) .sc-arrow{display:none;}
-.letras .day-tab.add{border:none;}
-.letras .day-tab.add::before{content:'+';font:400 22px/1 sans-serif;}
-[data-view="rutina"] .day-tab[data-letra]:not(.active):not(.hecho){background:none;color:var(--ink-soft);}
-.day-tab[data-letra]::before{content:attr(data-letra);font:650 15px/1 sans-serif;}
-.day-tab[data-letra].active.hecho::after{position:absolute;bottom:12%;left:calc(50% - 3px);margin:0;}
-[data-view="rutina"] #lugarFila[hidden]{display:none;}
-[data-view="rutina"] #lugarFila button{padding:12px 0;font-size:15px;}
 .btn-rename{border:1.5px solid var(--line);color:var(--ink);}
 .btn-delete-day{border:1.5px solid var(--red);color:var(--red);}
 
