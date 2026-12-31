@@ -97,6 +97,7 @@ const ctx = new Function('SERIES_DE', 'SEMANAS', 'HOY', 'gastoEstimado',
   ${fn('function semanaDeAguante(')}
   ${fn('function queTocaHoy(')}
   ${fn('function kg(')}
+  ${APP.match(/  function deSerie.*/)[0]}
   ${APP.slice(APP.indexOf('  var LIBRA = '), APP.indexOf('  function volumenDeSerie('))}
   ${fn('function diasEn(')}
   ${fn('function serieX(')}

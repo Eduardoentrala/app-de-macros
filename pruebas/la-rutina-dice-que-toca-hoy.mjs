@@ -39,6 +39,8 @@ if (!TOPE) throw new Error('no encuentro TOPE_REPS en app.js');
 
 const M = new Function(`
   var TOPE_REPS = ${TOPE};
+  ${APP.match(/  function deSerie.*/)[0]}
+  ${APP.slice(APP.indexOf('  var LIBRA = '), APP.indexOf('  function volumenDeSerie('))}
   ${fn('function repsQueCuestaElDisco(')}
   ${fn('function rangoDeTrabajo(')}
   ${fn('function seriesQueCuentan(')}

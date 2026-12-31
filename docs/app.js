@@ -707,6 +707,25 @@
   function enUnidad(kilos, unidad){
     return unidad === 'lb' ? Math.round((Number(kilos) || 0) / LIBRA * 4) / 4 : kilos;
   }
+  // ¿Se escribió en libras? Lo dice el número: 20.41 es justo 45 lb, y nadie pone
+  // 20.41 kg a mano.
+  function vieneDeLibras(kilos){
+    var k = Number(kilos) || 0, lb = enUnidad(k, 'lb');
+    return k * 4 % 1 !== 0 && lb * 2 % 1 === 0 && aKilos(lb, 'lb') === k;
+  }
+  // Lo levantado en el otro lugar, como el disco más cercano de este: 22.5 kg son
+  // 50 lb y no 49.5. Lo escrito en la misma unidad no se toca.
+  function pesoReal(kilos, unidad){
+    var aqui = enUnidad(Number(kilos) || 0, unidad);
+    if(vieneDeLibras(kilos) === (unidad === 'lb')) return aqui;
+    var paso = cuantoSube(aqui, unidad);
+    return (paso > 0 && Math.round(aqui / paso) * paso) || aqui;
+  }
+  // 50 lb y 22.5 kg son el mismo esfuerzo: cambiar de gimnasio no es subir ni bajar.
+  function mismoPeso(a, b){
+    return a === b || (vieneDeLibras(a) !== vieneDeLibras(b) &&
+                       Math.abs(a - b) <= Math.max(a, b) * 0.04);
+  }
   // La casilla recuerda los kilos de los que salió: 20 kg se ven como 44 lb, y si
   // nadie los toca vuelven siendo 20 y no 19.96.
   function pesoDe(casilla, unidad){
@@ -854,7 +873,7 @@
 
   // La mejor serie: más peso, y a igual peso más repeticiones. Es la vara de
   // la gráfica, la lista de Progreso y el resumen del mes.
-  function comparaSerie(a, b){ return (b.peso - a.peso) || (b.reps - a.reps); }
+  function comparaSerie(a, b){ return (mismoPeso(a.peso, b.peso) ? 0 : b.peso - a.peso) || (b.reps - a.reps); }
   function mejorSerie(series){
     return seriesQueCuentan(series).reduce(function(m, s){
       var x = { peso: Number(s.peso) || 0, reps: Number(s.reps) || 0 };
@@ -1051,14 +1070,14 @@
   //  es ruido y cualquier dia flojo seria un mal dia.
   function bajoRespectoA(hoy, antes){
     if(!hoy || !antes) return false;
-    if(hoy.peso < antes.peso) return true;
-    return hoy.peso === antes.peso && hoy.reps < antes.reps;
+    if(mismoPeso(hoy.peso, antes.peso)) return hoy.reps < antes.reps;
+    return hoy.peso < antes.peso;
   }
 
   function subioRespectoA(hoy, antes){
     if(!hoy || !antes) return false;
-    if(hoy.peso > antes.peso) return true;
-    return hoy.peso === antes.peso && hoy.reps > antes.reps;
+    if(mismoPeso(hoy.peso, antes.peso)) return hoy.reps > antes.reps;
+    return hoy.peso > antes.peso;
   }
 
   function diasMalos(todo){
@@ -1168,9 +1187,7 @@
   // LO QUE SE LE DICE. Devuelve null cuando no hay nada que decir, que es
   // la mitad de las veces y es la respuesta correcta: una app que siempre
   // tiene un consejo deja de tener ninguno.
-  // Con `unidad` en libras los `dias` ya vienen en libras, y lo que propone cae en
-  // un peso que existe: de 44 (20 kg de casa) se sube a 50, no a 49. Y al revés,
-  // lo que se levantó en libras se propone en casa como un disco de kilos.
+  // Los `dias` ya vienen en la unidad de la tarjeta (`diasEn`).
   function queTocaHoy(dias, aguanta, unidad){
     if(!Array.isArray(dias) || !dias.length) return null;
     var ult = comoTrabajo(dias[dias.length - 1].series);
@@ -1181,10 +1198,7 @@
     // 14 donde tu techo son 12 es justo la senal de que toca peso, y
     // aquello le respondia "haz 15". Lo cazo una mutacion que no moria.
     var paso = cuantoSube(ult.peso, unidad);
-    var deLibras = unidad !== 'lb' && ult.peso * 4 % 1 !== 0;     // 45 lb son 20.41 kg
-    var cae = function(p){
-      return (unidad === 'lb' || deLibras) && paso > 0 ? Math.round(p / paso) * paso : p;
-    };
+    var cae = function(p){ return unidad === 'lb' && paso > 0 ? Math.round(p / paso) * paso : p; };
     var r = rangoDeTrabajo(dias, ult, paso);
 
     // ARRANCAR DEMASIADO PESADO VA PRIMERO, porque nombra la causa. Quien
@@ -1262,7 +1276,7 @@
     // de la semana pasada y se dice por que.
     if(ult.reps >= r.techo && paso > 0){
       if(aguanta){
-        return { tipo:'aguanta', peso: deLibras ? cae(ult.peso) : ult.peso, reps: ult.reps,
+        return { tipo:'aguanta', peso: ult.peso, reps: ult.reps,
                  series: ult.cuantas, desde: ult.peso,
                  porque: aguanta, seria: cae(ult.peso + paso) };
       }
@@ -1278,7 +1292,7 @@
     //  repeticion. Sin esto, quien llegaba a 12 dominadas se quedaba sin
     //  consejo para siempre. Lo cazo una mutacion que resulto tener razon.
     if(ult.reps < r.techo || paso === 0){
-      return { tipo:'reps', peso: deLibras ? cae(ult.peso) : ult.peso, reps: ult.reps + 1,
+      return { tipo:'reps', peso: ult.peso, reps: ult.reps + 1,
                series: ult.cuantas, desde: ult.peso, antes: ult.reps };
     }
     return null;
@@ -1312,10 +1326,9 @@
   }
 
   function diasEn(dias, unidad){
-    if(unidad !== 'lb') return dias;
     return dias.map(function(d){
       return { fecha: d.fecha, series: (d.series || []).map(function(s){
-        return { reps: s.reps, peso: enUnidad(s.peso, unidad), hecho: s.hecho };
+        return s && { reps: s.reps, peso: pesoReal(s.peso, unidad), hecho: s.hecho };
       }) };
     });
   }
@@ -1446,7 +1459,8 @@
       return tr.querySelectorAll('.set-input').length >= 2;
     });
     var suyas = desde == null ? filas : filas.filter(function(tr){
-      return (Number(tr.querySelectorAll('.set-input')[1].value) || 0) === desde;
+      var u = card.dataset.unidad;
+      return pesoReal(pesoDe(tr.querySelectorAll('.set-input')[1], u), u) === desde;
     });
     (suyas.length ? suyas : filas).forEach(function(tr){
       var ins = tr.querySelectorAll('.set-input');
@@ -1529,11 +1543,16 @@
   }
 
   // Tarjeta de un ejercicio recién agregado (escrito a mano o tomado del catálogo).
+  function conDiscosDe(series, unidad){
+    return series.map(function(s){
+      return { reps: s.reps, peso: aKilos(pesoReal(s.peso, unidad), unidad), hecho: false };
+    });
+  }
   function nuevaTarjetaEjercicio(name){
     // La misma tarjeta que llega de la base: la copia escrita a mano aquí se
     // había quedado sin el lápiz de cambiar el nombre.
     var caja = document.createElement('div');
-    caja.innerHTML = htmlEjercicio({ nombre: name, series: ultimasSeries(name) }, unidadDe(activeTab()));
+    caja.innerHTML = htmlEjercicio({ nombre: name, series: conDiscosDe(ultimasSeries(name), unidadDe(activeTab())) }, unidadDe(activeTab()));
     return caja.firstElementChild;
   }
 
@@ -1543,7 +1562,7 @@
     var ult = (SERIES_DE[llaveEjercicio(nombre)] || []).reduce(function(m, d){
       return !m || String(d.fecha) >= String(m.fecha) ? d : m;
     }, null);
-    return ((ult && ult.series) || []).map(function(s){
+    return ((ult && ult.series) || []).filter(Boolean).map(function(s){
       return { reps: s.reps, peso: s.peso, hecho: false };
     });
   }
@@ -2521,9 +2540,7 @@
     var nuevas = delLugar().map(diaEnDatos).map(function(d){
       return ponerPestana({ nuevo: idNuevo(), nombre: d.nombre, lugar: lugar, unidad: unidad,
         ejercicios: d.ejercicios.map(function(ej){
-          return { nombre: ej.nombre, series: ej.series.map(function(s){
-            return { reps: s.reps, peso: s.peso, hecho: false };
-          }) };
+          return { nombre: ej.nombre, series: conDiscosDe(ej.series, unidad) };
         }) }, addDayBtn);
     });
     irALugar(lugar);
@@ -2540,14 +2557,22 @@
     }
     saveCurrentDay();
     var act = activeTab();
+    var tocadas = Array.from(exList.querySelectorAll('.exercise-card')).map(function(c){
+      return c.hasAttribute('data-tocado');
+    });
     delLugar().forEach(function(t){
       var d = diaEnDatos(t);
       t.dataset.unidad = unidad;
       t.dataset.sucio = Date.now();
       var h = d.ejercicios.map(function(ej){ return htmlEjercicio(ej, unidad); }).join('');
       dayContent[t.dataset.day] = h;
-      if(t === act) loadDay(t);
     });
+    exList.innerHTML = dayContent[act.dataset.day];
+    Array.from(exList.querySelectorAll('.exercise-card')).forEach(function(c, i){
+      if(tocadas[i]) c.setAttribute('data-tocado', '1');
+    });
+    ponerReferencias();
+    marcarTodasLasNotas();
     guardarCopiaRutina();
     clearTimeout(relojUnidad);
     relojUnidad = setTimeout(function(){
@@ -2719,7 +2744,9 @@
   function juntarRutina(delServidor, sinSubir){
     var dias = delServidor.slice();
     sinSubir.forEach(function(d){
-      var alla = dias.filter(function(x){ return x.id === d.id || x.id === d.nuevo; })[0];
+      // `x.id` primero: dos días creados sin señal no tienen número ninguno de los
+      // dos, y se tomaban por el mismo. Solo sobrevivía el último.
+      var alla = dias.filter(function(x){ return x.id && (x.id === d.id || x.id === d.nuevo); })[0];
       if(!alla){
         // Un día con id que ya no está se borró desde otro sitio.
         if(!d.id) dias.push(d);
@@ -2739,6 +2766,8 @@
         ej.series.forEach(function(s){ if(!hay[s.id] || !ej.id) s.id = null; });
       });
       d.id = alla.id;
+      // Una copia de antes de que hubiera lugares no lo sabe: manda el servidor.
+      if(d.lugar === undefined){ d.lugar = alla.lugar; d.unidad = alla.unidad; }
       dias[dias.indexOf(alla)] = d;
     });
     return dias;

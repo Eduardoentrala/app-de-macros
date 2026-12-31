@@ -214,6 +214,18 @@ console.log('\nLo cambiado sin señal aguanta cerrar la app y sube solo');
   igual([reps(m, 0), reps(m, 2)], [7, 6], 'si la señal se va a medias, suben los dos días');
 }
 
+console.log('\nVarios días nuevos sin señal suben todos');
+{
+  const m = mundoNuevo();
+  let a = abrir(m); await a.cargar();
+  m.red = false;
+  for (const n of ['Brazos', 'Core', 'Cardio']) await a.guardar(a.nuevoDia(n, [ej(null, 'De ' + n, serie(null, 12, 15))]));
+  a = abrir(m); a.guardada();
+  m.red = true; a.subir(); await espera(80); await a.cargar();
+  igual(m.dias.map((d) => d.name), ['Empuje', 'Tirón', 'Pierna', 'Brazos', 'Core', 'Cardio'], 'los tres, no solo el último');
+  igual(nombres(a).slice(3), ['Brazos', 'Core', 'Cardio'], 'y se ven los tres');
+}
+
 console.log('\nUn día nuevo sin señal no se duplica');
 {
   const m = mundoNuevo();

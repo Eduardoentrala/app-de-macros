@@ -53,6 +53,8 @@ const FUENTE = [
   sacar('function seriesQueCuentan(series){'),
   sacar('function mejorSerie(series){'),
   APP.match(/function comparaSerie.*/)[0],
+  APP.match(/  function deSerie.*/)[0],
+  APP.slice(APP.indexOf('  var LIBRA = '), APP.indexOf('  function volumenDeSerie(')),
   sacar('function progresionDeFuerza(sesiones, desde, hasta, desdeAntes){'),
   sacar('function logroSusMacros(m){'),
   sacar('function armarSemana(f, crudos){'),

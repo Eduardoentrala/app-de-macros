@@ -6,7 +6,7 @@ let mal = 0;
 const ok = (c, q, x) => { if (!c) mal++; console.log((c ? '  ok  ' : '  FALLA  ') + q + (c ? '' : ' :: ' + JSON.stringify(x))); };
 const fn = (n) => { const i = APP.indexOf('  function ' + n + '('); if (i < 0) throw new Error(n);
   const l = APP.slice(i, APP.indexOf('\n', i)); return l.trim().endsWith('}') ? l : APP.slice(i, APP.indexOf('\n  }\n', i) + 5); };
-const NOMBRES = ['deSerie', 'aKilos', 'enUnidad', 'pesoDe', 'volumenEn', 'textoSerie', 'kg', 'escapar', 'htmlSerie', 'htmlEjercicio', 'diasEn',
+const NOMBRES = ['deSerie', 'aKilos', 'enUnidad', 'pesoDe', 'vieneDeLibras', 'pesoReal', 'mismoPeso', 'comparaSerie', 'bajoRespectoA', 'conDiscosDe', 'mejorSerie', 'diasMalos', 'juntarRutina', 'volumenEn', 'textoSerie', 'kg', 'escapar', 'htmlSerie', 'htmlEjercicio', 'diasEn',
   'seriesQueCuentan', 'comoTrabajo', 'cuantoSube', 'repsQueCuestaElDisco', 'rangoDeTrabajo', 'rangoAprendido', 'semanasSinSubir',
   'fechaDe', 'subioRespectoA', 'caidaDe', 'arrancaPesado', 'queTocaHoy'];
 const m = new Function('var LIBRA = 0.45359237, TOPE_REPS = 12;\n' + NOMBRES.map(fn).join('\n') + '\nreturn {' + NOMBRES.join(',') + '};')();
@@ -40,10 +40,25 @@ r = m.queTocaHoy(m.diasEn([{ fecha: '2027-01-04', series: [1, 2, 3].map(() => ({
 ok(r.peso === 50, 'viniendo de 20 kg de casa, a 50', r);
 r = m.queTocaHoy([{ fecha: '2027-01-04', series: [1, 2, 3].map(() => ({ peso: 20, reps: 12, hecho: true })) }], null, 'kg');
 ok(r.peso === 22.5, 'y en kilos sigue como siempre', r);
-r = m.queTocaHoy([{ fecha: '2027-01-04', series: [1, 2, 3].map(() => ({ peso: 20.41, reps: 12, hecho: true })) }], null, 'kg');
+r = m.queTocaHoy(m.diasEn([{ fecha: '2027-01-04', series: [1, 2, 3].map(() => ({ peso: 20.41, reps: 12, hecho: true })) }], 'kg'), null, 'kg');
 ok(r.tipo === 'peso' && r.peso === 22.5, 'y de las 45 lb del gimnasio, en casa a 22.5 kg y no a 22.9', r);
-r = m.queTocaHoy([{ fecha: '2027-01-04', series: [1, 2, 3].map(() => ({ peso: 20.41, reps: 8, hecho: true })) }], null, 'kg');
+r = m.queTocaHoy(m.diasEn([{ fecha: '2027-01-04', series: [1, 2, 3].map(() => ({ peso: 20.41, reps: 8, hecho: true })) }], 'kg'), null, 'kg');
 ok(r.tipo === 'reps' && r.peso === 20, 'ni pide 20.41 kg', r);
 ok(m.textoSerie({ peso: 20.41, reps: 8 }, 'lb') === '45 lb × 8' && m.textoSerie({ peso: 20, reps: 8 }) === '20 kg × 8', 'la gráfica también');
+console.log('\nCambiar de lugar no es subir ni bajar');
+const cambia = [];
+for (let kg = 1; kg <= 200; kg += 0.25) if (m.pesoReal(kg, 'kg') !== kg) cambia.push(kg);
+for (let lb = 1; lb <= 400; lb += 0.5) { const k = m.aKilos(lb, 'lb'); if (m.vieneDeLibras(k) && m.pesoReal(k, 'lb') !== lb) cambia.push(lb + ' lb'); }
+ok(!cambia.length, 'lo escrito en su unidad no se redondea', cambia.slice(0, 6));
+ok([20, 22.5, 25, 60].map((k) => m.pesoReal(k, 'lb')).join() === '45,50,55,130' && m.pesoReal(0, 'lb') === 0 && m.pesoReal(0.5, 'lb') > 0, 'los de casa, en discos de libras', [20, 22.5, 25, 60].map((k) => m.pesoReal(k, 'lb')));
+ok([45, 50, 135].map((l) => m.pesoReal(m.aKilos(l, 'lb'), 'kg')).join() === '20,22.5,60', 'y al revés');
+const S1 = (peso, reps) => ({ peso, reps });
+ok(m.comparaSerie(S1(22.5, 10), S1(22.68, 10)) === 0 && m.comparaSerie(S1(22.68, 10), S1(22.5, 12)) > 0, '22.5 kg y 50 lb empatan, y desempatan las reps');
+ok(m.comparaSerie(S1(60, 10), S1(60.5, 10)) > 0 && m.comparaSerie(S1(22.68, 10), S1(24.95, 10)) > 0, 'pero medio kilo más en kilos sí es subir, y 55 lb sobre 50 también');
+const volver = Object.fromEntries('abcd'.split('').map((n) => [n, [{ fecha: '2027-01-04', series: [{ ...S1(22.68, 10), hecho: true }] }, { fecha: '2027-01-11', series: [{ ...S1(22.5, 10), hecho: true }] }]]));
+ok(!Object.keys(m.diasMalos(volver)).length, 'el primer día de vuelta en casa no es un mal día');
+ok(m.conDiscosDe([S1(20, 10)], 'lb')[0].peso === 20.41 && m.conDiscosDe([S1(20, 10)], 'kg')[0].peso === 20, 'la copia del gimnasio sale en 45 lb, y en kilos igual que en casa');
+const viejo = m.juntarRutina([{ id: 'G', lugar: 'gimnasio', unidad: 'lb', cambiado: '2027-01-01', ejercicios: [] }], [{ id: 'G', sucio: Date.now(), nombre: 'x', ejercicios: [] }]);
+ok(viejo[0].lugar === 'gimnasio' && viejo[0].unidad === 'lb', 'una copia vieja del teléfono no saca el día del gimnasio');
 console.log(mal ? `\n${mal} MAL` : '\nTODO BIEN');
 process.exit(mal ? 1 : 0);

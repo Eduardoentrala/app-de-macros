@@ -8,7 +8,7 @@ let mal = 0;
 const ok = (c, n, p = '') => { console.log((c ? '  ok  ' : '  FALLA  ') + n + (c || !p ? '' : '\n         ' + p)); if (!c) mal++; };
 const trozo = APP.slice(APP.indexOf('// -- mes ('), APP.indexOf('// -- fin mes --'));
 const saca = (n) => { const i = APP.indexOf('  function ' + n + '('); return APP.slice(i, APP.indexOf('\n  }\n', i) + 5); };
-const vara = ['seriesQueCuentan', 'mejorSerie', 'llaveEjercicio', 'tendenciaDePeso'].map(saca).join('\n') + 'var DIAS_DE_TENDENCIA = 3;' + APP.match(/  function comparaSerie.*/)[0];
+const vara = ['seriesQueCuentan', 'mejorSerie', 'llaveEjercicio', 'tendenciaDePeso'].map(saca).join('\n') + 'var DIAS_DE_TENDENCIA = 3;' + APP.match(/  function comparaSerie.*/)[0] + '\n' + APP.match(/  function deSerie.*/)[0] + '\n' + APP.slice(APP.indexOf('  var LIBRA = '), APP.indexOf('  function volumenDeSerie('));
 const { cuentasDelMes } = new Function(vara + trozo + '; return { cuentasDelMes };')();
 const f = (d, m = '03') => `2027-${m}-${String(d).padStart(2, '0')}`;
 const dia = (d, P = 100, cal = 2000) => [{ entry_date: f(d), protein_g: P / 2, calories: cal / 2 }, { entry_date: f(d), protein_g: P / 2, calories: cal / 2 }];
