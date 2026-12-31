@@ -6,7 +6,7 @@ let mal = 0;
 const ok = (c, q, x) => { if (!c) mal++; console.log((c ? '  ok  ' : '  FALLA  ') + q + (c ? '' : ' :: ' + JSON.stringify(x))); };
 const fn = (n) => { const i = APP.indexOf('  function ' + n + '('); if (i < 0) throw new Error(n);
   const l = APP.slice(i, APP.indexOf('\n', i)); return l.trim().endsWith('}') ? l : APP.slice(i, APP.indexOf('\n  }\n', i) + 5); };
-const NOMBRES = ['deSerie', 'aKilos', 'enUnidad', 'pesoDe', 'vieneDeLibras', 'pesoReal', 'mismoPeso', 'comparaSerie', 'bajoRespectoA', 'conDiscosDe', 'mejorSerie', 'diasMalos', 'juntarRutina', 'volumenEn', 'volumenDe', 'volumenDeSerie', 'progresionDeFuerza', 'aplicarQueToca', 'textoSerie', 'kg', 'escapar', 'htmlSerie', 'htmlEjercicio', 'diasEn',
+const NOMBRES = ['deSerie', 'aKilos', 'enUnidad', 'pesoDe', 'vieneDeLibras', 'pesoReal', 'mismoPeso', 'comparaSerie', 'bajoRespectoA', 'conDiscosDe', 'mejorSerie', 'diasMalos', 'juntarRutina', 'volumenEn', 'volumenDe', 'volumenDeAntes', 'volumenDeSerie', 'progresionDeFuerza', 'aplicarQueToca', 'textoSerie', 'kg', 'escapar', 'htmlSerie', 'htmlEjercicio', 'diasEn',
   'seriesQueCuentan', 'comoTrabajo', 'cuantoSube', 'repsQueCuestaElDisco', 'rangoDeTrabajo', 'rangoAprendido', 'semanasSinSubir',
   'fechaDe', 'subioRespectoA', 'caidaDe', 'arrancaPesado', 'queTocaHoy'];
 const m = new Function('var LIBRA = 0.45359237, TOPE_REPS = 12;\n' + NOMBRES.map(fn).join('\n') + '\nreturn {' + NOMBRES.join(',') + '};')();
@@ -64,6 +64,9 @@ console.log('\nEl volumen y el progreso, entre casa y gimnasio');
 const tres = (peso, reps = 10) => [1, 2, 3].map(() => ({ peso, reps, hecho: true }));
 ok(m.volumenDe(tres(0), 'lb') === 30, '30 dominadas son 30 también en libras', m.volumenDe(tres(0), 'lb'));
 ok(m.volumenDe(m.diasEn([{ fecha: 'x', series: tres(40) }], 'lb')[0].series) === 2700 && m.volumenDe(tres(40.82), 'lb') === 2700, '40 kg de casa y 90 lb dan el mismo volumen: 2,700 y 2,700');
+ok(m.volumenDeAntes(tres(40), [40.82, 40.82, 40.82], 'lb') === 2700, 'de casa al gimnasio, el «antes» sale en sus discos');
+ok(m.volumenDeAntes(tres(20), [20, 20, 20], 'lb') === 1320 && m.volumenDe(tres(20), 'lb') === 1320, 'y una casa puesta en libras compara 44 con 44');
+ok(m.volumenDeAntes(tres(22.68), [22.5], 'kg') === 675 && m.volumenDeAntes([null, { reps: 5, peso: 22.5 }], [], 'kg') === 112.5, 'de vuelta en casa, 50 lb son 22.5 kg');
 const sesion = (f, peso) => ({ session_date: f, exercises: [{ nombre: 'Press', series: tres(peso) }] });
 const semana = (a, b) => m.progresionDeFuerza([sesion('2027-01-05', a), sesion('2027-01-12', b)], '2027-01-11', '2027-01-17', '2027-01-04');
 ok(semana(22.5, 22.68).iguales === 1 && semana(22.68, 22.5).iguales === 1, 'la semana de cambiar de lugar sale igual', [semana(22.5, 22.68), semana(22.68, 22.5)]);

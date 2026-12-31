@@ -1547,11 +1547,13 @@
       var nombre = el.childNodes[0].textContent.trim();
       var hist = HISTORIAL[llaveEjercicio(nombre)];
       if(hist && hist.length){
-        // Lo de la otra vez, en los discos de aquí: si se hizo en el otro lugar,
-        // el mismo peso no puede salir como «-1%».
         var u = card.dataset.unidad, l = SERIES_DE[llaveEjercicio(nombre)] || [];
-        var ult = l.length ? Math.round(volumenDe(diasEn(l.slice(-1), u)[0].series)) : 0;
-        card.setAttribute('data-prev-vol', ult || volumenEn(hist[hist.length - 1], u));
+        var pesos = Array.from(card.querySelectorAll('.sets-table tr')).map(function(tr){
+          var ins = tr.querySelectorAll('.set-input');
+          return ins.length < 2 ? null : pesoDe(ins[1], u);
+        });
+        card.setAttribute('data-prev-vol', (l.length && volumenDeAntes(l[l.length - 1].series, pesos, u)) ||
+                                           volumenEn(hist[hist.length - 1], u));
       }
       else card.removeAttribute('data-prev-vol');
       try{ pintarQueToca(card, nombre, malos); }
@@ -1565,6 +1567,14 @@
     return series.map(function(s){
       return { reps: s.reps, peso: aKilos(pesoReal(s.peso, unidad), unidad), hecho: false };
     });
+  }
+  // Lo de la otra vez, en los discos de aquí: si se hizo en el otro lugar, el mismo
+  // peso no puede salir como «-1%». El que está tal cual en la tarjeta se deja como
+  // se ve ahí: 20 kg en una casa puesta en libras son 44, no 45.
+  function volumenDeAntes(series, pesos, unidad){
+    return volumenDe((series || []).filter(Boolean).map(function(s){
+      return pesos.indexOf(s.peso) >= 0 ? s : conDiscosDe([s], unidad)[0];
+    }), unidad);
   }
   function nuevaTarjetaEjercicio(name){
     // La misma tarjeta que llega de la base: la copia escrita a mano aquí se
@@ -2548,12 +2558,27 @@
     dayContent[t.dataset.day] = d.ejercicios.map(function(ej){ return htmlEjercicio(ej, d.unidad); }).join('');
     return t;
   }
+  // De vuelta se abre donde se dejó: quien entrena en casa y se asoma al gimnasio
+  // no puede regresar a otro día, que «Guardar» guarda el que se ve.
+  var DEJADO = {};
+  function diaAlQueVolver(k){
+    var suyos = lasPestanas().filter(function(t){ return (t.dataset.lugar || '') === k; });
+    var entrena = diaEntrenando();
+    if(suyos.indexOf(entrena) >= 0) return entrena;
+    return suyos.filter(function(t){
+      return DEJADO[k] && (t.dataset.id === DEJADO[k] || t.dataset.nuevo === DEJADO[k]);
+    })[0] || siguienteDia(suyos) || suyos[0];
+  }
   function irALugar(k){
     if(k === LUGAR) return;
     saveCurrentDay();
+    var de = activeTab();
+    if(de) DEJADO[LUGAR] = de.dataset.id || de.dataset.nuevo;
     LUGAR = k;
     recordarLugar();
-    abrirDia(siguienteDia(delLugar()) || delLugar()[0]);
+    abrirDia(diaAlQueVolver(k));
+    // El interruptor no se desliza y la lista sí: sin esto se quedaba a la mitad.
+    dayTabs.closest('.scroll').scrollTop = 0;
     refrescarFlechas();
   }
   function guardarVarios(tabs){
@@ -2582,7 +2607,7 @@
     toast('toastRutina', 'Lista tu rutina de ' + lugar + (copiar ? '. Cambia lo que haga falta.' : '. Agrega tus ejercicios.'));
   }
   // Quien ya entrenaba en gimnasio: su rutina de siempre es esa.
-  function laQueTengoEs(lugar){
+  function laQueTengoEs(lugar, unidad){
     if(lugares().join() !== '') return;
     saveCurrentDay();
     var tabs = delLugar();
@@ -2590,7 +2615,8 @@
     LUGAR = lugar;
     recordarLugar();
     pintarLugares();
-    guardarVarios(tabs);
+    // Lo que decía la hoja. Si ya estaba así, solo se guarda el lugar.
+    if(unidadDe(tabs[0]) !== unidad) cambiarUnidad(unidad); else guardarVarios(tabs);
   }
   // Mismo peso, escrito en la otra unidad. Se sube cuando deja de tocarse; si se
   // cierra antes, la copia del teléfono sabe que esos días faltan.
@@ -2673,7 +2699,7 @@
       return;
     }
     lugarSheet.classList.remove('open');
-    if(b.id === 'lugarYaEs') laQueTengoEs(lugarNuevo);
+    if(b.id === 'lugarYaEs') laQueTengoEs(lugarNuevo, unidadNueva);
     else crearRutinaEn(lugarNuevo, unidadNueva, b.id === 'lugarCopia');
   });
 

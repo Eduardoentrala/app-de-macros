@@ -737,6 +737,9 @@
 [data-view="rutina"] #lugarFila{margin:4px 16px 6px;flex:none;}
 [data-view="rutina"] #lugarFila[hidden]{display:none;}
 [data-view="rutina"] #lugarFila button{padding:12px 0;font-size:15px;}
+/* Mientras pregunta si borra, solo la pregunta: con un nombre largo empujaba a
+   los otros dos fuera de la pantalla. */
+[data-view="rutina"] .day-actions:has(.confirmando) button:not(.confirmando){display:none;}
 [data-view="rutina"] .day-actions{
   display:flex;gap:16px;justify-content:flex-end;margin:4px 18px 10px;
 }
