@@ -228,7 +228,7 @@ console.log('\n— El porcentaje se mueve mientras entrenas —');
   // la rutina se reconstruye desde la base y ese atributo no se reponía, así
   // que recalcCard salía por "no hay sesión anterior" y no enseñaba nada.
   const iRef = APP.indexOf('function ponerReferencias(');
-  const ref = iRef > 0 ? APP.slice(iRef, iRef + 900) : '';
+  const ref = iRef > 0 ? APP.slice(iRef, iRef + 1700) : '';
   check('la referencia se repone al cargar', iRef > 0);
   // POR LA LLAVE, no por el nombre tal cual: tres ejercicios suyos tenian
   // el historial partido en dos por un espacio o una letra de mas.
@@ -387,7 +387,7 @@ console.log('\n— Las palomitas se apagan al guardar la sesión —');
   // Marcan "esta serie ya la hice HOY", no "este ejercicio lleva palomita
   // para siempre". Si sobreviven, la próxima sesión empieza con todo dado
   // por hecho y dejan de significar nada.
-  const i = APP.indexOf("getElementById('saveSessionBtn')");
+  const i = APP.indexOf("getElementById('saveSessionBtn').addEventListener");
   // La ventana se mide a ojo sobre una funcion larga, asi que crece con
   // ella: al meterle el guardado de las series se quedo corta y las tres
   // comprobaciones de orden de abajo fallaron sin que nada estuviera mal.

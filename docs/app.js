@@ -736,22 +736,29 @@
   function volumenEn(kilos, unidad){
     return unidad === 'lb' ? Math.round(kilos / LIBRA) : kilos;
   }
+  // El volumen como se ve en la tarjeta. Serie por serie y no el total por 2.2:
+  // sin lastre son repeticiones, y 30 dominadas no son 66 de nada.
+  function volumenDe(series, unidad){
+    return Math.round((series || []).reduce(function(t, s){
+      return s ? t + volumenDeSerie(Number(s.reps) || 0, enUnidad(Number(s.peso) || 0, unidad)) : t;
+    }, 0) * 100) / 100;
+  }
 
   function volumenDeSerie(reps, peso){
     return peso > 0 ? reps * peso : reps;
   }
 
   function recalcCard(card){
-    var vol = 0;
+    var series = [];
     Array.from(card.querySelectorAll('.sets-table tr')).forEach(function(tr){
       var inputs = tr.querySelectorAll('.set-input');
       if(inputs.length < 2) return;
-      var reps = deSerie(inputs[0].value), peso = pesoDe(inputs[1], card.dataset.unidad);
-      vol += volumenDeSerie(reps, peso);
+      series.push({ reps: deSerie(inputs[0].value), peso: pesoDe(inputs[1], card.dataset.unidad) });
     });
+    var vol = volumenDe(series, card.dataset.unidad);
 
     var volNum = card.querySelector('.vol-num');
-    if(volNum) volNum.textContent = volumenEn(vol, card.dataset.unidad).toLocaleString('es-MX');
+    if(volNum) volNum.textContent = vol.toLocaleString('es-MX');
 
     var badge = card.querySelector('.ex-delta');
     var prevEl = card.querySelector('.ex-vol .prev');
@@ -765,7 +772,7 @@
       return;
     }
 
-    if(prevEl) prevEl.textContent = 'antes ' + volumenEn(prev, card.dataset.unidad).toLocaleString('es-MX');
+    if(prevEl) prevEl.textContent = 'antes ' + prev.toLocaleString('es-MX');
     if(!badge) return;
 
     // ---- El porcentaje, en vivo y solo mientras entrenas ----
@@ -1462,6 +1469,11 @@
       var u = card.dataset.unidad;
       return pesoReal(pesoDe(tr.querySelectorAll('.set-input')[1], u), u) === desde;
     });
+    // La última vez pudo ser en el otro lugar y con otro peso: entonces, las que
+    // llevan lastre, y no las que se hacen con el cuerpo.
+    if(!suyas.length && desde > 0) suyas = filas.filter(function(tr){
+      return Number(tr.querySelectorAll('.set-input')[1].value) > 0;
+    });
     (suyas.length ? suyas : filas).forEach(function(tr){
       var ins = tr.querySelectorAll('.set-input');
       ins[0].value = reps;
@@ -1534,7 +1546,13 @@
       if(!el) return;
       var nombre = el.childNodes[0].textContent.trim();
       var hist = HISTORIAL[llaveEjercicio(nombre)];
-      if(hist && hist.length) card.setAttribute('data-prev-vol', hist[hist.length - 1]);
+      if(hist && hist.length){
+        // Lo de la otra vez, en los discos de aquí: si se hizo en el otro lugar,
+        // el mismo peso no puede salir como «-1%».
+        var u = card.dataset.unidad, l = SERIES_DE[llaveEjercicio(nombre)] || [];
+        var ult = l.length ? Math.round(volumenDe(diasEn(l.slice(-1), u)[0].series)) : 0;
+        card.setAttribute('data-prev-vol', ult || volumenEn(hist[hist.length - 1], u));
+      }
       else card.removeAttribute('data-prev-vol');
       try{ pintarQueToca(card, nombre, malos); }
       catch(e){ esconderConsejo(card); apuntarFallo('que_toca_hoy', e); }
@@ -2488,18 +2506,33 @@
   function nombreLugar(k){
     if(k) return NOMBRE_LUGAR[k];
     var hay = lugares();
-    if(hay.indexOf('casa') >= 0 && hay.indexOf('gimnasio') >= 0) return 'La de antes';
-    return hay.indexOf('casa') >= 0 ? 'Gimnasio' : hay.indexOf('gimnasio') >= 0 ? 'Casa' : 'Mi rutina';
+    if(hay.indexOf('casa') < 0) return 'Casa';
+    return hay.indexOf('gimnasio') >= 0 ? 'La de antes' : 'Gimnasio';
+  }
+  // Con qué nombre está guardada la de ese lado, o null si no hay.
+  function claveDe(lado){
+    var hay = lugares();
+    if(hay.indexOf(lado) >= 0) return lado;
+    return hay.indexOf('') >= 0 && nombreLugar('') === NOMBRE_LUGAR[lado] ? '' : null;
   }
   function recordarLugar(){ if(sesion && sesion.user) escribirCopia(LUGAR_KEY, LUGAR); }
   function pintarLugares(){
-    var fila = document.getElementById('lugarFila'), hay = lugares();
     lasPestanas().forEach(function(t){ t.hidden = (t.dataset.lugar || '') !== LUGAR; });
-    fila.hidden = hay.length < 2;
-    fila.innerHTML = hay.length < 2 ? '' : hay.map(function(k){
-      return '<button data-lugar="' + k + '"' + (k === LUGAR ? ' class="active"' : '') + '>' +
-             nombreLugar(k) + '</button>';
-    }).join('');
+    // Siempre las dos: la que aún no existe lleva un «+», como «+ día».
+    var boton = function(k, lado, nombre){
+      return '<button data-lado="' + lado + '" aria-pressed="' + (k === LUGAR) + '"' +
+             (k === LUGAR ? ' class="active"' : '') + '>' + (k === null ? '+ ' : '') + nombre + '</button>';
+    };
+    var casa = claveDe('casa'), gim = claveDe('gimnasio');
+    var fila = document.getElementById('lugarFila');
+    fila.hidden = !RUTINA_CARGADA && !RUTINA_DE_COPIA;
+    fila.innerHTML = boton(casa, 'casa', 'Casa') + boton(gim, 'gimnasio', 'Gimnasio') +
+      (nombreLugar('') === 'La de antes' && lugares().indexOf('') >= 0 ? boton('', '', 'La de antes') : '');
+    document.getElementById('lugarBtn').textContent =
+      'Pesos en ' + (unidadDe(delLugar()[0]) === 'lb' ? 'libras' : 'kilos');
+    var guardar = document.getElementById('saveSessionBtn');
+    guardar.textContent = 'Guardar sesión' +
+      (lugares().length > 1 && nombreLugar(LUGAR) !== 'La de antes' ? ' de ' + nombreLugar(LUGAR).toLowerCase() : '');
   }
   function ponerPestana(d, antesDe){
     var t = document.createElement('button');
@@ -2530,14 +2563,15 @@
       });
     });
   }
-  // La otra empieza como copia: cambiar tres ejercicios es menos que armar cinco días.
-  function crearRutinaEn(lugar, unidad){
+  // La otra empieza vacía o como copia, a elegir. Son dos rutinas aparte; lo que
+  // se entrena en cualquiera cuenta igual para los días, las calorías y el progreso.
+  function crearRutinaEn(lugar, unidad, copiar){
     if(!RUTINA_CARGADA && !RUTINA_DE_COPIA){
       toast('toastRutina', 'Espera a que cargue tu rutina'); return;
     }
-    if(lugares().indexOf(lugar) >= 0) return;
+    if(claveDe(lugar) !== null) return;
     saveCurrentDay();
-    var nuevas = delLugar().map(diaEnDatos).map(function(d){
+    var nuevas = (copiar ? delLugar().map(diaEnDatos) : [{ nombre: 'Día 1', ejercicios: [] }]).map(function(d){
       return ponerPestana({ nuevo: idNuevo(), nombre: d.nombre, lugar: lugar, unidad: unidad,
         ejercicios: d.ejercicios.map(function(ej){
           return { nombre: ej.nombre, series: conDiscosDe(ej.series, unidad) };
@@ -2545,7 +2579,18 @@
     });
     irALugar(lugar);
     guardarVarios(nuevas);
-    toast('toastRutina', 'Lista tu rutina de ' + (lugar === 'casa' ? 'casa' : 'gimnasio') + '. Cambia lo que haga falta.');
+    toast('toastRutina', 'Lista tu rutina de ' + lugar + (copiar ? '. Cambia lo que haga falta.' : '. Agrega tus ejercicios.'));
+  }
+  // Quien ya entrenaba en gimnasio: su rutina de siempre es esa.
+  function laQueTengoEs(lugar){
+    if(lugares().join() !== '') return;
+    saveCurrentDay();
+    var tabs = delLugar();
+    tabs.forEach(function(t){ t.dataset.lugar = lugar; });
+    LUGAR = lugar;
+    recordarLugar();
+    pintarLugares();
+    guardarVarios(tabs);
   }
   // Mismo peso, escrito en la otra unidad. Se sube cuando deja de tocarse; si se
   // cierra antes, la copia del teléfono sabe que esos días faltan.
@@ -2571,6 +2616,7 @@
     Array.from(exList.querySelectorAll('.exercise-card')).forEach(function(c, i){
       if(tocadas[i]) c.setAttribute('data-tocado', '1');
     });
+    pintarLugares();
     ponerReferencias();
     marcarTodasLasNotas();
     guardarCopiaRutina();
@@ -2580,26 +2626,35 @@
     }, 900);
   }
   document.getElementById('lugarFila').addEventListener('click', function(e){
-    var b = e.target.closest('[data-lugar]');
-    if(b){ yaEligioDia(); irALugar(b.dataset.lugar); }
+    var b = e.target.closest('[data-lado]');
+    if(!b) return;
+    reposarBorrado();
+    yaEligioDia();
+    var k = b.dataset.lado ? claveDe(b.dataset.lado) : '';
+    if(k !== null){ irALugar(k); return; }
+    lugarNuevo = b.dataset.lado;
+    unidadNueva = lugarNuevo === 'gimnasio' ? 'lb' : 'kg';
+    pintarHojaLugar();
+    lugarSheet.classList.add('open');
   });
 
-  var lugarSheet = document.getElementById('lugarSheet'), lugarNuevo = '';
+  // Una hoja para dos cosas: armar la del otro lado, o cambiar kilos y libras.
+  var lugarSheet = document.getElementById('lugarSheet'), lugarNuevo = '', unidadNueva = 'kg';
   function pintarHojaLugar(){
-    var hay = lugares(), u = unidadDe(delLugar()[0]);
-    document.getElementById('lugarInicio').hidden = !!lugarNuevo;
-    document.getElementById('lugarUnidad').hidden = !lugarNuevo;
-    document.getElementById('lugarCual').textContent = hay.length > 1
-      ? 'Los pesos de ' + nombreLugar(LUGAR).toLowerCase() + ' están en' : 'Tus pesos están en';
+    var pon = function(id, t){ document.getElementById(id).textContent = t; };
+    var aqui = nombreLugar(LUGAR).toLowerCase(), u = lugarNuevo ? unidadNueva : unidadDe(delLugar()[0]);
+    pon('lugarTitulo', lugarNuevo ? 'Tu rutina de ' + lugarNuevo : 'Pesos de ' + aqui);
+    pon('lugarPista', lugarNuevo
+      ? 'Va aparte: la de ' + aqui + ' no se toca. Tus días entrenados, tus calorías y tu progreso cuentan juntos.'
+      : 'Solo cambia cómo se escriben aquí. La app convierte sola y tu progreso sigue siendo uno.');
+    pon('lugarCual', 'Los pesos ' + (lugarNuevo === 'gimnasio' ? 'del gimnasio' : 'de ' + (lugarNuevo || aqui)) + ' están en');
     Array.from(document.getElementById('lugarKgLb').children).forEach(function(b){
       b.classList.toggle('active', b.dataset.unidad === u);
     });
-    document.getElementById('lugarOtra').hidden = hay.length > 1;
-    ['casa', 'gimnasio'].forEach(function(k){
-      document.getElementById('lugarCrear_' + k).hidden = hay.indexOf(k) >= 0;
-    });
-    document.getElementById('lugarPregunta').textContent =
-      '¿En qué vienen los pesos ' + (lugarNuevo === 'casa' ? 'de tu casa?' : 'del gimnasio?');
+    document.getElementById('lugarOtra').hidden = !lugarNuevo;
+    pon('lugarCopia', 'Copiar la de ' + aqui);
+    pon('lugarYaEs', 'La que ya tengo es la de ' + lugarNuevo);
+    document.getElementById('lugarYaEs').hidden = lugares().join() !== '';
   }
   document.getElementById('lugarBtn').addEventListener('click', function(){
     reposarBorrado();
@@ -2609,14 +2664,17 @@
   });
   lugarSheet.addEventListener('click', function(e){
     if(e.target === lugarSheet){ lugarSheet.classList.remove('open'); return; }
-    var crear = e.target.closest('[data-crear]'), u = e.target.closest('[data-unidad]');
-    if(crear){ lugarNuevo = crear.dataset.crear; pintarHojaLugar(); return; }
-    if(!u) return;
+    var b = e.target.closest('button');
+    if(!b) return;
     yaEligioDia();
-    if(lugarNuevo){
-      lugarSheet.classList.remove('open');
-      crearRutinaEn(lugarNuevo, u.dataset.unidad);
-    } else { cambiarUnidad(u.dataset.unidad); pintarHojaLugar(); }
+    if(b.dataset.unidad){
+      if(lugarNuevo) unidadNueva = b.dataset.unidad; else cambiarUnidad(b.dataset.unidad);
+      pintarHojaLugar();
+      return;
+    }
+    lugarSheet.classList.remove('open');
+    if(b.id === 'lugarYaEs') laQueTengoEs(lugarNuevo);
+    else crearRutinaEn(lugarNuevo, unidadNueva, b.id === 'lugarCopia');
   });
 
   function lasPestanas(){ return Array.from(dayTabs.querySelectorAll('.day-tab:not(.add)')); }
@@ -2670,7 +2728,8 @@
     });
     dias.forEach(function(d){ ponerPestana(d, nuevo || addDayBtn); });
     var tabs = lasPestanas();
-    if(!nuevo) abrirDia(diaEntrenando() || tabs.filter(function(t){
+    if(nuevo) pintarLugares();
+    else abrirDia(diaEntrenando() || tabs.filter(function(t){
       return cual && (t.dataset.id === cual || t.dataset.nuevo === cual);
     })[0] || delLugar()[0] || tabs[0]);
     refrescarFlechas();
@@ -3044,6 +3103,7 @@
     .then(function(){
       if(trayendoRutina === esta) trayendoRutina = null;
       RUTINA_CARGADA = true; RUTINA_DE_COPIA = false;
+      pintarLugares();
       guardarCopiaRutina();
       subirPendientes();
       pintarPendientes();
@@ -3217,7 +3277,7 @@
     var resumen = document.getElementById('grafResumen');
     document.getElementById('grafTitulo').textContent = nombre;
     // Con ligas y peso corporal el peso no se mueve: ahí se mira cuántas.
-    var conPeso = pts.some(function(p){ return p.peso !== pts[0].peso; });
+    var conPeso = pts.some(function(p){ return !mismoPeso(p.peso, pts[0].peso); });
     document.getElementById('grafPista').textContent =
       'Tu mejor serie de cada día, en ' + (!conPeso ? 'repeticiones.' : unidad === 'lb' ? 'libras.' : 'kilos.');
     if(pts.length < 2){
@@ -9529,7 +9589,7 @@
         // falla y esta se queda puesta, el porcentaje en vivo compara contra
         // una sesión que no existe.
         refsAntes.push({ card: c, valor: c.getAttribute('data-prev-vol') });
-        c.setAttribute('data-prev-vol', vol);   // la próxima sesión compara contra esta
+        c.setAttribute('data-prev-vol', volumenDe(series, c.dataset.unidad));   // la próxima sesión compara contra esta
         detalle.push({ nombre: nombre, volumen: vol, series: series });
         total += vol;
       }
@@ -9674,7 +9734,7 @@
       pintarDiasHechos();
       toast('toastRutina', (opciones && opciones.sola
         ? 'Llevabas dos horas: guardé tu sesión sola · '
-        : 'Sesión guardada · ') + mil(volumenEn(total, unidadDe(tab))) + (unidadDe(tab) === 'lb' ? ' lb' : ' kg') + ' de volumen');
+        : 'Sesión guardada · ') + mil(Math.round(detalle.reduce(function(t, d){ return t + volumenDe(d.series, unidadDe(tab)); }, 0))) + (unidadDe(tab) === 'lb' ? ' lb' : ' kg') + ' de volumen');
     })['catch'](function(e){
       guardandoSesion = false;
 
@@ -24767,7 +24827,7 @@
           var mejor = 0, mejorR = 0, sinSubir = 0;
           for(var j = 0; j < 4; j++){
             if(!w[j].p) continue;
-            if(w[j].p > mejor || (w[j].p === mejor && w[j].r > mejorR)){
+            if(comparaSerie({ peso: mejor, reps: mejorR }, { peso: w[j].p, reps: w[j].r }) > 0){
               mejor = w[j].p; mejorR = w[j].r; sinSubir = 0;
             }
             else sinSubir++;
@@ -24775,7 +24835,8 @@
 
           return {
             nombre: n,
-            peso: ahora.p, peso_antes: antes.p,
+            // 22.5 kg en casa y 50 lb en el gimnasio son el mismo peso, no una subida.
+            peso: ahora.p, peso_antes: antes.p && mismoPeso(antes.p, ahora.p) ? ahora.p : antes.p,
             vol: Math.round(ahora.v), vol_antes: Math.round(antes.v),
             semanas_sin_subir: sinSubir,
             // ESTRENO, y no una subida. Sin esto, un ejercicio que se añade
@@ -25656,9 +25717,7 @@
 
     // ¿Es `b` mejor serie que `a`? Más peso; a igual peso, más repeticiones.
     var mejorDe = function(a, b){
-      if(!a) return b;
-      if(b.peso !== a.peso) return b.peso > a.peso ? b : a;
-      return b.reps > a.reps ? b : a;
+      return !a || comparaSerie(a, b) > 0 ? b : a;
     };
 
     var ahora = {}, antes = {};
@@ -25684,8 +25743,9 @@
     Object.keys(ahora).forEach(function(n){
       var a = antes[n], b = ahora[n];
       if(!a || !b) return;                         // no estaba: no se juzga
-      if(b.peso > a.peso || (b.peso === a.peso && b.reps > a.reps)) subieron++;
-      else if(b.peso < a.peso || (b.peso === a.peso && b.reps < a.reps)) bajaron++;
+      var c = comparaSerie(a, b);
+      if(c > 0) subieron++;
+      else if(c < 0) bajaron++;
       else iguales++;
     });
     if(!subieron && !iguales && !bajaron) return null;

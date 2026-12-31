@@ -127,7 +127,7 @@ function abrir(m, quien = 'u1') {
     function traducirError(x){ return x; }
     function llaveEjercicio(n){ return n.toLowerCase(); }
     function toast(a, t){ m.avisos.push(t); }
-    function apuntarFallo(){} function pintarPendientes(){}
+    function apuntarFallo(){} function pintarPendientes(){} function pintarLugares(){}
     function cargarNotas(){} function ponerReferencias(){}
     ${DE_VERDAD}
     return {

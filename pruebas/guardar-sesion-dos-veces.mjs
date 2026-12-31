@@ -111,7 +111,7 @@ function montar({ filasQueYaHay = [], fallaLaConsulta = false,
     iso: (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
                 '-' + String(d.getDate()).padStart(2, '0'),
     deSerie: (v) => Math.min(1000, Math.max(0, Number(v) || 0)), volumenDeSerie: (reps, peso) => reps * peso,
-    pesoDe: (c) => Math.min(1000, Math.max(0, Number(c.value) || 0)), volumenEn: (v) => v, unidadDe: () => 'kg',
+    pesoDe: (c) => Math.min(1000, Math.max(0, Number(c.value) || 0)), volumenDe: (l) => l.reduce((t, s) => t + (s.peso > 0 ? s.reps * s.peso : s.reps), 0), unidadDe: () => 'kg',
     activeTab: () => ({ dataset: { id: 'dia-empuje' }, textContent: 'Empuje' }),
     saveCurrentDay: () => {},
     pintarEjercicio: () => {},

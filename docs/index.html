@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = '7032fbd99a';
+    var SELLO = 'ae13768b22';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1815,8 +1815,9 @@
                         <button class="chip" id="timerChip" aria-label="Descanso entre series"><svg><use href="#i-reloj"/></svg><span class="t">3:00</span></button>
           </div>
         </div>
+        <!-- Fuera de lo que se desliza: siempre a la vista en cuál estás. -->
+        <div class="segmented" id="lugarFila" role="group" aria-label="Dónde entrenas" hidden></div>
         <div class="scroll" style="position:relative;">
-          <div class="segmented" id="lugarFila" hidden></div>
           <div class="scroller-bar">
           <button class="sc-arrow" data-scroll="dayTabs" data-dir="-1" aria-label="Ver días anteriores">‹</button>
           <div class="day-tabs" id="dayTabs">
@@ -1830,7 +1831,7 @@
           <button class="sc-arrow" data-scroll="dayTabs" data-dir="1" aria-label="Ver más días">›</button>
           </div>
           <div class="day-actions">
-            <button class="btn-rename" id="lugarBtn">Casa / gimnasio</button>
+            <button class="btn-rename" id="lugarBtn">Pesos en kilos</button>
             <button class="btn-rename" id="renameDayBtn">Renombrar</button>
             <button class="btn-delete-day" id="deleteDayBtn">Borrar día</button>
           </div>
@@ -1952,25 +1953,18 @@
 
         <div class="sheet-backdrop" id="lugarSheet">
           <div class="sheet">
-            <div id="lugarInicio">
-              <h4>Casa y gimnasio</h4>
-              <p class="hint" id="lugarCual">Tus pesos están en</p>
-              <div class="segmented" id="lugarKgLb">
-                <button data-unidad="kg">Kilos</button>
-                <button data-unidad="lb">Libras</button>
-              </div>
-              <div id="lugarOtra">
-                <p class="hint">¿Vas a entrenar en otro lugar? Se copian tus días para que solo cambies lo que haga falta. La rutina que tienes se queda igual.</p>
-                <button class="btn-primary" id="lugarCrear_gimnasio" data-crear="gimnasio">Crear la de gimnasio</button>
-                <button class="btn-outline" id="lugarCrear_casa" data-crear="casa">Crear la de casa</button>
-              </div>
-              <p class="hint">Si cambia el equipo (de ligas a polea, por ejemplo), ponle otro nombre al ejercicio: el progreso se sigue por el nombre.</p>
+            <h4 id="lugarTitulo">Tu rutina de gimnasio</h4>
+            <p class="hint" id="lugarPista"></p>
+            <p class="hint" id="lugarCual">Tus pesos están en</p>
+            <div class="segmented" id="lugarKgLb">
+              <button data-unidad="kg">Kilos</button>
+              <button data-unidad="lb">Libras</button>
             </div>
-            <div id="lugarUnidad" hidden>
-              <h4 id="lugarPregunta">¿En qué vienen los pesos del gimnasio?</h4>
-              <p class="hint">Tu historial es uno solo: la app convierte sola, y puedes cambiarlo después.</p>
-              <button class="btn-primary" data-unidad="lb">En libras</button>
-              <button class="btn-outline" data-unidad="kg">En kilos</button>
+            <div id="lugarOtra">
+              <button class="btn-primary" id="lugarVacia">Empezar vacía</button>
+              <button class="btn-outline" id="lugarCopia">Copiar la de casa</button>
+              <button class="btn-outline" id="lugarYaEs">La que ya tengo es la de gimnasio</button>
+              <p class="hint">Si cambia el equipo (de ligas a polea, por ejemplo), ponle otro nombre al ejercicio: el progreso se sigue por el nombre.</p>
             </div>
           </div>
         </div>
@@ -3198,7 +3192,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = '7032fbd99a';
+    var SELLO = 'ae13768b22';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

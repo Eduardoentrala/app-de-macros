@@ -53,7 +53,7 @@ const iso = (d) => d.getFullYear() + '-' +
 // Día 0 = el lunes de hace 4 semanas.
 const dia = (n) => iso(new Date(ANCLA.getTime() + (n - 28) * 86400000));
 
-const calcular = new Function('filas', 'anclaSemana', 'isoDe', CALCULO + '; return ejercicios;');
+const calcular = new Function('filas', 'anclaSemana', 'isoDe', APP.match(/  function deSerie.*/)[0] + '\n' + APP.slice(APP.indexOf('  var LIBRA = '), APP.indexOf('  function volumenDeSerie(')) + APP.match(/  function comparaSerie.*/)[0] + '\n' + CALCULO + '; return ejercicios;');
 
 // ------------------------------------------------------------------
 console.log('\nDistingue el que sube del que se atora');

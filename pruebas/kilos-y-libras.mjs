@@ -6,7 +6,7 @@ let mal = 0;
 const ok = (c, q, x) => { if (!c) mal++; console.log((c ? '  ok  ' : '  FALLA  ') + q + (c ? '' : ' :: ' + JSON.stringify(x))); };
 const fn = (n) => { const i = APP.indexOf('  function ' + n + '('); if (i < 0) throw new Error(n);
   const l = APP.slice(i, APP.indexOf('\n', i)); return l.trim().endsWith('}') ? l : APP.slice(i, APP.indexOf('\n  }\n', i) + 5); };
-const NOMBRES = ['deSerie', 'aKilos', 'enUnidad', 'pesoDe', 'vieneDeLibras', 'pesoReal', 'mismoPeso', 'comparaSerie', 'bajoRespectoA', 'conDiscosDe', 'mejorSerie', 'diasMalos', 'juntarRutina', 'volumenEn', 'textoSerie', 'kg', 'escapar', 'htmlSerie', 'htmlEjercicio', 'diasEn',
+const NOMBRES = ['deSerie', 'aKilos', 'enUnidad', 'pesoDe', 'vieneDeLibras', 'pesoReal', 'mismoPeso', 'comparaSerie', 'bajoRespectoA', 'conDiscosDe', 'mejorSerie', 'diasMalos', 'juntarRutina', 'volumenEn', 'volumenDe', 'volumenDeSerie', 'progresionDeFuerza', 'aplicarQueToca', 'textoSerie', 'kg', 'escapar', 'htmlSerie', 'htmlEjercicio', 'diasEn',
   'seriesQueCuentan', 'comoTrabajo', 'cuantoSube', 'repsQueCuestaElDisco', 'rangoDeTrabajo', 'rangoAprendido', 'semanasSinSubir',
   'fechaDe', 'subioRespectoA', 'caidaDe', 'arrancaPesado', 'queTocaHoy'];
 const m = new Function('var LIBRA = 0.45359237, TOPE_REPS = 12;\n' + NOMBRES.map(fn).join('\n') + '\nreturn {' + NOMBRES.join(',') + '};')();
@@ -60,5 +60,30 @@ ok(!Object.keys(m.diasMalos(volver)).length, 'el primer día de vuelta en casa n
 ok(m.conDiscosDe([S1(20, 10)], 'lb')[0].peso === 20.41 && m.conDiscosDe([S1(20, 10)], 'kg')[0].peso === 20, 'la copia del gimnasio sale en 45 lb, y en kilos igual que en casa');
 const viejo = m.juntarRutina([{ id: 'G', lugar: 'gimnasio', unidad: 'lb', cambiado: '2027-01-01', ejercicios: [] }], [{ id: 'G', sucio: Date.now(), nombre: 'x', ejercicios: [] }]);
 ok(viejo[0].lugar === 'gimnasio' && viejo[0].unidad === 'lb', 'una copia vieja del teléfono no saca el día del gimnasio');
+console.log('\nEl volumen y el progreso, entre casa y gimnasio');
+const tres = (peso, reps = 10) => [1, 2, 3].map(() => ({ peso, reps, hecho: true }));
+ok(m.volumenDe(tres(0), 'lb') === 30, '30 dominadas son 30 también en libras', m.volumenDe(tres(0), 'lb'));
+ok(m.volumenDe(m.diasEn([{ fecha: 'x', series: tres(40) }], 'lb')[0].series) === 2700 && m.volumenDe(tres(40.82), 'lb') === 2700, '40 kg de casa y 90 lb dan el mismo volumen: 2,700 y 2,700');
+const sesion = (f, peso) => ({ session_date: f, exercises: [{ nombre: 'Press', series: tres(peso) }] });
+const semana = (a, b) => m.progresionDeFuerza([sesion('2027-01-05', a), sesion('2027-01-12', b)], '2027-01-11', '2027-01-17', '2027-01-04');
+ok(semana(22.5, 22.68).iguales === 1 && semana(22.68, 22.5).iguales === 1, 'la semana de cambiar de lugar sale igual', [semana(22.5, 22.68), semana(22.68, 22.5)]);
+ok(semana(22.5, 25).subieron === 1 && semana(22.68, 24.95).subieron === 1 && semana(25, 22.5).bajaron === 1, 'y subir o bajar de verdad se sigue viendo');
+{
+  const fila = (reps, peso) => { const i = [{ value: reps, dataset: {} }, { value: peso, dataset: {} }]; return { i, querySelectorAll: () => i }; };
+  const filas = [fila(12, 0), fila(6, 10), fila(6, 10)];
+  const at = { 'data-peso': 13, 'data-reps': 6, 'data-desde': 12.5 };
+  m.aplicarQueToca({ dataset: { unidad: 'kg' }, querySelectorAll: () => filas, setAttribute() {} }, { getAttribute: (k) => at[k] });
+  ok(filas.map((f) => f.i[1].value).join() === '0,13,13', 'el consejo del otro lugar no le pone lastre a la serie sin peso', filas.map((f) => f.i[1].value));
+}
+
+console.log('\nEl interruptor');
+{
+  const trozo = APP.slice(APP.indexOf('  var LUGAR = '), APP.indexOf('  function recordarLugar('));
+  const con = (...l) => new Function('l', 'function lasPestanas(){ return l.map(function(k){ return { dataset: { lugar: k } }; }); }' + trozo + 'return [claveDe("casa"), claveDe("gimnasio"), nombreLugar("")];')(l);
+  const casos = [[[''], ['', null, 'Casa']], [['', 'gimnasio'], ['', 'gimnasio', 'Casa']], [['', 'casa'], ['casa', '', 'Gimnasio']],
+    [['gimnasio'], [null, 'gimnasio', 'Casa']], [['', 'casa', 'gimnasio'], ['casa', 'gimnasio', 'La de antes']]];
+  casos.forEach(([l, v]) => ok(JSON.stringify(con(...l)) === JSON.stringify(v), 'con [' + l.map((x) => x || 'la de siempre').join(', ') + '] cada lado abre la suya', con(...l)));
+}
+
 console.log(mal ? `\n${mal} MAL` : '\nTODO BIEN');
 process.exit(mal ? 1 : 0);

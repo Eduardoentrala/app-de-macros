@@ -85,7 +85,7 @@ async function correr(filas) {
     // Los dias planeados salen del PERFIL desde que se vio que `reg` arranca
     // en `dias:3` y mandaba un tres que nadie habia escrito.
     'MI_PERFIL',
-    cuerpo + '; return datosDeEntreno();'
+    APP.match(/  function deSerie.*/)[0] + '\n' + APP.slice(APP.indexOf('  var LIBRA = '), APP.indexOf('  function volumenDeSerie(')) + APP.match(/  function comparaSerie.*/)[0] + '\n' + cuerpo + '; return datosDeEntreno();'
   )(
     { user: { id: 'yo' } }, new Date(2026, 10, 9),
     (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10),
