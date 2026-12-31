@@ -280,23 +280,17 @@ console.log('\n— El reloj también marca la serie —');
   // Poner el descanso ES haber terminado la serie: nadie descansa antes de
   // hacerla. Eran dos toques -la palomita y el reloj- para decir una sola
   // cosa, y el segundo se olvidaba.
-  const i = APP.indexOf("var clock = e.target.closest('.clock-btn');");
-  // La ventana creció de 1200 a 2000 el 21-dic-2026: el bloque se llevó un
-  // comentario nuevo y lo que esta prueba mira se salió por abajo. No es
-  // que se comprobara otra cosa; es que dejaba de verla.
-  const trozo = i > 0 ? APP.slice(i, i + 2000) : '';
-  check('el reloj existe y se atiende', i > 0);
-  check('marca la palomita de SU fila',
-    /var palomita = row \? row\.querySelector\('\.set-check'\) : null;/.test(trozo));
-  check('poniéndola en verde', /palomita\.classList\.add\('done'\);/.test(trozo));
-  // Alternar sería deshacer la serie al reiniciar el descanso. Volver a
-  // darle al reloj es querer descansar otra vez, no borrar lo hecho.
-  check('la añade, no la alterna', !/palomita\.classList\.toggle/.test(trozo));
-  check('y arranca el descanso igual', /startRest\(restSeconds,/.test(trozo));
-  // Marcar antes de arrancar: si startRest tardara o fallara, la serie ya
-  // quedó marcada, que es lo que la persona vino a hacer.
+  //
+  // DESDE EL 30-DIC-2026 ES UN SOLO BOTÓN: la palomita. El reloj de cada fila se
+  // quitó, y con él la queja de «toco el cuadro y se activa el cronómetro», que
+  // era de dos botones pegados y no de que el descanso empezara.
+  const i = APP.indexOf("var chk = e.target.closest('.set-check');");
+  const trozo = i > 0 ? APP.slice(i, APP.indexOf('// Agregar serie', i)) : '';
+  check('marcar la serie arranca el descanso', /if\(marcada\)\{\s*startRest\(restSeconds,/.test(trozo));
+  check('y desmarcarla no', (trozo.match(/startRest\(/g) || []).length === 1);
   check('marca antes de arrancar el cronómetro',
-    trozo.indexOf("classList.add('done')") < trozo.indexOf('startRest('));
+    i > 0 && trozo.indexOf("toggle('done')") < trozo.indexOf('startRest('));
+  check('y ya no hay un reloj pegado a la palomita', !/clock-btn/.test(APP));
 
   // Y que se guarde. No hace falta pedirlo aquí: hay un oyente de clic en
   // toda la lista que programa el guardado pase lo que pase.
@@ -316,33 +310,17 @@ console.log('\n— El reloj también marca la serie —');
 
 console.log('\n— Y no se toca el de al lado sin querer —');
 {
-  // El fallo reportado: "toco el cuadro y se activa el cronómetro". No era
-  // lógica -el código sale antes de llegar al reloj- sino tamaño: palomita
-  // de 26 px, reloj de 33 y × de 20, separados 8. Una yema mide unos 50.
+  // Palomita de 26 px, reloj de 33 y × de 20, separados 8: una yema mide unos 50.
+  // Ahora en cada fila se ve UNO: la palomita, o el de quitar en su modo aparte.
   const CSS = readFileSync(join(RAIZ, 'docs', 'estilos', 'pantallas.css'), 'utf8');
+  check('la palomita y el de quitar tienen blanco táctil ampliado',
+    /\.set-check::after\{[^}]*position:absolute;inset:-10px/.test(CSS) &&
+    /\.rm-set::after\{[^}]*position:absolute;inset:-10px/.test(CSS));
+  check('y nunca se ven a la vez',
+    /\.rm-set\{\s*display:none/.test(CSS) && /\.quitando \.rm-set\{display:flex;\}/.test(CSS) &&
+    /\.quitando \.set-check,[^{]*\{display:none;\}/.test(CSS));
 
-  check('los tres tienen blanco táctil ampliado',
-    /\.set-check::after\{[\s\S]{0,90}position:absolute/.test(CSS) &&
-    /\.clock-btn::after\{[\s\S]{0,90}position:absolute/.test(CSS) &&
-    /\.rm-set::after\s*\{[\s\S]{0,90}position:absolute/.test(CSS));
-
-  // Cada uno crece ALEJÁNDOSE del vecino: la palomita a la izquierda y el
-  // reloj a la derecha. Si crecieran hacia dentro se solaparían, y "gana el
-  // que esté encima" es igual de aleatorio que el problema original.
-  check('la palomita crece hacia la izquierda',
-    /\.set-check::after\{[^}]*inset:-11px -4px -11px -14px/.test(CSS));
-  check('y el reloj hacia la derecha',
-    /\.clock-btn::after\{[^}]*inset:-11px -10px -11px -4px/.test(CSS));
-
-  // El hueco no puede engordar mucho: la fila tiene 375 px y cada píxel se
-  // lo quita a los campos de reps y peso. Con hueco de 20 se quedaron en 35
-  // px, y ahí no entra "102.5".
-  const hueco = (CSS.match(/\.set-row-actions\{display:flex;gap:(\d+)px/) || [])[1];
-  check('el hueco entre botones no se come los campos',
-    hueco && Number(hueco) <= 12, `gap: ${hueco}px`);
-
-  // Y que solo el reloj arranque el cronómetro. Es la mitad de la queja:
-  // que la palomita NO lo dispare.
+  // Y que el descanso solo lo arranquen los sitios de siempre.
   //
   // SE MIRA QUIÉN LLAMA, no cuántas veces. Antes esto contaba las
   // apariciones de `startRest(` y exigía tres o menos, y eso se puso rojo
@@ -353,7 +331,7 @@ console.log('\n— Y no se toca el de al lado sin querer —');
   // atras. Una ventana de caracteres no vale: en `recuperarDescanso` hay
   // dos llamadas y la segunda queda lejisimos de la cabecera.
   const MARCAS = [
-    ["var clock = e.target.closest('.clock-btn');", 'el reloj de la serie'],
+    ["var chk = e.target.closest('.set-check');", 'la palomita de la serie'],
     ["document.getElementById('restPlus')", 'el boton de +30 s'],
     ['function recuperarDescanso(){', 'recuperar el descanso guardado'],
   ];
@@ -370,16 +348,8 @@ console.log('\n— Y no se toca el de al lado sin querer —');
   const PERMITIDOS = MARCAS.map((m) => m[1]);
   check('solo arrancan el descanso los sitios de siempre',
     sitios.length > 0 && sitios.every((s) => PERMITIDOS.includes(s)),
-    'llaman: ' + sitios.join(' | ') + '. Si hay uno nuevo, mira que no sea ' +
-    'la palomita: tocar el cuadro de la serie no puede arrancar el descanso');
-  const i = APP.indexOf("var chk = e.target.closest('.set-check');");
-  // El `return` tiene que estar DENTRO del if de la palomita y ANTES de
-  // que empiece el del reloj. Se mide por posicion y no por una linea
-  // literal, que es lo que se rompio al meter el cronometro.
-  const finChk = APP.indexOf("var clock = e.target.closest('.clock-btn');", i);
-  check('el camino de la palomita corta antes del reloj',
-    finChk > i && /return;/.test(APP.slice(i, finChk)),
-    'sin ese return, tocar la palomita seguiría al reloj');
+    'llaman: ' + sitios.join(' | ') + '. Si hay uno nuevo, mira que lo ' +
+    'pida la persona: marcar el ejercicio entero, por ejemplo, no descansa');
 }
 
 console.log('\n— Las palomitas se apagan al guardar la sesión —');

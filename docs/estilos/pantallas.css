@@ -723,65 +723,41 @@
   border:1.5px dashed var(--ink-faint);background:none;color:var(--ink-soft);
   display:flex;align-items:center;justify-content:center;padding:12px 16px;
 }
-/* Renombrar y borrar el día son acciones de segunda fila: se usan de vez en
-   cuando y no deben pesar como el contenido. Dejan de ser dos botones
-   anchos con recuadro y pasan a texto pequeño a la derecha, que es como
-   iOS pone este tipo de acción.
-   Van dentro de .day-actions y no en .btn-rename porque esa clase la usan
-   cuatro botones más, que sí son anchos y con recuadro. */
 /* Casa y gimnasio: la hoja va en columna, como las demás, dentro de sus dos pasos. */
 #lugarSheet .sheet,#lugarOtra{display:flex;flex-direction:column;gap:12px;}
 #lugarOtra[hidden],#lugarYaEs[hidden]{display:none;}
 #lugarSheet h4,#lugarSheet .hint{margin:0;}
 #lugarSheet .segmented{margin:0;}
-[data-view="rutina"] #lugarFila{margin:4px 16px 6px;flex:none;}
+/* Fondo gris y lista blanca, como en Ajustes del teléfono. */
+.app-view[data-view="rutina"],[data-view="rutina"] .back-header,
+[data-view="rutina"] .scroller-bar,[data-view="rutina"] .day-tabs{background:var(--app-bg);}
+[data-view="rutina"] .scroller-bar{border-bottom:none;margin-bottom:8px;}
+[data-view="rutina"] .scroller-bar:has(.letras){padding:0 16px;}
+[data-view="rutina"] #lugarFila{margin:4px 16px 6px;flex:none;background:var(--line);}
+[data-view="rutina"] .day-tab:not(.active):not(.hecho):not(.add),[data-view="rutina"] #timerChip{background:var(--card-bg);}
+[data-view="rutina"] .sc-arrow{background:none;border:none;}
+[data-view="rutina"] #lugarFila button.active{background:var(--card-bg);color:var(--ink);box-shadow:var(--shadow);}
+/* En oscuro lo elegido es lo más claro, no lo más oscuro. */
+:root[data-theme="dark"] [data-view="rutina"] #lugarFila button.active{background:#4a4b50;}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) [data-view="rutina"] #lugarFila button.active{background:#4a4b50;}
+}
+/* Con nombres de la semana, una fila de letras; el nombre entero es el título. */
+.day-tabs.letras{gap:4px;justify-content:space-between;}
+.letras .day-tab{flex:0 1 42px;min-width:0;height:auto;aspect-ratio:1;padding:0;border-radius:50%;font-size:0;position:relative;
+  display:flex;align-items:center;justify-content:center;}
+.letras .day-tab[hidden]{display:none;}
+.scroller-bar:has(.letras) .sc-arrow{display:none;}
+.letras .day-tab.add{border:none;}
+.letras .day-tab.add::before{content:'+';font:400 22px/1 sans-serif;}
+[data-view="rutina"] .day-tab[data-letra]:not(.active):not(.hecho){background:none;color:var(--ink-soft);}
+.day-tab[data-letra]::before{content:attr(data-letra);font:650 15px/1 sans-serif;}
+.day-tab[data-letra].active.hecho::after{position:absolute;bottom:12%;left:calc(50% - 3px);margin:0;}
 [data-view="rutina"] #lugarFila[hidden]{display:none;}
 [data-view="rutina"] #lugarFila button{padding:12px 0;font-size:15px;}
-/* Mientras pregunta si borra, solo la pregunta: con un nombre largo empujaba a
-   los otros dos fuera de la pantalla. */
-[data-view="rutina"] .day-actions:has(.confirmando) button:not(.confirmando){display:none;}
-[data-view="rutina"] .day-actions{
-  display:flex;gap:16px;justify-content:flex-end;margin:4px 18px 10px;
-}
-[data-view="rutina"] .day-actions button{
-  flex:none;padding:2px 0;border:none;background:none;cursor:pointer;
-  font:600 12.5px/1 sans-serif;letter-spacing:-.01em;
-}
-[data-view="rutina"] .day-actions button:active{opacity:.5;}
 .btn-rename{border:1.5px solid var(--line);color:var(--ink);}
 .btn-delete-day{border:1.5px solid var(--red);color:var(--red);}
 
-/* MAS DISCRETOS, Y ALCANZABLES.
-   Eran dos textos de 12,5 px flotando encima de las tarjetas, uno de ellos
-   en rojo pleno, y median 15 px de alto: muy por debajo de los 44 que pide
-   un dedo, para una accion que borra el dia entero. El alto ya lo
-   arregla la regla de `#deleteDayBtn::after` en componentes.css -lleva id,
-   asi que gana a cualquier cosa que se escriba aqui- y el ancho natural
-   de los dos pasa de 44 de sobra.
-   Bajan a gris -el de borrar incluido- porque ahora la pregunta la hace el
-   propio boton al primer toque: el rojo ya no es lo unico que protege, asi
-   que no tiene que gritar desde el principio. Y al preguntar SI se pone
-   rojo, que es cuando de verdad hay algo que mirar. */
-[data-view="rutina"] .day-actions button{
-  color:var(--ink-faint);font-weight:600;position:relative;
-}
-/* Armado: aqui si. Y el fondo tenue lo separa de «Renombrar», que sigue
-   siendo gris, para que no se conteste al vuelo pensando que es el otro. */
-/* Pegado a `.btn-delete-day` y no suelto: la regla del color gris lleva
-   las mismas tres clases y va mas abajo en el fichero, asi que empataba
-   y ganaba ella. El boton se ponia rosa y el texto seguia gris. */
-[data-view="rutina"] .day-actions .btn-delete-day.confirmando{
-  color:var(--red);background:var(--red-soft);
-  border-radius:9px;padding:4px 9px;
-}
-/* Dentro de la fila del día mandan estos: sin recuadro, y el de borrar en
-   rojo porque es lo único ahí que no se deshace. */
-[data-view="rutina"] .day-actions .btn-rename{color:var(--ink-faint);}
-/* En gris, no en rojo. La pregunta la hace ahora el propio boton al
-   primer toque, asi que el rojo ya no es lo unico que protege de un
-   dedo que se equivoca: se guarda para cuando de verdad hay algo que
-   contestar -ver `.confirmando` arriba-. */
-[data-view="rutina"] .day-actions .btn-delete-day{color:var(--ink-faint);}
 .sheet input.name-input{
   border:1.5px solid var(--line);background:var(--app-bg);border-radius:12px;padding:14px;
   font:700 16px/1 sans-serif;color:var(--ink);width:100%;
@@ -892,22 +868,43 @@
    Va acotado a estas pantallas y no a `.card` a secas porque esa clase la
    usa media app: ponerlo ahí cambiaría el Diario, el Peso y el Perfil de
    paso, y eso no se pidió. */
-.exercise-card{
-  background:var(--card-bg);margin:0 16px 14px;border-radius:18px;box-shadow:var(--shadow);overflow:hidden;
-  border:1px solid var(--borde-tarjeta);
+#exerciseList{
+  margin:0 16px;border-radius:20px;overflow:hidden;background:var(--card-bg);
 }
+.exercise-card + .exercise-card{border-top:1px solid var(--line);}
 [data-view="ejercicio"] .card,
 [data-view="library"] .card{ border:1px solid var(--borde-tarjeta); }
-.ex-head{padding:14px 16px 12px;border-bottom:1px solid var(--line);}
-/* En bloque: el volumen ya no es una columna a la derecha sino una linea
-   debajo, asi que no hay dos cosas que repartir. */
-.ex-top{display:block;}
-/* Sin esto no hay puntos suspensivos que valgan. Un elemento flex trae
-   `min-width:auto`, o sea que se niega a encoger por debajo de lo que mide
-   su contenido: la columna del nombre se estiraba a 413px dentro de una
-   tarjeta de 335 y la nota se salía por el lado, cortada en seco. */
-.ex-top > div:first-child{min-width:0;}
-.ex-name{font:800 15.5px/1.2 sans-serif;}
+/* ---- UN RENGLÓN POR EJERCICIO ----
+   Cerrado: nombre y «3 × 10 · 90 lb». Abierto: el consejo, las series y «•••».
+   Uno a la vez, que es lo que quita lo amontonado. */
+.ex-head{display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+/* Sin `min-width:0` una nota larga estira la columna y se sale por el lado. */
+.ex-top{flex:1;min-width:0;}
+.ex-name{font:650 17px/1.25 sans-serif;letter-spacing:-.01em;overflow-wrap:anywhere;}
+.ex-resumen{font:400 15px/1.3 sans-serif;color:var(--ink-soft);margin-top:2px;font-variant-numeric:tabular-nums;}
+.ex-hecho,.set-check{
+  width:28px;height:28px;border-radius:50%;border:1.5px solid var(--ink-faint);flex:none;padding:0;
+  display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;
+  background:none;color:transparent;font:800 14px/1 sans-serif;
+  transition:background .18s,border-color .18s;
+}
+/* La palomita del ejercicio no es un dato: es lo que dicen sus series. */
+.exercise-card:has(.set-check.done) .ex-hecho{border-color:var(--green);}
+.exercise-card:not(:has(.set-check:not(.done))) .ex-hecho,
+.set-check.done{background:var(--green);border-color:var(--green);color:#fff;}
+.ex-hecho::after{content:'';position:absolute;inset:-12px -8px -12px -16px;}
+.set-check::after{content:'';position:absolute;inset:-10px -16px -10px -14px;}
+.ex-flecha,.ex-mas{
+  background:none;border:none;color:var(--ink-faint);cursor:pointer;flex:none;
+  min-width:44px;min-height:44px;margin:-10px -12px -10px 0;padding:0;
+}
+.ex-flecha{font:400 22px/1 sans-serif;}
+.ex-mas{font:700 14px/1 sans-serif;letter-spacing:1px;}
+.exercise-card.abierta .ex-flecha,.exercise-card.abierta .ex-resumen,
+.exercise-card:not(.abierta) :is(.ex-mas,.ex-toca,.ex-pregunta,.ex-delta,.nota-previa,.sets-table,.add-set-row){display:none;}
+.dia-cab{display:flex;align-items:center;gap:8px;padding:10px 20px 4px;}
+.dia-cab h1{flex:1;min-width:0;margin:0;font:750 30px/1.15 sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere;}
+.dia-cab .ex-mas{margin:0 -10px 0 0;}
 /* El adelanto de la nota. En una sola línea y con puntos suspensivos: es
    un recordatorio de un vistazo, no la nota entera. Para leerla completa
    está la hoja, que es donde además se edita. */
@@ -976,114 +973,49 @@
 .ex-delta.up{color:var(--green);}
 .ex-delta.down{color:var(--red);}
 .ex-delta.same{color:var(--ink-faint);}
-/* EL VOLUMEN, EN UNA LINEA DEBAJO DEL NOMBRE.
-   Iba a la derecha y en tres lineas -«vol», el numero y «antes N»-, asi
-   que la cabecera medía tres renglones y al nombre le quedaba media
-   columna: «Peso muerto femoral con barra» se partia en dos.
-   Debajo y seguido ocupa un renglon y el nombre se lleva el ancho entero,
-   que es lo que se lee primero. El punto de separacion solo aparece si
-   hay sesion anterior: `:not(:empty)`, porque cuando no la hay el texto
-   se deja vacio y un punto suelto se leeria como un fallo. */
-.ex-vol{font:600 11.5px/1.3 sans-serif;color:var(--ink-faint);text-align:left;
-  font-variant-numeric:tabular-nums;margin-top:3px;}
-.ex-vol .rot{text-transform:uppercase;letter-spacing:.06em;font-size:9.5px;}
-.ex-vol .prev{opacity:.75;}
-.ex-vol .prev:not(:empty)::before{content:' · ';opacity:.6;}
-.ex-pills{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap;}
-.ex-pills .chip{padding:7px 11px;font-size:11.5px;}
-.ex-pills .icon-mini{margin-left:auto;display:flex;gap:12px;align-items:center;}
-/* CUATRO BOTONES DE 20x21 QUE EL DEDO NO ALCANZA.
-   Se midieron: 20, 19, 19 y 13 de ancho por 21 de alto, todos muy por
-   debajo de los 44 que pide Apple, y uno de ellos QUITA el ejercicio. Se
-   quedaron fuera del arreglo de los demas botones chicos porque entonces
-   no se miro esta tarjeta.
-   Como alli: no se agranda el boton, se agranda su zona sensible. El
-   hueco entre ellos no se deja al azar, para que las zonas no se monten
-   unas sobre otras, que seria cambiar un fallo por otro peor.
-
-   SE MIDIERON LOS SOLAPES, que es lo que convierte este arreglo en un
-   fallo peor: una zona montada encima de la del vecino se come su toque,
-   y aqui el vecino es «quitar». Con los botones a su ancho natural -20,
-   19, 19 y 13- las distancias entre centros no eran iguales y tres zonas
-   de 40 se pisaban. Igualandolos a 28 con 12 de hueco, los centros caen
-   cada 40 y una zona de 38 no llega a tocar la de al lado. */
-.icon-mini button{background:none;border:none;color:var(--ink-faint);cursor:pointer;
-  font-size:15px;padding:2px;position:relative;
-  min-width:28px;display:inline-flex;align-items:center;justify-content:center;}
-.icon-mini button::after{
-  content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
-  width:100%;height:100%;min-width:38px;min-height:44px;
-}
-.icon-mini button.danger{color:var(--red);}
-/* El lapiz va dibujado y necesita tamano: un `font-size` no mueve un SVG,
-   que sin ancho ni alto se pinta a 300x150 y rompe la fila entera. */
-.icon-mini button svg{width:16px;height:16px;display:block;}
-
-.sets-table{width:100%;border-collapse:collapse;}
-.sets-table th{
-  font:700 11px/1 sans-serif;color:var(--ink-faint);text-transform:lowercase;padding:10px 16px 6px;text-align:left;
-}
-.sets-table th.num, .sets-table td.num{text-align:center;}
-.sets-table td{padding:6px 16px;}
-/* En un teléfono angosto «102.5» no cabía y 25 se leía «2». */
-@media (max-width:379px){ .sets-table th,.sets-table td{padding-left:8px;padding-right:8px;} }
+/* Las series: el número manda y la unidad acompaña. Sin recuadros; al tocarlo se
+   pinta el fondo, que es cuando hace falta saber dónde se escribe. */
+.sets-table{width:calc(100% - 74px);margin:0 16px 0 58px;border-collapse:collapse;}
+/* En un teléfono angosto las series empiezan en el borde: «102.5 kg» pegaba con la palomita. */
+@media (max-width:379px){ .sets-table{width:calc(100% - 32px);margin-left:16px;} }
+.sets-table tr:first-child{display:none;}
+.sets-table td{padding:8px 0;border-top:1px solid var(--line);}
+.sets-table td:first-child{width:22px;font:400 15px/1 sans-serif;color:var(--ink-faint);}
+.sets-table td:nth-child(2){width:108px;}
+.sets-table td:last-child{width:34px;}
+.sets-table label{display:flex;align-items:center;gap:4px;font:400 14px/1 sans-serif;color:var(--ink-soft);}
 .set-input{
-  width:100%;text-align:center;border:1px solid var(--line);background:var(--app-bg);
-  border-radius:10px;padding:8px 2px;font:700 16px/1 sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;
+  width:3.4em;box-sizing:border-box;text-align:right;border:none;background:none;border-radius:9px;padding:8px 4px;
+  font:650 18px/1 sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;
+  appearance:textfield;-moz-appearance:textfield;
 }
-.set-check{
-  width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;
-  cursor:pointer;background:var(--app-bg);color:transparent;font-size:14px;font-weight:900;
+.set-input::-webkit-outer-spin-button,.set-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.sets-table td:nth-child(2) .set-input{width:2.6em;}
+.set-input:focus{background:var(--pill-bg);outline:none;}
+.set-row-actions{display:flex;justify-content:flex-end;}
+/* Quitar series es un modo, como en iOS: la × junto a la palomita se tocaba sin querer. */
+.rm-set{
+  display:none;position:relative;width:28px;height:28px;border-radius:50%;border:none;padding:0;cursor:pointer;
+  align-items:center;justify-content:center;background:var(--red);color:#fff;font:700 18px/1 sans-serif;
 }
-.set-check.done{background:var(--green);border-color:var(--green);color:#fff;}
-/* ---- Tres botones diminutos, uno al lado del otro ----
-   La palomita medía 26 px, el reloj 33 y la × 20, separados 8 px. Una yema
-   mide unos 50: tocabas la palomita y salía el cronómetro. Y al lado está
-   la × que borra la serie, que es peor todavía.
-
-   Se agranda el blanco táctil sin agrandar el dibujo: un ::after invisible
-   estirado por fuera. La palomita se sigue viendo de 26 px y se toca como
-   si midiera 44.
-
-   Cada uno crece ALEJÁNDOSE del vecino, no hacia él: la palomita se estira
-   a la izquierda y el reloj a la derecha. Así los dos llegan a 44 px sin
-   tener que separar los botones — y eso importa, porque la fila tiene 375
-   px y cada píxel del hueco se lo quita a los campos de reps y peso. El
-   primer intento, con hueco de 20, dejó esos campos en 35 px y ahí no
-   entra "102.5".
-
-   Y no se solapan: dos blancos superpuestos convierten el problema en
-   "gana el que esté encima", que es igual de aleatorio que ahora. */
-.set-row-actions{display:flex;gap:12px;align-items:center;}
-.set-check, .clock-btn, .rm-set{position:relative;}
-.set-check::after{ content:'';position:absolute;inset:-11px -4px -11px -14px; }
-.clock-btn::after{ content:'';position:absolute;inset:-11px -10px -11px -4px; }
-.rm-set::after  { content:'';position:absolute;inset:-11px -10px -11px -4px; }
-/* EL CRONOMETRO, DIBUJADO Y EN GRIS.
-   Era un emoji de despertador y ademas en rojo, cuatro veces seguidas en
-   la misma tarjeta: lo mas llamativo de la pantalla, y en el color que
-   en esta app significa «cuidado». No marca ningun estado -el descanso
-   se enseña arriba, no aqui-, asi que el rojo no decia nada. */
-.clock-btn{background:none;border:none;cursor:pointer;color:var(--ink-faint);
-  display:inline-flex;align-items:center;}
-.clock-btn svg{width:17px;height:17px;display:block;}
+.rm-set::after{content:'';position:absolute;inset:-10px -16px -10px -14px;}
+.quitando .rm-set{display:flex;}
+.quitando .set-check,.quitando .add-set,.exercise-card:not(.quitando) .ex-listo{display:none;}
 .nota-badge svg{width:13px;height:13px;display:inline-block;vertical-align:-2px;}
 /* `.chip` ya es flex con su hueco, asi que el icono no lleva margen
    propio: sumaria al `gap` y quedaria despegado del texto. */
 .chip svg{width:13px;height:13px;flex:none;}
 #timerChip svg{width:14px;height:14px;}
 #timerChip .t{font-variant-numeric:tabular-nums;}
-/* La × no se deshace: un poco más de aire que las demás. Equivocarse aquí
-   cuesta la serie entera, no un cronómetro de más. */
-.rm-set{background:none;border:none;color:var(--ink-faint);font-size:14px;cursor:pointer;margin-left:4px;}
-.add-set-row{padding:8px 16px 14px;}
-.add-set{
-  border:1.5px dashed var(--ink-faint);background:none;border-radius:10px;padding:8px 14px;
-  font:700 12.5px/1 sans-serif;color:var(--ink-soft);cursor:pointer;
+.add-set-row{margin:0 16px 0 58px;border-top:1px solid var(--line);}
+@media (max-width:379px){ .add-set-row{margin-left:16px;} }
+.add-set,.ex-listo{
+  background:none;border:none;padding:0;min-height:46px;cursor:pointer;
+  font:500 15px/1 sans-serif;color:var(--azul);
 }
 .add-exercise-btn{
-  margin:4px 16px 100px;padding:15px;border-radius:16px;border:1.5px dashed var(--ink-faint);
-  background:none;color:var(--ink-soft);font:700 13.5px/1 sans-serif;cursor:pointer;width:calc(100% - 32px);
+  display:block;width:calc(100% - 32px);margin:14px 16px 40px;padding:16px;border:none;border-radius:20px;
+  background:var(--card-bg);color:var(--azul);font:500 16px/1 sans-serif;cursor:pointer;
 }
 /* La barra OCUPA SU SITIO en la columna, no flota encima.
    Flotando había que reservarle hueco con un <div> de alto fijo en cada
@@ -1776,4 +1708,10 @@ button.kpi:active{background:var(--pill-bg);}
 /* LA DESTRUCTIVA, EN ROJO. Solo la de arriba: «Cancelar» nunca es roja,
    porque cancelar no rompe nada y pintarlo de alarma lo confunde con lo
    que si la rompe. */
-.hoja-accion.rojo .accion-grupo .accion-btn{color:var(--red);}
+.hoja-accion.rojo .accion-grupo .accion-btn,.accion-btn.peligro{color:var(--red);}
+.accion-btn + .accion-btn{border-top:.5px solid var(--accion-linea);}
+/* Con siete renglones no cabe en un teléfono chico a 57: se deslizan. */
+#exSheet .accion-grupo{max-height:calc(100dvh - 120px);overflow-y:auto;}
+#exSheet .accion-btn,#diaSheet .accion-btn{min-height:52px;font-size:18px;}
+#diaSheet .btn-delete-day{border-width:.5px 0 0;border-color:var(--accion-linea);}
+#diaSheet .btn-delete-day.confirmando{background:var(--red-soft);font-weight:600;}

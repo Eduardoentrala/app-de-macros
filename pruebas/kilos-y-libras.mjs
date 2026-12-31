@@ -6,7 +6,7 @@ let mal = 0;
 const ok = (c, q, x) => { if (!c) mal++; console.log((c ? '  ok  ' : '  FALLA  ') + q + (c ? '' : ' :: ' + JSON.stringify(x))); };
 const fn = (n) => { const i = APP.indexOf('  function ' + n + '('); if (i < 0) throw new Error(n);
   const l = APP.slice(i, APP.indexOf('\n', i)); return l.trim().endsWith('}') ? l : APP.slice(i, APP.indexOf('\n  }\n', i) + 5); };
-const NOMBRES = ['deSerie', 'aKilos', 'enUnidad', 'pesoDe', 'vieneDeLibras', 'pesoReal', 'mismoPeso', 'comparaSerie', 'bajoRespectoA', 'conDiscosDe', 'mejorSerie', 'diasMalos', 'juntarRutina', 'volumenEn', 'volumenDe', 'volumenDeAntes', 'volumenDeSerie', 'progresionDeFuerza', 'aplicarQueToca', 'textoSerie', 'kg', 'escapar', 'htmlSerie', 'htmlEjercicio', 'diasEn',
+const NOMBRES = ['celdasSerie', 'deSerie', 'aKilos', 'enUnidad', 'pesoDe', 'vieneDeLibras', 'pesoReal', 'mismoPeso', 'comparaSerie', 'bajoRespectoA', 'conDiscosDe', 'mejorSerie', 'diasMalos', 'juntarRutina', 'volumenEn', 'volumenDe', 'volumenDeAntes', 'volumenDeSerie', 'progresionDeFuerza', 'aplicarQueToca', 'textoSerie', 'kg', 'escapar', 'htmlSerie', 'htmlEjercicio', 'diasEn',
   'seriesQueCuentan', 'comoTrabajo', 'cuantoSube', 'repsQueCuestaElDisco', 'rangoDeTrabajo', 'rangoAprendido', 'semanasSinSubir',
   'fechaDe', 'subioRespectoA', 'caidaDe', 'arrancaPesado', 'queTocaHoy'];
 const m = new Function('var LIBRA = 0.45359237, TOPE_REPS = 12;\n' + NOMBRES.map(fn).join('\n') + '\nreturn {' + NOMBRES.join(',') + '};')();

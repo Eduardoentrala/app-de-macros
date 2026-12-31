@@ -75,7 +75,7 @@ console.log('\n— Los sitios que estaban mal, uno por uno —');
   const casos = [
     // Al crearlo ya no se escribe otra plantilla: pasa por la de abajo.
     ['el ejercicio al crearlo',      "caja.innerHTML = htmlEjercicio({ nombre: name"],
-    ['el ejercicio desde la base',   "'<div><div class=\"ex-name\">' + escapar(ej.nombre) +"],
+    ['el ejercicio desde la base',   "<div class=\"ex-name\">' + escapar(ej.nombre) +"],
     ['el catálogo de ejercicios',    "'<span class=\"ex-row-txt\"><b>'+escapar(f.nombre)+"],
     ['el id de la fila del catálogo', "'data-id=\"'+escapar(id)+'\" aria-pressed=\"'"],
     ['lo que no se encontró',        "escapar(busqueda.trim())"],

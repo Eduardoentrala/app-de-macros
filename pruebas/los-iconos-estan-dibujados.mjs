@@ -194,8 +194,8 @@ console.log('\nY ninguno se queda sin tamaño');
     '.rec-ico svg', '.af-ico svg', '.meal-emoji svg', '.bottom-tabs button svg',
     '.searchbox svg', '.btn-ico svg', '.tabrow .ia-btn svg', '.tema-sol svg',
     '.avatar svg', '.plan-armar button svg', '.plan-vacio .ico svg',
-    '.empty-day .ico svg', '.ia-icono svg, .ia-enviar svg', '.clock-btn svg',
-    '.nota-badge svg', '.chip svg', '.icon-mini button svg',
+    '.empty-day .ico svg', '.ia-icono svg, .ia-enviar svg',
+    '.nota-badge svg', '.chip svg',
     // Estos dos llevan la clase en el propio <svg>, no en el hueco.
     '.ico-momento', '.ia-atajo-icono', '.usr-acc button svg',
   ];
@@ -268,7 +268,7 @@ console.log('\nY ninguno se queda sin tamaño');
   // -`chip`- está a cien líneas, en la plantilla de la tarjeta. Se anota a
   // mano y con la regla que lo mide, que se comprobó en un navegador: 13px.
   // Y el muñeco sin foto, que se escribe dentro de `#avatarBox`: `.avatar`.
-  const A_MANO = { 'i-lapiz': '.chip svg', 'i-persona': '.avatar svg' };
+  const A_MANO = { 'i-persona': '.avatar svg' };
 
   for (const m of APP.matchAll(/<svg(?: class="[^"]*")?><use href="#(i-[a-z-]+)"/g)) {
     const antes = APP.slice(Math.max(0, m.index - 1400), m.index);

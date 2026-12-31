@@ -212,7 +212,7 @@ console.log('\nY la hoja se ve como una hoja de iOS');
      'si no, `background:none` le quita el fondo y la tarjeta desaparece');
   ok(/\.accion-cancelar\{[^}]*background:var\(--accion-bg\)/s.test(CSS.slice(iCan)),
      'y se repite su fondo ahí, para ganar el orden');
-  ok(/\.hoja-accion\.rojo [^{]*\.accion-btn\{color:var\(--red\)/.test(CSS),
+  ok(/\.hoja-accion\.rojo [^{]*\.accion-btn[^{]*\{color:var\(--red\)/.test(CSS),
      'la acción destructiva es roja');
   ok(!/\.accion-cancelar[^{]*\{[^}]*color:var\(--red\)/s.test(CSS),
      'y «Cancelar» nunca lo es',

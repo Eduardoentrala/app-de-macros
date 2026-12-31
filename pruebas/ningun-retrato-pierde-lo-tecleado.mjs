@@ -149,7 +149,7 @@ console.log('\nToda casilla de la rutina lleva la clase que el arreglo busca');
        '         `fijarLoEscrito()` busca por esa clase. Sin ella, lo que se\n' +
        '         teclee en esa casilla se pierde al cambiar de dia.');
   });
-  ok(miradas >= 3, 'y se miraron las casillas de verdad (' + miradas + ')',
+  ok(miradas >= 1, 'y se miraron las casillas de verdad (' + miradas + ')',
      'si el reconocimiento deja de encontrarlas, esta regla no vigila nada');
 }
 

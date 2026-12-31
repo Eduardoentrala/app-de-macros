@@ -435,6 +435,21 @@
     emptyDay.style.display = vacio ? '' : 'none';
     var t = activeTab();
     if(vacio && t) emptyDayName.textContent = t.textContent.trim();
+    if(t) document.getElementById('diaTitulo').textContent = t.textContent.trim();
+    pintarLetras();
+  }
+  // Si todos los días se llaman como los de la semana caben en una fila de
+  // letras. Con uno solo que no —«Pecho»—, se quedan los nombres enteros.
+  function pintarLetras(){
+    var tabs = delLugar(), letras = tabs.map(function(t){
+      var m = /^\s*(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s*$/i.exec(t.textContent);
+      return m ? m[1].charAt(0).toUpperCase() : '';
+    });
+    var caben = letras.every(Boolean);
+    tabs.forEach(function(t, i){
+      if(caben) t.dataset.letra = letras[i]; else delete t.dataset.letra;
+    });
+    dayTabs.classList.toggle('letras', caben);
   }
   // ---- LO QUE SE TECLEA NO ESTÁ EN `innerHTML` ----
   //
@@ -488,6 +503,7 @@
     if(typeof ponerReferencias === 'function') ponerReferencias(); else recalcAll();
     syncEmptyState();
     if(typeof marcarTodasLasNotas === 'function') marcarTodasLasNotas();
+    if(typeof abrirLaQueToca === 'function') abrirLaQueToca();
   }
 
   // QUÉ HACER AL ACEPTAR. Null quiere decir lo de siempre: renombrar el día.
@@ -617,6 +633,22 @@
   //  se responde donde está el dedo, y no responder -tocar otra cosa, o
   //  esperar- ya es decir que no. Una hoja para esto son dos pantallas para
   //  una decisión de un segundo.
+  var diaSheet = document.getElementById('diaSheet');
+  document.getElementById('diaMas').addEventListener('click', function(){
+    var t = activeTab();
+    if(!t) return;
+    reposarBorrado();
+    document.getElementById('diaSheetTitulo').textContent = t.textContent.trim();
+    diaSheet.classList.add('open');
+  });
+  // Llega después que el botón tocado: si «Borrar» acaba de preguntar, se queda.
+  diaSheet.addEventListener('click', function(e){
+    var b = e.target.closest('button');
+    if((!b && e.target !== diaSheet) || (b && b.classList.contains('confirmando'))) return;
+    diaSheet.classList.remove('open');
+    if(!b || b.id !== 'deleteDayBtn') reposarBorrado();
+  });
+
   var volverABorrar = null;
   function reposarBorrado(){
     var b = document.getElementById('deleteDayBtn');
@@ -759,6 +791,9 @@
 
     var volNum = card.querySelector('.vol-num');
     if(volNum) volNum.textContent = vol.toLocaleString('es-MX');
+
+    var resumen = card.querySelector('.ex-resumen');
+    if(resumen) resumen.textContent = resumenSeries(series, card.dataset.unidad);
 
     var badge = card.querySelector('.ex-delta');
     var prevEl = card.querySelector('.ex-vol .prev');
@@ -1599,6 +1634,7 @@
   // Y GUARDARLAS: agregar no pasa por la lista, así que no lo pedía nadie y un
   // ejercicio agregado se perdía al cerrar la app sin tocar nada más.
   function alAgregarEjercicios(){
+    abrirTarjeta(exList.lastElementChild);
     ponerReferencias();
     marcarTodasLasNotas();
     syncEmptyState();
@@ -1675,6 +1711,75 @@
     cerrarAddEx();
     goto('library', true);
   });
+  // ---- LA LISTA: uno abierto a la vez ----
+  function abrirTarjeta(card){
+    Array.from(exList.querySelectorAll('.exercise-card')).forEach(function(c){
+      c.classList.toggle('abierta', c === card);
+      c.classList.remove('quitando');
+    });
+  }
+  // En cuál se está: detrás del último que lleva algo marcado, o en ese mismo si
+  // le faltan series. No «el primero sin acabar»: hay quien marca solo la primera
+  // serie, y la lista lo devolvería siempre al principio.
+  function abrirLaQueToca(){
+    var cards = Array.from(exList.querySelectorAll('.exercise-card')), i = 0;
+    cards.forEach(function(c, n){
+      var hechas = c.querySelectorAll('.set-check.done').length;
+      if(hechas) i = hechas === c.querySelectorAll('.set-check').length ? n + 1 : n;
+    });
+    abrirTarjeta(cards[Math.min(i, cards.length - 1)]);
+  }
+  // «3 × 10 · 90 lb», o el rango si no son iguales.
+  function resumenSeries(series, unidad){
+    var rango = function(l){
+      var a = Math.min.apply(null, l), b = Math.max.apply(null, l);
+      return a === b ? '' + a : a + '–' + b;
+    };
+    var pesos = series.map(function(s){ return enUnidad(s.peso, unidad); });
+    return !series.length ? '' : series.length + ' × ' + rango(series.map(function(s){ return s.reps; })) +
+      (Math.max.apply(null, pesos) > 0 ? ' · ' + rango(pesos) + ' ' + unidad : '');
+  }
+  var exSheet = document.getElementById('exSheet'), exMenuDe = null;
+  function abrirMenuEjercicio(card){
+    exMenuDe = card;
+    document.getElementById('exSheetTitulo').textContent = card.querySelector('.ex-name').childNodes[0].textContent.trim();
+    var prev = card.querySelector('.ex-vol .prev').textContent;
+    document.getElementById('exSheetTexto').textContent =
+      'Volumen ' + card.querySelector('.vol-num').textContent + (prev ? ' · ' + prev : '');
+    exSheet.classList.add('open');
+  }
+  exSheet.addEventListener('click', function(e){
+    var b = e.target.closest('button');
+    if(!b && e.target !== exSheet) return;
+    exSheet.classList.remove('open');
+    var card = exMenuDe, que = b && b.dataset.hace;
+    exMenuDe = null;
+    if(!que || !card || !exList.contains(card)) return;
+    if(que === 'series'){ abrirTarjeta(card); card.classList.add('quitando'); return; }
+    card.querySelector('[data-act="' + que + '"]').click();
+  });
+  exList.addEventListener('click', function(e){
+    var card = e.target.closest('.exercise-card');
+    if(!card) return;
+    if(e.target.closest('.ex-hecho')){
+      // Este sí sigue su camino: es un cambio y tiene que guardarse.
+      var todas = Array.from(card.querySelectorAll('.set-check'));
+      var faltan = todas.some(function(c){ return !c.classList.contains('done'); });
+      todas.forEach(function(c){ c.classList.toggle('done', faltan); });
+      if(faltan){ arrancarCrono(); recordarDiaEntrenando(); }
+      return;
+    }
+    var mas = e.target.closest('.ex-mas'), listo = e.target.closest('.ex-listo');
+    if(!mas && !listo && (!e.target.closest('.ex-head') || e.target.closest('.ex-toca, .ex-pregunta'))) return;
+    // Abrir o mirar no cambia la rutina. Si llegara al oyente que guarda, el día
+    // quedaría como cambiado y le ganaría a lo que se hizo en otro aparato.
+    e.stopImmediatePropagation();
+    yaEligioDia();
+    if(mas) abrirMenuEjercicio(card);
+    else if(listo) card.classList.remove('quitando');
+    else abrirTarjeta(card.classList.contains('abierta') ? null : card);
+  });
+
   exList.addEventListener('input', function(e){
     var card = e.target.closest('.exercise-card');
     if(card && e.target.classList.contains('set-input')){
@@ -1697,58 +1802,27 @@
       // Solo al MARCAR. Desmarcar es corregirse, no empezar a entrenar.
       if(marcada) arrancarCrono();
       if(marcada) recordarDiaEntrenando();
+      // MARCAR LA SERIE ES EMPEZAR A DESCANSAR. Eran dos botones pegados y se
+      // tocaba el reloj sin querer; ahora solo hay uno y hace las dos cosas.
+      // `.childNodes[0]` y no todo el texto: dentro vive la hojita de las notas.
+      if(marcada){
+        startRest(restSeconds, 'Descanso · ' +
+          chk.closest('.exercise-card').querySelector('.ex-name').childNodes[0].textContent.trim() +
+          ', set ' + chk.closest('tr').querySelector('td').textContent);
+      }
       return;
     }
-    var clock = e.target.closest('.clock-btn');
-    if(clock){
-      var card = clock.closest('.exercise-card');
-      var row = clock.closest('tr');
-      // `.childNodes[0]` y no el `.textContent` del div entero, que es lo que
-      // había: dentro vive también la hojita de «tiene notas», y delante de
-      // ella hay un espacio. El cronómetro decía «Sentadilla con barra ,
-      // set 1». Las otras cinco lecturas de `.ex-name` del fichero ya lo
-      // hacían así; esta se quedó atrás.
-      var name = card ? card.querySelector('.ex-name').childNodes[0].textContent.trim()
-                      : 'Ejercicio';
-      var setNo = row ? row.querySelector('td').textContent : '';
-
-      // Poner el descanso ES haber terminado la serie: nadie descansa antes
-      // de hacerla. Antes había que dar dos toques -la palomita y el reloj-
-      // para decir una sola cosa, y el segundo se olvidaba.
-      //
-      // Se AÑADE la clase, no se alterna como al tocar la palomita: volver a
-      // darle al reloj es reiniciar el descanso, no deshacer la serie.
-      // Guardarla no hace falta pedirlo: hay un listener de clic en la lista
-      // que programa el guardado pase lo que pase.
-      var palomita = row ? row.querySelector('.set-check') : null;
-      if(palomita) palomita.classList.add('done');
-      // Poner el descanso tambien es haber hecho la serie, y eso lo dice
-      // el comentario de arriba: si cuenta como marcarla, cuenta como
-      // empezar.
-      arrancarCrono();
-      recordarDiaEntrenando();
-
-      startRest(restSeconds, 'Descanso · ' + name + ', set ' + setNo);
-      return;
-    }
-
     // Agregar serie
     var addSet = e.target.closest('.add-set');
     if(addSet){
       var c = addSet.closest('.exercise-card');
       var table = c.querySelector('.sets-table');
-      var last = table.querySelector('tr:last-child');
+      var filas = table.querySelectorAll('tr'), last = filas[filas.length - 1];
       var lastInputs = last.querySelectorAll('.set-input');
-      var reps = lastInputs.length ? lastInputs[0].value : '10';
-      var peso = lastInputs.length > 1 ? lastInputs[1].value : '0';
-      var kilos = (lastInputs.length > 1 && lastInputs[1].dataset.kg) || '';
-      var n = table.querySelectorAll('tr').length; // encabezado cuenta como 1
       var tr = document.createElement('tr');
-      tr.innerHTML = '<td>'+n+'</td>'+
-        '<td class="num"><input class="set-input" type="number" inputmode="decimal" step="any" value="'+reps+'"></td>'+
-        '<td class="num"><input class="set-input" type="number" inputmode="decimal" step="any" value="'+peso+'"'+(kilos ? ' data-kg="'+kilos+'"' : '')+'></td>'+
-        '<td><div class="set-row-actions"><div class="set-check">✓</div>'+
-        '<button class="clock-btn" aria-label="Descanso"><svg><use href="#i-reloj"/></svg></button><button class="rm-set">×</button></div></td>';
+      tr.innerHTML = celdasSerie(filas.length, lastInputs.length ? lastInputs[0].value : '10',
+        lastInputs.length > 1 ? lastInputs[1].value : '0',
+        (lastInputs.length > 1 && lastInputs[1].dataset.kg) || '', false, c.dataset.unidad);
       table.appendChild(tr);
       recalcCard(c);
       return;
@@ -1987,7 +2061,6 @@
   function marcaNotas(card, nombre){
     var tiene = !!(NOTAS[nombre] && NOTAS[nombre].trim());
     var badge = card.querySelector('.nota-badge');
-    var pill = card.querySelector('[data-act="notas"]');
     // Un adelanto de lo escrito debajo del nombre. La marca sola dice que
     // hay algo; esto dice QUÉ, y evita abrir la hoja para acordarte.
     var previa = card.querySelector('.nota-previa');
@@ -1996,10 +2069,6 @@
       previa.hidden = !tiene;
     }
     if(badge) badge.hidden = !tiene;
-    if(pill){
-      pill.classList.toggle('con-nota', tiene);
-      pill.innerHTML = (tiene ? '<svg><use href="#i-lapiz"/></svg>' : '') + 'notas';
-    }
   }
   function marcarTodasLasNotas(){
     Array.from(exList.querySelectorAll('.exercise-card')).forEach(function(c){
@@ -2118,42 +2187,45 @@
     });
   }
 
+  function celdasSerie(n, reps, valor, kilos, hecho, unidad){
+    var campo = function(rotulo, v, kg, u){
+      return '<td class="num"><label><input class="set-input" type="number" inputmode="decimal" step="any" aria-label="' +
+        rotulo + '" value="' + v + '"' + (kg !== '' ? ' data-kg="' + kg + '"' : '') + '><span>' + u + '</span></label></td>';
+    };
+    return '<td>' + n + '</td>' + campo('Repeticiones', reps, '', 'reps') + campo('Peso', valor, kilos, unidad) +
+      '<td><div class="set-row-actions"><div class="set-check' + (hecho ? ' done' : '') + '">✓</div>' +
+      '<button class="rm-set" aria-label="Quitar esta serie">−</button></div></td>';
+  }
   function htmlSerie(s, n, unidad){
     return '<tr' + (s.id ? ' data-id="' + s.id + '"' : '') + '>' +
-      '<td>' + n + '</td>' +
-      '<td class="num"><input class="set-input" type="number" inputmode="decimal" step="any" value="' + s.reps + '"></td>' +
-      '<td class="num"><input class="set-input" type="number" inputmode="decimal" step="any" value="' + enUnidad(s.peso, unidad) + '"' +
-        (unidad === 'lb' ? ' data-kg="' + s.peso + '"' : '') + '></td>' +
-      '<td><div class="set-row-actions"><div class="set-check' + (s.hecho ? ' done' : '') + '">✓</div>' +
-      '<button class="clock-btn" aria-label="Descanso"><svg><use href="#i-reloj"/></svg></button><button class="rm-set">×</button></div></td></tr>';
+      celdasSerie(n, s.reps, enUnidad(s.peso, unidad), unidad === 'lb' ? s.peso : '', s.hecho, unidad) + '</tr>';
   }
 
+  // UN RENGLÓN POR EJERCICIO, y solo uno abierto. Lo de vez en cuando —gráfica,
+  // notas, nombre, mover, quitar— sale en la hoja de «•••», que aprieta los
+  // botones escondidos de aquí: así cada acción sigue teniendo un solo camino.
   function htmlEjercicio(ej, unidad){
     unidad = unidad === 'lb' ? 'lb' : 'kg';
     var filas = ej.series.length
       ? ej.series.map(function(s, i){ return htmlSerie(s, i + 1, unidad); }).join('')
       : htmlSerie({reps:10, peso:0, hecho:false}, 1, unidad);
     return '<div class="exercise-card" data-unidad="' + unidad + '"' + (ej.id ? ' data-id="' + ej.id + '"' : '') + '>' +
-      '<div class="ex-head"><div class="ex-top">' +
-      '<div><div class="ex-name">' + escapar(ej.nombre) +
+      '<div class="ex-head">' +
+      '<button class="ex-hecho" aria-label="Marcar todas las series">✓</button>' +
+      '<div class="ex-top"><div class="ex-name">' + escapar(ej.nombre) +
         ' <span class="nota-badge" hidden title="Tiene notas" aria-label="Tiene notas"><svg><use href="#i-hoja"/></svg></span></div>' +
-        '<div class="nota-previa" hidden title="Toca «notas» para verla entera"></div><div class="ex-delta"></div><button class="ex-toca" hidden></button><div class="ex-pregunta" hidden></div></div>' +
-      '<div class="ex-vol"><span class="rot">vol</span> <b class="vol-num">0</b><span class="prev"></span></div></div>' +
-      '<div class="ex-pills">' +
-      '<button class="chip" data-act="grafica"><svg><use href="#i-grafica"/></svg>gráfica</button>' +
-      '<button class="chip" data-act="notas">notas</button>' +
-      '<span class="icon-mini">' +
-      // CAMBIAR EL NOMBRE. No estaba: el nombre se escribía al crear el
-      // ejercicio y para corregir una falta había que borrarlo y volver a
-      // crearlo —perdiendo su nota y su gráfica por el camino—.
-      '<button data-act="nombre" aria-label="Cambiar el nombre" title="Cambiar el nombre">' +
-      '<svg><use href="#i-lapiz"/></svg></button>' +
-      '<button data-act="subir" title="Subir ejercicio">▲</button>' +
-      '<button data-act="bajar" title="Bajar ejercicio">▼</button>' +
-      '<button class="danger" data-act="quitar" title="Quitar ejercicio">×</button></span></div></div>' +
+        '<div class="ex-resumen"></div>' +
+        '<button class="ex-toca" hidden></button><div class="ex-pregunta" hidden></div>' +
+        '<div class="ex-delta"></div><div class="nota-previa" hidden></div></div>' +
+      '<button class="ex-flecha" aria-label="Abrir o cerrar">›</button>' +
+      '<button class="ex-mas" aria-label="Más opciones">•••</button></div>' +
+      '<div class="ex-acciones" hidden><div class="ex-vol"><b class="vol-num">0</b><span class="prev"></span></div>' +
+      ['grafica', 'notas', 'nombre', 'subir', 'bajar', 'quitar'].map(function(a){
+        return '<button data-act="' + a + '"></button>';
+      }).join('') + '</div>' +
       '<table class="sets-table"><tr><th>set</th><th class="num">reps</th><th class="num">' + unidad + '</th><th></th></tr>' +
       filas + '</table>' +
-      '<div class="add-set-row"><button class="add-set">+ set</button></div></div>';
+      '<div class="add-set-row"><button class="add-set">Agregar serie</button><button class="ex-listo">Listo</button></div></div>';
   }
 
   // ---- Guardar un día completo ----
@@ -2629,7 +2701,7 @@
     saveCurrentDay();
     var act = activeTab();
     var tocadas = Array.from(exList.querySelectorAll('.exercise-card')).map(function(c){
-      return c.hasAttribute('data-tocado');
+      return [c.hasAttribute('data-tocado'), c.classList.contains('abierta')];
     });
     delLugar().forEach(function(t){
       var d = diaEnDatos(t);
@@ -2640,7 +2712,8 @@
     });
     exList.innerHTML = dayContent[act.dataset.day];
     Array.from(exList.querySelectorAll('.exercise-card')).forEach(function(c, i){
-      if(tocadas[i]) c.setAttribute('data-tocado', '1');
+      if(tocadas[i][0]) c.setAttribute('data-tocado', '1');
+      c.classList.toggle('abierta', tocadas[i][1]);
     });
     pintarLugares();
     ponerReferencias();

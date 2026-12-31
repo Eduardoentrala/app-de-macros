@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'ba33798f6b';
+    var SELLO = 'f919bda269';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -330,11 +330,6 @@
           stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
     <path d="M4 4.5v15h16"/>
     <path d="M7.5 15.6 11 11.2l2.9 2.3 4.3-6"/>
-  </symbol>
-  <symbol id="i-lapiz" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4.6 19.4h3.3L19 8.3a1.9 1.9 0 0 0-2.7-2.7L5.3 16.7Z"/>
-    <path d="M14.9 7.1 17.6 9.8"/>
   </symbol>
   <symbol id="i-codigo" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -1818,6 +1813,10 @@
         <!-- Fuera de lo que se desliza: siempre a la vista en cuál estás. -->
         <div class="segmented" id="lugarFila" role="group" aria-label="Dónde entrenas" hidden></div>
         <div class="scroll" style="position:relative;">
+          <div class="dia-cab">
+            <h1 id="diaTitulo">Día 1</h1>
+            <button class="ex-mas" id="diaMas" aria-label="Opciones del día">•••</button>
+          </div>
           <div class="scroller-bar">
           <button class="sc-arrow" data-scroll="dayTabs" data-dir="-1" aria-label="Ver días anteriores">‹</button>
           <div class="day-tabs" id="dayTabs">
@@ -1830,12 +1829,6 @@
           </div>
           <button class="sc-arrow" data-scroll="dayTabs" data-dir="1" aria-label="Ver más días">›</button>
           </div>
-          <div class="day-actions">
-            <button class="btn-rename" id="lugarBtn">Pesos en kilos</button>
-            <button class="btn-rename" id="renameDayBtn">Renombrar</button>
-            <button class="btn-delete-day" id="deleteDayBtn">Borrar día</button>
-          </div>
-
           <div id="exerciseList"></div>
 
           <div class="empty-day" id="emptyDay" style="display:none;">
@@ -1844,7 +1837,7 @@
             <span>Agrega los ejercicios que quieras hacer en “<em id="emptyDayName">este día</em>”.</span>
           </div>
 
-          <button class="add-exercise-btn" id="addExerciseBtn">+ agregar ejercicio</button>
+          <button class="add-exercise-btn" id="addExerciseBtn">Agregar ejercicio</button>
         </div>
         <div class="rest-bar" id="restBar">
           <div class="rest-top">
@@ -1971,7 +1964,7 @@
         <div class="sheet-backdrop" id="timerSheet">
           <div class="sheet">
             <h4>Descanso entre series</h4>
-            <p class="hint">Se usa al tocar el reloj de cualquier serie. Puedes elegir un tiempo rápido o poner el tuyo.</p>
+            <p class="hint">Empieza solo al marcar una serie. Puedes elegir un tiempo rápido o poner el tuyo.</p>
             <div class="preset-grid" id="presetGrid">
               <!-- Sin el "1 minuto" debajo: decía lo mismo que el 1:00 de
                    arriba y obligaba a leer dos veces para elegir. -->
@@ -2951,6 +2944,37 @@
         </div>
       </div>
 
+      <!-- Lo de vez en cuando de un ejercicio, y lo del día: fuera de la lista. -->
+      <div class="sheet-backdrop hoja-accion" id="exSheet">
+        <div class="accion-pila">
+          <div class="accion-grupo">
+            <div class="accion-cab">
+              <h4 id="exSheetTitulo"></h4>
+              <p id="exSheetTexto"></p>
+            </div>
+            <button class="accion-btn" data-hace="grafica">Ver gráfica</button>
+            <button class="accion-btn" data-hace="notas">Notas</button>
+            <button class="accion-btn" data-hace="nombre">Cambiar el nombre</button>
+            <button class="accion-btn" data-hace="subir">Mover arriba</button>
+            <button class="accion-btn" data-hace="bajar">Mover abajo</button>
+            <button class="accion-btn" data-hace="series">Quitar series</button>
+            <button class="accion-btn peligro" data-hace="quitar">Quitar ejercicio</button>
+          </div>
+          <button class="accion-btn accion-cancelar">Cancelar</button>
+        </div>
+      </div>
+      <div class="sheet-backdrop hoja-accion" id="diaSheet">
+        <div class="accion-pila">
+          <div class="accion-grupo">
+            <div class="accion-cab"><h4 id="diaSheetTitulo"></h4></div>
+            <button class="accion-btn" id="lugarBtn">Pesos en kilos</button>
+            <button class="accion-btn" id="renameDayBtn">Renombrar</button>
+            <button class="accion-btn btn-delete-day" id="deleteDayBtn">Borrar día</button>
+          </div>
+          <button class="accion-btn accion-cancelar">Cancelar</button>
+        </div>
+      </div>
+
       <!-- CAMBIÓ EL AVISO DE PRIVACIDAD. El propio aviso promete pedirlo
            otra vez; esto es lo que lo cumple. -->
       <div class="sheet-backdrop hoja-accion" id="legalSheet">
@@ -3192,7 +3216,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'ba33798f6b';
+    var SELLO = 'f919bda269';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

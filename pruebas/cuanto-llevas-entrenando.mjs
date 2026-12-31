@@ -67,12 +67,9 @@ console.log('\nArranca al marcar la primera serie, no al entrar');
      'entrar a mirar qué toca hoy no es empezar: un cronómetro que arranca al ' +
      'abrir miente en cuanto alguien echa un vistazo y se va');
 
-  // El reloj de descanso TAMBIÉN marca la serie, así que también arranca.
-  const reloj = APP.slice(APP.indexOf("var clock = e.target.closest('.clock-btn');"));
-  ok(/palomita\.classList\.add\('done'\);[\s\S]{0,300}?arrancarCrono\(\);/.test(reloj),
-     'y poner el descanso también lo arranca',
-     'si poner el descanso cuenta como marcar la serie —y el código dice que ' +
-     'sí—, cuenta como haber empezado');
+  // El descanso va con la palomita: no hay otra puerta para marcar una serie
+  // que la del ejercicio entero, y esa también arranca.
+  ok(/if\(faltan\)\{ arrancarCrono\(\);/.test(APP), 'y marcar el ejercicio entero también lo arranca');
 }
 
 // ------------------------------------------------------------------
@@ -358,10 +355,8 @@ console.log('\nY borrar un día pregunta antes');
      'y cambiar de día también',
      'una pregunta armada en otra pestaña borraría la que no es');
 
-  ok(/\.day-actions \.btn-delete-day\{color:var\(--ink-faint\)\}/.test(CSS.replace(/\s+/g, ' ').replace(/; \}/g, '}')) ||
-     /\.btn-delete-day\{color:var\(--ink-faint\);\}/.test(CSS),
-     'en reposo va en gris, no en rojo',
-     'el rojo ya no es lo único que protege: ahora pregunta');
+  ok(HTML.indexOf('id="deleteDayBtn"') > HTML.indexOf('id="diaSheet"'),
+     'y vive en la hoja del día, no encima de las tarjetas');
   ok(/\.btn-delete-day\.confirmando\{/.test(CSS),
      'y el rojo se guarda para cuando pregunta',
      'pegado a `.btn-delete-day`: la regla del gris lleva las mismas clases y ' +

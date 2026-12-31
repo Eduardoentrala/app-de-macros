@@ -137,11 +137,10 @@ console.log('\n— Se ve que hay nota sin abrirla —');
   // nota se salía cortada en seco, y de paso empujaba fuera la columna del
   // volumen. Se vio en el navegador, no leyendo el CSS.
   check('la columna del nombre puede encogerse',
-    /\.ex-top > div:first-child\{min-width:0;\}/.test(CSS),
+    /\.ex-top\{[^}]*min-width:0;\}/.test(CSS),
     'sin min-width:0 la nota se sale de la tarjeta y empuja el volumen');
   // La marca de siempre sigue: el adelanto la acompaña, no la sustituye.
   check('sigue la marca 📝', /nota-badge/.test(APP));
-  check('y la píldora se resalta', /pill\.classList\.toggle\('con-nota', tiene\)/.test(APP));
 }
 
 console.log('\n— Se puede eliminar desde dentro de la nota —');
