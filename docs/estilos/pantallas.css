@@ -868,40 +868,30 @@
    Va acotado a estas pantallas y no a `.card` a secas porque esa clase la
    usa media app: ponerlo ahí cambiaría el Diario, el Peso y el Perfil de
    paso, y eso no se pidió. */
-#exerciseList{
-  margin:0 16px;border-radius:20px;overflow:hidden;background:var(--card-bg);
+.exercise-card{
+  background:var(--card-bg);margin:0 16px 14px;border-radius:20px;overflow:hidden;
 }
-.exercise-card + .exercise-card{border-top:1px solid var(--line);}
 [data-view="ejercicio"] .card,
 [data-view="library"] .card{ border:1px solid var(--borde-tarjeta); }
-/* ---- UN RENGLÓN POR EJERCICIO ----
-   Cerrado: nombre y «3 × 10 · 90 lb». Abierto: el consejo, las series y «•••».
-   Uno a la vez, que es lo que quita lo amontonado. */
-.ex-head{display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+/* ---- UNA TARJETA POR EJERCICIO ----
+   Nombre, consejo y series; lo demás en «•••». */
+.ex-head{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 12px;}
 /* Sin `min-width:0` una nota larga estira la columna y se sale por el lado. */
 .ex-top{flex:1;min-width:0;}
-.ex-name{font:650 17px/1.25 sans-serif;letter-spacing:-.01em;overflow-wrap:anywhere;}
-.ex-resumen{font:400 15px/1.3 sans-serif;color:var(--ink-soft);margin-top:2px;font-variant-numeric:tabular-nums;}
-.ex-hecho,.set-check{
+.ex-name{font:650 20px/1.25 sans-serif;letter-spacing:-.01em;overflow-wrap:anywhere;}
+.set-check{
   width:28px;height:28px;border-radius:50%;border:1.5px solid var(--ink-faint);flex:none;padding:0;
   display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;
   background:none;color:transparent;font:800 14px/1 sans-serif;
   transition:background .18s,border-color .18s;
 }
-/* La palomita del ejercicio no es un dato: es lo que dicen sus series. */
-.exercise-card:has(.set-check.done) .ex-hecho{border-color:var(--green);}
-.exercise-card:not(:has(.set-check:not(.done))) .ex-hecho,
 .set-check.done{background:var(--green);border-color:var(--green);color:#fff;}
-.ex-hecho::after{content:'';position:absolute;inset:-12px -8px -12px -16px;}
 .set-check::after{content:'';position:absolute;inset:-10px -16px -10px -14px;}
-.ex-flecha,.ex-mas{
+.ex-mas{
   background:none;border:none;color:var(--ink-faint);cursor:pointer;flex:none;
   min-width:44px;min-height:44px;margin:-10px -12px -10px 0;padding:0;
 }
-.ex-flecha{font:400 22px/1 sans-serif;}
 .ex-mas{font:700 14px/1 sans-serif;letter-spacing:1px;}
-.exercise-card.abierta .ex-flecha,.exercise-card.abierta .ex-resumen,
-.exercise-card:not(.abierta) :is(.ex-mas,.ex-toca,.ex-pregunta,.ex-delta,.nota-previa,.sets-table,.add-set-row){display:none;}
 .dia-cab{display:flex;align-items:center;gap:8px;padding:10px 20px 4px;}
 .dia-cab h1{flex:1;min-width:0;margin:0;font:750 30px/1.15 sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere;}
 .dia-cab .ex-mas{margin:0 -10px 0 0;}
@@ -975,13 +965,11 @@
 .ex-delta.same{color:var(--ink-faint);}
 /* Las series: el número manda y la unidad acompaña. Sin recuadros; al tocarlo se
    pinta el fondo, que es cuando hace falta saber dónde se escribe. */
-.sets-table{width:calc(100% - 74px);margin:0 16px 0 58px;border-collapse:collapse;}
-/* En un teléfono angosto las series empiezan en el borde: «102.5 kg» pegaba con la palomita. */
-@media (max-width:379px){ .sets-table{width:calc(100% - 32px);margin-left:16px;} }
+.sets-table{width:calc(100% - 36px);margin:0 18px;border-collapse:collapse;}
 .sets-table tr:first-child{display:none;}
 .sets-table td{padding:8px 0;border-top:1px solid var(--line);}
 .sets-table td:first-child{width:22px;font:400 15px/1 sans-serif;color:var(--ink-faint);}
-.sets-table td:nth-child(2){width:108px;}
+.sets-table td:nth-child(2){width:112px;}
 .sets-table td:last-child{width:34px;}
 .sets-table label{display:flex;align-items:center;gap:4px;font:400 14px/1 sans-serif;color:var(--ink-soft);}
 .set-input{
@@ -1007,8 +995,7 @@
 .chip svg{width:13px;height:13px;flex:none;}
 #timerChip svg{width:14px;height:14px;}
 #timerChip .t{font-variant-numeric:tabular-nums;}
-.add-set-row{margin:0 16px 0 58px;border-top:1px solid var(--line);}
-@media (max-width:379px){ .add-set-row{margin-left:16px;} }
+.add-set-row{margin:0 18px;border-top:1px solid var(--line);}
 .add-set,.ex-listo{
   background:none;border:none;padding:0;min-height:46px;cursor:pointer;
   font:500 15px/1 sans-serif;color:var(--azul);

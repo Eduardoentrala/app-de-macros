@@ -503,7 +503,7 @@
     if(typeof ponerReferencias === 'function') ponerReferencias(); else recalcAll();
     syncEmptyState();
     if(typeof marcarTodasLasNotas === 'function') marcarTodasLasNotas();
-    if(typeof abrirLaQueToca === 'function') abrirLaQueToca();
+    Array.from(exList.querySelectorAll('.quitando')).forEach(function(c){ c.classList.remove('quitando'); });
   }
 
   // QUÉ HACER AL ACEPTAR. Null quiere decir lo de siempre: renombrar el día.
@@ -791,9 +791,6 @@
 
     var volNum = card.querySelector('.vol-num');
     if(volNum) volNum.textContent = vol.toLocaleString('es-MX');
-
-    var resumen = card.querySelector('.ex-resumen');
-    if(resumen) resumen.textContent = resumenSeries(series, card.dataset.unidad);
 
     var badge = card.querySelector('.ex-delta');
     var prevEl = card.querySelector('.ex-vol .prev');
@@ -1634,7 +1631,6 @@
   // Y GUARDARLAS: agregar no pasa por la lista, así que no lo pedía nadie y un
   // ejercicio agregado se perdía al cerrar la app sin tocar nada más.
   function alAgregarEjercicios(){
-    abrirTarjeta(exList.lastElementChild);
     ponerReferencias();
     marcarTodasLasNotas();
     syncEmptyState();
@@ -1711,34 +1707,6 @@
     cerrarAddEx();
     goto('library', true);
   });
-  // ---- LA LISTA: uno abierto a la vez ----
-  function abrirTarjeta(card){
-    Array.from(exList.querySelectorAll('.exercise-card')).forEach(function(c){
-      c.classList.toggle('abierta', c === card);
-      c.classList.remove('quitando');
-    });
-  }
-  // En cuál se está: detrás del último que lleva algo marcado, o en ese mismo si
-  // le faltan series. No «el primero sin acabar»: hay quien marca solo la primera
-  // serie, y la lista lo devolvería siempre al principio.
-  function abrirLaQueToca(){
-    var cards = Array.from(exList.querySelectorAll('.exercise-card')), i = 0;
-    cards.forEach(function(c, n){
-      var hechas = c.querySelectorAll('.set-check.done').length;
-      if(hechas) i = hechas === c.querySelectorAll('.set-check').length ? n + 1 : n;
-    });
-    abrirTarjeta(cards[Math.min(i, cards.length - 1)]);
-  }
-  // «3 × 10 · 90 lb», o el rango si no son iguales.
-  function resumenSeries(series, unidad){
-    var rango = function(l){
-      var a = Math.min.apply(null, l), b = Math.max.apply(null, l);
-      return a === b ? '' + a : a + '–' + b;
-    };
-    var pesos = series.map(function(s){ return enUnidad(s.peso, unidad); });
-    return !series.length ? '' : series.length + ' × ' + rango(series.map(function(s){ return s.reps; })) +
-      (Math.max.apply(null, pesos) > 0 ? ' · ' + rango(pesos) + ' ' + unidad : '');
-  }
   var exSheet = document.getElementById('exSheet'), exMenuDe = null;
   function abrirMenuEjercicio(card){
     exMenuDe = card;
@@ -1755,29 +1723,20 @@
     var card = exMenuDe, que = b && b.dataset.hace;
     exMenuDe = null;
     if(!que || !card || !exList.contains(card)) return;
-    if(que === 'series'){ abrirTarjeta(card); card.classList.add('quitando'); return; }
+    if(que === 'series'){ card.classList.add('quitando'); return; }
     card.querySelector('[data-act="' + que + '"]').click();
   });
   exList.addEventListener('click', function(e){
     var card = e.target.closest('.exercise-card');
     if(!card) return;
-    if(e.target.closest('.ex-hecho')){
-      // Este sí sigue su camino: es un cambio y tiene que guardarse.
-      var todas = Array.from(card.querySelectorAll('.set-check'));
-      var faltan = todas.some(function(c){ return !c.classList.contains('done'); });
-      todas.forEach(function(c){ c.classList.toggle('done', faltan); });
-      if(faltan){ arrancarCrono(); recordarDiaEntrenando(); }
-      return;
-    }
     var mas = e.target.closest('.ex-mas'), listo = e.target.closest('.ex-listo');
-    if(!mas && !listo && (!e.target.closest('.ex-head') || e.target.closest('.ex-toca, .ex-pregunta'))) return;
+    if(!mas && !listo) return;
     // Abrir o mirar no cambia la rutina. Si llegara al oyente que guarda, el día
     // quedaría como cambiado y le ganaría a lo que se hizo en otro aparato.
     e.stopImmediatePropagation();
     yaEligioDia();
     if(mas) abrirMenuEjercicio(card);
-    else if(listo) card.classList.remove('quitando');
-    else abrirTarjeta(card.classList.contains('abierta') ? null : card);
+    else card.classList.remove('quitando');
   });
 
   exList.addEventListener('input', function(e){
@@ -2201,7 +2160,7 @@
       celdasSerie(n, s.reps, enUnidad(s.peso, unidad), unidad === 'lb' ? s.peso : '', s.hecho, unidad) + '</tr>';
   }
 
-  // UN RENGLÓN POR EJERCICIO, y solo uno abierto. Lo de vez en cuando —gráfica,
+  // UNA TARJETA POR EJERCICIO: nombre, consejo y series. Lo de vez en cuando —gráfica,
   // notas, nombre, mover, quitar— sale en la hoja de «•••», que aprieta los
   // botones escondidos de aquí: así cada acción sigue teniendo un solo camino.
   function htmlEjercicio(ej, unidad){
@@ -2211,13 +2170,10 @@
       : htmlSerie({reps:10, peso:0, hecho:false}, 1, unidad);
     return '<div class="exercise-card" data-unidad="' + unidad + '"' + (ej.id ? ' data-id="' + ej.id + '"' : '') + '>' +
       '<div class="ex-head">' +
-      '<button class="ex-hecho" aria-label="Marcar todas las series">✓</button>' +
       '<div class="ex-top"><div class="ex-name">' + escapar(ej.nombre) +
         ' <span class="nota-badge" hidden title="Tiene notas" aria-label="Tiene notas"><svg><use href="#i-hoja"/></svg></span></div>' +
-        '<div class="ex-resumen"></div>' +
         '<button class="ex-toca" hidden></button><div class="ex-pregunta" hidden></div>' +
         '<div class="ex-delta"></div><div class="nota-previa" hidden></div></div>' +
-      '<button class="ex-flecha" aria-label="Abrir o cerrar">›</button>' +
       '<button class="ex-mas" aria-label="Más opciones">•••</button></div>' +
       '<div class="ex-acciones" hidden><div class="ex-vol"><b class="vol-num">0</b><span class="prev"></span></div>' +
       ['grafica', 'notas', 'nombre', 'subir', 'bajar', 'quitar'].map(function(a){
@@ -2701,7 +2657,7 @@
     saveCurrentDay();
     var act = activeTab();
     var tocadas = Array.from(exList.querySelectorAll('.exercise-card')).map(function(c){
-      return [c.hasAttribute('data-tocado'), c.classList.contains('abierta')];
+      return c.hasAttribute('data-tocado');
     });
     delLugar().forEach(function(t){
       var d = diaEnDatos(t);
@@ -2712,8 +2668,7 @@
     });
     exList.innerHTML = dayContent[act.dataset.day];
     Array.from(exList.querySelectorAll('.exercise-card')).forEach(function(c, i){
-      if(tocadas[i][0]) c.setAttribute('data-tocado', '1');
-      c.classList.toggle('abierta', tocadas[i][1]);
+      if(tocadas[i]) c.setAttribute('data-tocado', '1');
     });
     pintarLugares();
     ponerReferencias();

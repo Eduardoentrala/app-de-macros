@@ -349,7 +349,7 @@ console.log('\n— Y no se toca el de al lado sin querer —');
   check('solo arrancan el descanso los sitios de siempre',
     sitios.length > 0 && sitios.every((s) => PERMITIDOS.includes(s)),
     'llaman: ' + sitios.join(' | ') + '. Si hay uno nuevo, mira que lo ' +
-    'pida la persona: marcar el ejercicio entero, por ejemplo, no descansa');
+    'pida la persona');
 }
 
 console.log('\n— Las palomitas se apagan al guardar la sesión —');

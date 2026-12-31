@@ -67,9 +67,8 @@ console.log('\nArranca al marcar la primera serie, no al entrar');
      'entrar a mirar qué toca hoy no es empezar: un cronómetro que arranca al ' +
      'abrir miente en cuanto alguien echa un vistazo y se va');
 
-  // El descanso va con la palomita: no hay otra puerta para marcar una serie
-  // que la del ejercicio entero, y esa también arranca.
-  ok(/if\(faltan\)\{ arrancarCrono\(\);/.test(APP), 'y marcar el ejercicio entero también lo arranca');
+  // El descanso va con la palomita: es la única puerta para marcar una serie.
+  ok((APP.match(/arrancarCrono\(\);/g) || []).length === 1, 'y no hay otra puerta que lo arranque');
 }
 
 // ------------------------------------------------------------------

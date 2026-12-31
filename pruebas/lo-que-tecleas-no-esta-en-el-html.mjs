@@ -74,6 +74,7 @@ function lista(valores) {
         .map((m) => input(m.slice(7, -1)));
     },
     querySelectorAll(sel) {
+      if (sel === '.quitando') return [];        // el modo de quitar series, apagado
       if (sel !== '.set-input') throw new Error('selector raro: ' + sel);
       return self.inputs;
     }
