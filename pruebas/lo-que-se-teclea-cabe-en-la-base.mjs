@@ -112,7 +112,8 @@ console.log('\nY las series de la rutina, por arriba Y por abajo');
   const rReps = RANGO.reps, rPeso = RANGO.weight_kg;
 
   // La función DE VERDAD, no una copia. Y las dos casillas pasan por ella.
-  ok((f.match(/deSerie\(ins\[[01]\]\.value\)/g) || []).length === 2, 'reps y peso pasan por `deSerie`',
+  ok(/deSerie\(ins\[0\]\.value\)/.test(f) && /pesoDe\(ins\[1\],/.test(f) &&
+     /\? [^:]*deSerie\(v\)[^:]*: deSerie\(v\)/.test(APP.slice(APP.indexOf('function aKilos('))), 'reps y peso pasan por `deSerie`',
      'un 2000 o un -5 tumba el guardado de TODA la rutina, no solo el de esa serie');
   const cab = APP.indexOf('function deSerie(v){');
   const leer = new Function(APP.slice(cab, APP.indexOf('\n', cab)) + '; return deSerie;')();

@@ -172,7 +172,7 @@ console.log('\nY los reps y el peso no se salen de lo que acepta la base');
   check('los reps se acotan por arriba', /reps: deSerie\(/.test(f) && /function deSerie\(v\)\{ return Math\.min\(1000, Math\.max\(0,/.test(APP),
         'sin tope, un 2000 rompe el guardado de toda la rutina, no solo de ' +
         'esa serie');
-  check('y el peso también', /peso: deSerie\(/.test(f),
+  check('y el peso también', /peso: pesoDe\(/.test(f) && /deSerie\(kilos\) : aKilos\(/.test(APP) && /\* LIBRA \* 100\) \/ 100 : deSerie\(v\);/.test(APP) && /Math\.round\(deSerie\(v\) \* LIBRA/.test(APP),
         'mismo caso: `weight_kg between 0 and 1000`');
 
   const r = await intentar(

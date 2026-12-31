@@ -39,7 +39,7 @@ const ej = (id, nombre, ...series) => ({ id, nombre, series });
 
 const DE_VERDAD = ['guardarDia', 'avisarRutinaEspera', 'leerCopia', 'escribirCopia',
   'guardarCopiaRutina', 'soltarRutina', 'abrirRutinaGuardada', 'yaSeVe', 'juntarRutina',
-  'subirRutina', 'subirPendientes', 'recordarDiaEntrenando', 'diaEntrenando', 'abrirDiaQueToca',
+  'subirRutina', 'subirPendientes', 'recordarDiaEntrenando', 'diaEntrenando', 'abrirDiaQueToca', 'ultimoHecho', 'siguienteDia',
   'pedirRutina', 'pedirTablasDeRutina', 'sbCargarRutina', 'mismaSesion', 'recordarSesion',
   'marcarDiaEntrenado', 'ultimasSeries'].map(sacar).join('\n');
 
@@ -65,7 +65,7 @@ function abrir(m, quien = 'u1') {
   };
   const contestar = (m, ruta) => {
     if (!m.red) throw new TypeError('Failed to fetch');
-    if (/routine_days/.test(ruta)) return m.dias.map((d) => ({ id: d.id, name: d.name,
+    if (/routine_days/.test(ruta)) return m.dias.map((d) => ({ id: d.id, name: d.name, lugar: d.lugar || null, unidad: d.unidad || 'kg',
       updated_at: new Date(d.cambiado).toISOString() }));
     if (/routine_exercises/.test(ruta)) return m.dias.flatMap((d) => d.ejs.map((e, i) =>
       ({ id: e.id, routine_day_id: d.id, name: e.nombre, sort_order: i })));
@@ -95,6 +95,7 @@ function abrir(m, quien = 'u1') {
     var NOTAS = {}, pendingNewTab = null, COLA = m.cola, FILAS_SESION = [];
     var DIA_ENTRENADO = {}, SERIES_DE = {}, sesionInicio = null;
     var yaAbrioDia = false, SESIONES_LISTAS = false, AJENA = new Error('ajena');
+    ${APP.slice(APP.indexOf('  var LUGAR = '), APP.indexOf('  function pintarLugares('))}
     var exList = {}, dayContent = {}, rehechas = 0, cuenta = 0;
     var tabs = [{ dataset: {}, nombre: 'Día 1', ejs: [] }], activa = tabs[0];
     function activeTab(){ return activa; }
@@ -103,16 +104,17 @@ function abrir(m, quien = 'u1') {
       (t.ejs.some(function(e){ return e.series.some(function(s){ return s.hecho; }); }) ? ' set-check done' : '') : ''; }
     function fotoDelDia(t){ return { nombre: t.nombre, raiz: exList }; }
     function diaEnDatos(t){ return copia({ id: t.dataset.id || null, nuevo: t.dataset.nuevo || null,
-      sucio: Number(t.dataset.sucio) || 0, nombre: t.nombre, ejercicios: t.ejs }); }
-    function abrirDia(t){ activa = t; }
+      sucio: Number(t.dataset.sucio) || 0, nombre: t.nombre, lugar: t.dataset.lugar || null, unidad: unidadDe(t), ejercicios: t.ejs }); }
+    function abrirDia(t){ activa = t; LUGAR = t.dataset.lugar || ''; }
     function armarRutina(dias){
       rehechas++;
       var cual = activa.dataset.id || activa.dataset.nuevo;
       tabs = dias.map(function(d){ var o = {};
         if(d.id) o.id = d.id; if(d.nuevo) o.nuevo = d.nuevo; if(d.sucio) o.sucio = String(d.sucio);
+        if(d.lugar) o.lugar = d.lugar; o.unidad = d.unidad || 'kg';
         return { dataset: o, nombre: d.nombre, ejs: copia(d.ejercicios) }; });
-      activa = diaEntrenando() || tabs.filter(function(t){
-        return cual && (t.dataset.id === cual || t.dataset.nuevo === cual); })[0] || tabs[0];
+      abrirDia(diaEntrenando() || tabs.filter(function(t){
+        return cual && (t.dataset.id === cual || t.dataset.nuevo === cual); })[0] || delLugar()[0] || tabs[0]);
     }
     function llenarSesiones(ss){
       SESIONES_LISTAS = true; FILAS_SESION = ss;
@@ -135,7 +137,8 @@ function abrir(m, quien = 'u1') {
       crono: function(v){ sesionInicio = v; }, eligio: function(){ yaAbrioDia = true; },
       sesionDe: function(id){ sesion.user = { id: id }; },
       activar: function(i){ activa = tabs[i]; }, activa: function(){ return activa.nombre; },
-      tabs: function(){ return tabs; }, rehechas: function(){ return rehechas; },
+      tabs: function(){ return tabs; }, lugar: function(){ return LUGAR; },
+      elige: function(k){ LUGAR = k; recordarLugar(); }, nombreLugar: nombreLugar, rehechas: function(){ return rehechas; },
       espera: function(){ return rutinaEspera; }, dormida: function(){ return colaRutina; },
       teclea: function(t){ tabPendiente = t; },
       nuevoDia: function(n, ejs){ var t = { dataset: {}, nombre: n, ejs: ejs }; tabs.push(t); return t; }
@@ -144,6 +147,25 @@ function abrir(m, quien = 'u1') {
 const reps = (m, i) => m.dias[i].ejs[0].series[0].reps;
 const nombres = (a) => a.tabs().map((t) => t.nombre);
 const LUNES = [{ session_date: '2026-03-02', routine_day_id: 'D1' }];
+
+console.log('\nCasa y gimnasio: solo toca un día del lugar elegido');
+{
+  const m = mundoNuevo();
+  m.dias.push(
+    { id: 'G1', name: 'Empuje', lugar: 'gimnasio', unidad: 'lb', cambiado: 1000, ejs: [ej('E4', 'Press', serie('S4', 10, 60))] },
+    { id: 'G2', name: 'Tirón', lugar: 'gimnasio', unidad: 'lb', cambiado: 1000, ejs: [ej('E5', 'Remo', serie('S5', 10, 40))] });
+  const hechas = [{ session_date: '2026-03-02', routine_day_id: 'D3' }, { session_date: '2026-03-04', routine_day_id: 'G1' }];
+  let a = abrir(m); a.guardada(); await a.cargar(); a.sesiones(hechas);
+  igual([a.lugar(), a.activa(), a.tabs().length], ['gimnasio', 'Tirón', 5], 'sin haber elegido, el lugar de lo último que entrenaste');
+  igual([a.nombreLugar(''), a.nombreLugar('gimnasio')], ['Casa', 'Gimnasio'], 'y la rutina de siempre se llama lo contrario de la otra');
+  a.elige('');
+  a = abrir(m); m.red = false; a.guardada(); a.sesiones(hechas);
+  igual([a.lugar(), a.activa()], ['', 'Empuje'], 'eligiendo casa, sigue la vuelta de casa');
+  igual(a.tabs().map((t) => t.dataset.unidad), ['kg', 'kg', 'kg', 'lb', 'lb'], 'y sin señal cada día conserva su unidad');
+  const g = a.tabs()[3]; g.ejs[0].series[0].reps = 12; await a.guardar(g);
+  m.red = true; a.subir(); await espera(60);
+  igual([a.tabs()[3].dataset.lugar, reps(m, 3)], ['gimnasio', 12], 'lo cambiado sin señal sube y sigue en su lugar');
+}
 
 console.log('\nCon señal se guarda una copia, y sin señal se abre con ella');
 {

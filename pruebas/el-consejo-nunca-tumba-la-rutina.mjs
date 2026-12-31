@@ -45,7 +45,7 @@ function montar(nombre) {
   const fila = (() => { const r = el(''), w = el('');
     return { querySelectorAll: (s) => (s === '.set-input' ? [r, w] : []) }; })();
   const card = {
-    linea, preg,
+    linea, preg, dataset: {},
     querySelector: (s) => (s === '.ex-toca' ? linea
                          : s === '.ex-pregunta' ? preg
                          : s === '.ex-name' ? { childNodes: [{ textContent: nombre }] }
@@ -104,6 +104,8 @@ function correr(SERIES_DE, nombre, masNombres) {
     ${fn('function semanaDeAguante(')}
     ${fn('function queTocaHoy(')}
     ${fn('function kg(')}
+    ${APP.slice(APP.indexOf('  var LIBRA = '), APP.indexOf('  function volumenDeSerie('))}
+    ${fn('function diasEn(')}
     ${fn('function ult2(')}
     ${fn('function serieX(')}
     ${fn('function pintarQueToca(')}

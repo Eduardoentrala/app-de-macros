@@ -128,6 +128,7 @@ console.log('\nEl cronómetro de hoy no se le cuelga a la sesión de ayer');
     const fila = { querySelectorAll: () => [{ value: '10' }, { value: '40' }],
                    querySelector: () => null };
     const card = {
+      dataset: {},
       querySelector: (sel) => sel === '.ex-name'
         ? { childNodes: [{ textContent: 'Sentadilla' }] } : null,
       querySelectorAll: () => [fila],
@@ -149,6 +150,8 @@ console.log('\nEl cronómetro de hoy no se le cuelga a la sesión de ayer');
       function llaveEjercicio(n){ return String(n || ''); }
       function recordarNombre(){}
       function recordarSesion(){} function quitarDeLaCola(){} function cerrarDescanso(){} function deSerie(v){ return Math.min(1000, Math.max(0, Number(v) || 0)); }
+      ${APP.slice(APP.indexOf('  var LIBRA = '), APP.indexOf('  function volumenDeSerie('))}
+      function unidadDe(){ return 'kg'; }
       function diaDeLaSesion(){ return DIA_SESION || HOY; }
       ${sinC(f)}
       return guardarSesionAhora;

@@ -729,6 +729,11 @@
    iOS pone este tipo de acción.
    Van dentro de .day-actions y no en .btn-rename porque esa clase la usan
    cuatro botones más, que sí son anchos y con recuadro. */
+/* Casa y gimnasio: la hoja va en columna, como las demás, dentro de sus dos pasos. */
+#lugarInicio,#lugarUnidad,#lugarOtra{display:flex;flex-direction:column;gap:12px;}
+#lugarSheet h4,#lugarSheet .hint{margin:0;}
+#lugarSheet .segmented{margin:0;}
+[data-view="rutina"] #lugarFila{margin:10px 16px 0;}
 [data-view="rutina"] .day-actions{
   display:flex;gap:16px;justify-content:flex-end;margin:4px 18px 10px;
 }

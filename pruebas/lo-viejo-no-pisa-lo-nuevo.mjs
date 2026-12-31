@@ -45,6 +45,7 @@ console.log('\n— Sin señal, y luego otra vez ya con señal —');
     var guardandoSesion, habiaSesion = false, SESIONES = {}, HISTORIAL = {}, SERIES_DE = {};
     function pararCrono(){} function volverAHoyLaSesion(){} function recordarSesion(){} function marcarDiaEntrenado(){}
     function pintarDiasHechos(){} function mil(n){ return n; }
+    var tab = null; function volumenEn(v){ return v; } function unidadDe(){ return 'kg'; }
     function sesionDe(total){
       var fecha = '2027-03-20', diaId = 'd1', opciones = null, detalle = [], palomitasAntes = [], refsAntes = [];
       var busca = 'busca', fila = { user_id: 'yo', session_date: fecha, routine_day_id: diaId, total_volume: total };

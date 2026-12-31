@@ -57,7 +57,7 @@ function tarjeta(nSeries) {
   });
   const at = {};
   return {
-    linea, filas, preg,
+    linea, filas, preg, dataset: {},
     querySelector: (s) => (s === '.ex-toca' ? linea
                          : s === '.ex-pregunta' ? preg : null),
     querySelectorAll: (s) => (s === '.sets-table tr' ? filas : []),
@@ -97,6 +97,8 @@ const ctx = new Function('SERIES_DE', 'SEMANAS', 'HOY', 'gastoEstimado',
   ${fn('function semanaDeAguante(')}
   ${fn('function queTocaHoy(')}
   ${fn('function kg(')}
+  ${APP.slice(APP.indexOf('  var LIBRA = '), APP.indexOf('  function volumenDeSerie('))}
+  ${fn('function diasEn(')}
   ${fn('function serieX(')}
     ${fn('function pintarQueToca(')}
   ${fn('function aplicarQueToca(')}

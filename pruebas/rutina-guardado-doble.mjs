@@ -116,7 +116,7 @@ function montar(tarjetas, comoContesta) {
   const caja = new Function('exList', 'dayTabs', 'sesion', 'sbFetch', 'Array', 'tab', `
     // La copia del teléfono y la cola sin señal tienen su propia prueba.
     var dayContent = {}, NOTAS = {}, pendingNewTab = null;
-    function activeTab(){ return tab; }
+    function activeTab(){ return tab; } function lasPestanas(){ return [tab]; }
     function idNuevo(){ return 'propio'; }
     function deSerie(v){ return Math.min(1000, Math.max(0, Number(v) || 0)); }
     function guardarCopiaRutina(){}
@@ -125,6 +125,8 @@ function montar(tarjetas, comoContesta) {
     function toast(){}
     function sinConexion(){ return false; }
     function esperaMejorMomento(){ return false; }
+    ${APP.slice(APP.indexOf('  var LIBRA = '), APP.indexOf('  function volumenDeSerie('))}
+    ${APP.slice(APP.indexOf('  var LUGAR = '), APP.indexOf('  function pintarLugares('))}
     ${FUENTE}
     // DESPUÉS del trozo, no antes: la declaración vive dentro de él y
     // ponerla delante la pisa el \`var\` de app.js.

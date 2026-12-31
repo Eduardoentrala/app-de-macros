@@ -112,7 +112,7 @@
      que no hay parpadeo. -->
 <script>
   (function(){
-    var SELLO = 'dd00bf36eb';
+    var SELLO = '3c0e9a0c6e';
     // Y a la vista de app.js, que lo manda con cada fallo que apunta. Sin
     // la versión, un error de hace una semana y uno de ahora se leen igual
     // y «eso ya lo arreglé» no se puede comprobar.
@@ -1816,6 +1816,7 @@
           </div>
         </div>
         <div class="scroll" style="position:relative;">
+          <div class="segmented" id="lugarFila" hidden></div>
           <div class="scroller-bar">
           <button class="sc-arrow" data-scroll="dayTabs" data-dir="-1" aria-label="Ver días anteriores">‹</button>
           <div class="day-tabs" id="dayTabs">
@@ -1829,6 +1830,7 @@
           <button class="sc-arrow" data-scroll="dayTabs" data-dir="1" aria-label="Ver más días">›</button>
           </div>
           <div class="day-actions">
+            <button class="btn-rename" id="lugarBtn">Casa / gimnasio</button>
             <button class="btn-rename" id="renameDayBtn">Renombrar</button>
             <button class="btn-delete-day" id="deleteDayBtn">Borrar día</button>
           </div>
@@ -1948,6 +1950,30 @@
              que confirma- para que la siguiente pregunta no traiga otra
              hoja mas. -->
 
+        <div class="sheet-backdrop" id="lugarSheet">
+          <div class="sheet">
+            <div id="lugarInicio">
+              <h4>Casa y gimnasio</h4>
+              <p class="hint" id="lugarCual">Tus pesos están en</p>
+              <div class="segmented" id="lugarKgLb">
+                <button data-unidad="kg">Kilos</button>
+                <button data-unidad="lb">Libras</button>
+              </div>
+              <div id="lugarOtra">
+                <p class="hint">¿Vas a entrenar en otro lugar? Se copian tus días para que solo cambies lo que haga falta. La rutina que tienes se queda igual.</p>
+                <button class="btn-primary" id="lugarCrear_gimnasio" data-crear="gimnasio">Crear la de gimnasio</button>
+                <button class="btn-outline" id="lugarCrear_casa" data-crear="casa">Crear la de casa</button>
+              </div>
+              <p class="hint">Si cambia el equipo (de ligas a polea, por ejemplo), ponle otro nombre al ejercicio: el progreso se sigue por el nombre.</p>
+            </div>
+            <div id="lugarUnidad" hidden>
+              <h4 id="lugarPregunta">¿En qué vienen los pesos del gimnasio?</h4>
+              <p class="hint">Tu historial es uno solo: la app convierte sola, y puedes cambiarlo después.</p>
+              <button class="btn-primary" data-unidad="lb">En libras</button>
+              <button class="btn-outline" data-unidad="kg">En kilos</button>
+            </div>
+          </div>
+        </div>
         <div class="sheet-backdrop" id="timerSheet">
           <div class="sheet">
             <h4>Descanso entre series</h4>
@@ -3172,7 +3198,7 @@
   // consulta en la dirección no encuentran el archivo. Abrir el index sin
   // servidor tiene que seguir funcionando.
   (function(){
-    var SELLO = 'dd00bf36eb';
+    var SELLO = '3c0e9a0c6e';
     var s = document.createElement('script');
     s.src = 'app.js' + (location.protocol === 'file:' ? '' : '?v=' + SELLO);
     // Al final del body: cuando esto corre, la página ya está montada, que

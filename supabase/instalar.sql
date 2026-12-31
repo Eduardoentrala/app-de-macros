@@ -2,7 +2,7 @@
 --  INSTALACIÓN COMPLETA — pega este archivo entero en el editor SQL
 --  de Supabase y pulsa Run. Una sola vez.
 --
---  Son las 92 migraciones de supabase/migrations/ unidas en orden.
+--  Son las 93 migraciones de supabase/migrations/ unidas en orden.
 --  Se ejecutan como una sola transacción: si algo fallara, no queda nada
 --  a medias — se deshace todo y la base se queda como estaba.
 --
@@ -14731,3 +14731,24 @@ create trigger trg_bloquear_cambio_de_org
   before update on public.profiles
   for each row execute function public.bloquear_cambio_de_org();
 revoke execute on function public.bloquear_cambio_de_org() from public, anon, authenticated;
+
+
+-- ============================ 0093_casa_y_gimnasio.sql ============================
+
+-- =====================================================================
+--  0093 - Una rutina para casa y otra para el gimnasio
+-- =====================================================================
+--
+--  Quien se cambia de lugar por unos meses tenia que deshacer su rutina
+--  para armar la otra. Cada dia dice ahora de donde es, y la app ensena
+--  solo los del lugar elegido.
+--
+--  `lugar` vacio = la de siempre. No se rellena nada: cual de los dos
+--  sitios era se sabe cuando la persona arma la otra.
+--
+--  `unidad` es solo como se ESCRIBE en ese dia. `exercise_sets.weight_kg`
+--  y `workout_sessions` siguen en kilos: el historial es uno solo.
+
+alter table public.routine_days
+  add column if not exists lugar  text check (lugar in ('casa', 'gimnasio')),
+  add column if not exists unidad text not null default 'kg' check (unidad in ('kg', 'lb'));

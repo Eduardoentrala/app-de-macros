@@ -93,7 +93,7 @@ function guardar({ busca: comoResponde }) {
     'marcarDiaEntrenado', 'pintarDiasHechos', 'recordarSesion',
     'detalle', 'palomitasAntes', 'refsAntes', 'opciones', 'total', 'fecha',
     'mil', 'pintarEjercicio', 'recalcAll', 'programarGuardado', 'diaId', 'JSON',
-    'var guardandoSesion = true; function quitarDeLaCola(){}\n' + GUARDADO + '\nreturn null;');
+    'var guardandoSesion = true, tab = null; function quitarDeLaCola(){} function volumenEn(v){ return v; } function unidadDe(){ return "kg"; }\n' + GUARDADO + '\nreturn null;');
   correr(
     sbFetch, { user: { id: 'u-1' } }, { session_date: '2026-10-29' },
     '/rest/v1/workout_sessions?select=id&user_id=eq.u-1&session_date=eq.2026-10-29&limit=1',

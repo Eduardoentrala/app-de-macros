@@ -83,6 +83,7 @@ function montar({ filasQueYaHay = [], fallaLaConsulta = false,
   const serie = { querySelectorAll: (s) => (s === '.set-input'
     ? [{ value: '10' }, { value: '50' }] : []), querySelector: () => null };
   const tarjeta = {
+    dataset: {},
     _attrs: {},
     querySelector: (s) => (s === '.ex-name'
       ? { childNodes: [{ textContent: 'Press banca' }] } : null),
@@ -110,6 +111,7 @@ function montar({ filasQueYaHay = [], fallaLaConsulta = false,
     iso: (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
                 '-' + String(d.getDate()).padStart(2, '0'),
     deSerie: (v) => Math.min(1000, Math.max(0, Number(v) || 0)), volumenDeSerie: (reps, peso) => reps * peso,
+    pesoDe: (c) => Math.min(1000, Math.max(0, Number(c.value) || 0)), volumenEn: (v) => v, unidadDe: () => 'kg',
     activeTab: () => ({ dataset: { id: 'dia-empuje' }, textContent: 'Empuje' }),
     saveCurrentDay: () => {},
     pintarEjercicio: () => {},

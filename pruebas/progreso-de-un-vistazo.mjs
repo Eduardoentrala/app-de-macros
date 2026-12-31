@@ -18,7 +18,7 @@ const monta = ({ hoy = '2027-03-20', series = {}, registro = {} } = {}) => {
     function escapar(t){ return String(t).replace(/</g, '&lt;'); } function calDe(r){ return r.cal; } function sueloDeDiaCreible(){ return 700; }
     function serieDePeso(){ return []; } function tendenciaDePeso(){ return { dif: -0.5, dias: 28 }; } function lapso(d){ return 'en ' + d + ' días'; }
     function svgDeSerie(p){ dibujado.push(p.map(function(x){ return x.v; })); return '<svg>'; }
-    ${['seriesQueCuentan', 'mejorSerie', 'textoSerie', 'llaveEjercicio', 'mejorPorDia', 'abrirGrafica', 'mesQueToca'].map(saca).join('\n')}
+    ${['seriesQueCuentan', 'mejorSerie', 'textoSerie', 'llaveEjercicio', 'enUnidad', 'mejorPorDia', 'abrirGrafica', 'mesQueToca'].map(saca).join('\n')}
     ${linea('comparaSerie')}\n${linea('diaYMes')}
     ${APP.slice(APP.indexOf('// -- avance ('), APP.indexOf('// -- fin avance --'))}
     return { avanceDeEjercicios, diasApuntadosDelMes, pintarAvance, abrirGrafica };`);
