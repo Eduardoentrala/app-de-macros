@@ -286,8 +286,10 @@ console.log('\n— El reloj también marca la serie —');
   // era de dos botones pegados y no de que el descanso empezara.
   const i = APP.indexOf("var chk = e.target.closest('.set-check');");
   const trozo = i > 0 ? APP.slice(i, APP.indexOf('// Agregar serie', i)) : '';
-  check('marcar la serie arranca el descanso', /if\(marcada\)\{\s*startRest\(restSeconds,/.test(trozo));
+  check('marcar la serie arranca el descanso', /if\(marcada\) startRest\(restSeconds, quien\);/.test(trozo));
   check('y desmarcarla no', (trozo.match(/startRest\(/g) || []).length === 1);
+  check('y se lleva el descanso que arrancó ella, no el de otra',
+    /else if\(restQuien === quien\) cerrarDescanso\(\);/.test(trozo));
   check('marca antes de arrancar el cronómetro',
     i > 0 && trozo.indexOf("toggle('done')") < trozo.indexOf('startRest('));
   check('y ya no hay un reloj pegado a la palomita', !/clock-btn/.test(APP));

@@ -1750,11 +1750,13 @@
       // MARCAR LA SERIE ES EMPEZAR A DESCANSAR. Eran dos botones pegados y se
       // tocaba el reloj sin querer; ahora solo hay uno y hace las dos cosas.
       // `.childNodes[0]` y no todo el texto: dentro vive la hojita de las notas.
-      if(marcada){
-        startRest(restSeconds, 'Descanso · ' +
-          chk.closest('.exercise-card').querySelector('.ex-name').childNodes[0].textContent.trim() +
-          ', set ' + chk.closest('tr').querySelector('td').textContent);
-      }
+      var quien = 'Descanso · ' +
+        chk.closest('.exercise-card').querySelector('.ex-name').childNodes[0].textContent.trim() +
+        ', set ' + chk.closest('tr').querySelector('td').textContent;
+      if(marcada) startRest(restSeconds, quien);
+      // Se tocó por error: el descanso que arrancó ESA serie se va con ella. El de
+      // otra no se toca.
+      else if(restQuien === quien) cerrarDescanso();
       return;
     }
     // Agregar serie
